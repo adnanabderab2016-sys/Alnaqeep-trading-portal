@@ -1,0 +1,85 @@
+name: Import verified standalone application source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/import-source.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: import-standalone-source
+  cancel-in-progress: false
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SOURCE_REPO: adnanabderab2016-sys/Aghbari-Public-Archives
+      SOURCE_RELEASE_TAG: alameri-standalone-source-ef867936
+    steps:
+      - name: Checkout empty target repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download verified sanitized source release
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/${SOURCE_REPO}/releases/download/${SOURCE_RELEASE_TAG}"
+          ARCHIVE="$RUNNER_TEMP/alameri-standalone-source.zip"
+          CHECKSUM="$RUNNER_TEMP/alameri-standalone-source.zip.sha256"
+          curl --fail --location --retry 5 --retry-all-errors "$BASE/alameri-standalone-source.zip" -o "$ARCHIVE"
+          curl --fail --location --retry 5 --retry-all-errors "$BASE/alameri-standalone-source.zip.sha256" -o "$CHECKSUM"
+          EXPECTED="$(awk '{print $1}' "$CHECKSUM")"
+          ACTUAL="$(sha256sum "$ARCHIVE" | awk '{print $1}')"
+          test -n "$EXPECTED"
+          test "$EXPECTED" = "$ACTUAL"
+          echo "Verified source archive SHA-256: $ACTUAL"
+
+      - name: Extract and validate source tree
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/alameri-source"
+          mkdir -p "$STAGE"
+          unzip -q "$RUNNER_TEMP/alameri-standalone-source.zip" -d "$STAGE"
+          test -f "$STAGE/package.json"
+          test -f "$STAGE/bun.lock"
+          test -f "$STAGE/vite.config.ts"
+          test -f "$STAGE/.env.example"
+          test -f "$STAGE/SOURCE-MANIFEST.sha256"
+          (cd "$STAGE" && sha256sum -c SOURCE-MANIFEST.sha256)
+          if find "$STAGE" -type f \( -name '.env' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '*.pfx' -o -name '*.mobileprovision' -o -name '*.backup' -o -name '*.dump' \) -print -quit | grep -q .; then
+            echo "Sensitive file found in source release; refusing import."
+            exit 1
+          fi
+
+      - name: Import source files and commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          STAGE="$RUNNER_TEMP/alameri-source"
+          rsync -a --delete \
+            --exclude='.git' \
+            --exclude='.github/workflows/import-source.yml' \
+            "$STAGE/" "$GITHUB_WORKSPACE/"
+          test -f package.json
+          test -f supabase/config.toml
+          test -d supabase/migrations
+          test ! -e .env
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Source already matches the verified release; no duplicate commit."
+            exit 0
+          fi
+          git commit -m "Import verified standalone trading portal source"
+          git push origin HEAD:main
+          echo "Imported source commit: $(git rev-parse HEAD)"
