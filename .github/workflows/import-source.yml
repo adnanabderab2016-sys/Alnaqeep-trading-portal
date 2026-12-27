@@ -65,9 +65,13 @@ jobs:
         run: |
           set -euo pipefail
           STAGE="$RUNNER_TEMP/alameri-source"
+          if [[ -d "$STAGE/.github/workflows" ]]; then
+            mkdir -p "$GITHUB_WORKSPACE/.github/reference-workflows"
+            rsync -a "$STAGE/.github/workflows/" "$GITHUB_WORKSPACE/.github/reference-workflows/"
+          fi
           rsync -a --delete \
             --exclude='.git' \
-            --exclude='.github/workflows/import-source.yml' \
+            --exclude='.github/workflows/***' \
             "$STAGE/" "$GITHUB_WORKSPACE/"
           test -f package.json
           test -f supabase/config.toml
