@@ -65,9 +65,10 @@ jobs:
         run: |
           set -euo pipefail
           STAGE="$RUNNER_TEMP/alameri-source"
-          rsync -a --delete "$STAGE/" "$GITHUB_WORKSPACE/" \
+          rsync -a --delete \
             --exclude='.git' \
-            --exclude='.github/workflows/import-source.yml'
+            --exclude='.github/workflows/import-source.yml' \
+            "$STAGE/" "$GITHUB_WORKSPACE/"
           test -f package.json
           test -f supabase/config.toml
           test -d supabase/migrations
