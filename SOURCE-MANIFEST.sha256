@@ -278,7 +278,7 @@ f2f9501563f5a5d51c00f3e7809ff8892da0d40f3a8f5dfb9db4dc50f975cb6a  ./src/core/sec
 2fcee4a247d4b8a867309c2b427cd30c2ac125e81d08b08659a228c77c191fda  ./src/integrations/supabase/public-config.ts
 d4befb7f6b90ee1f353d6e5d63167922457e3b7cf36cde57d802130bf08e4c84  ./src/integrations/supabase/types.ts
 1e8a2998c22b61011d656c9d491088542e58c4a09ac15c20aaa3d7aa3222565f  ./src/lib/__tests__/app-error.test.ts
-ddf3048d7ab0f901ad034fd259327f020ca46249bd6da527ce68fc1671e1e289  ./src/lib/__tests__/app-release-metadata.test.ts
+0848e35df4b0fba7af7414af7516fefe8e43827dca4f385aa764e32de63f9005  ./src/lib/__tests__/app-release-metadata.test.ts
 682f52a2617394be8ba064ee4d3b7072a309dc5b65cae15b0bc7b1ef5282befb  ./src/lib/__tests__/import-int-coercion.test.ts
 291d1a4a2c47386d29638d5b8598b1dcc349646bae231886513984c0a509978a  ./src/lib/__tests__/import-key-matching.test.ts
 73ef3fe21fd61ba6d876b963795c2e12b14e4f93f768816ec032553f8cbef7a8  ./src/lib/__tests__/import-upsert.idempotent.test.ts
