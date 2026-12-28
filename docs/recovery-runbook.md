@@ -1,4 +1,4 @@
-# Recovery Runbook — بوابة العامري
+# Recovery Runbook — بوابة النقيب
 
 ## الحالة الحالية
 
