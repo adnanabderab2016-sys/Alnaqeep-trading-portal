@@ -14,7 +14,7 @@ import { Shield, Search, UserCog, CheckCircle2, XCircle, Archive, RotateCcw, Gri
 export const Route = createFileRoute("/admin/users")({
   head: () => ({
     meta: [
-      { title: "الموظفون والصلاحيات | بوابة العامري الذكية" },
+      { title: "الموظفون والصلاحيات | بوابة النقيب الذكية" },
       { name: "description", content: "إدارة أدوار الموظفين ومصفوفة الصلاحيات: مدير النظام، المحاسب، المبيعات، أمين المخازن، المبرمج." },
     ],
   }),

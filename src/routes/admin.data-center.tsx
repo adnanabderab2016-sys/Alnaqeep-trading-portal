@@ -43,8 +43,8 @@ import { createImportControl, type ImportPhase, type ImportProgress } from "@/li
 export const Route = createFileRoute("/admin/data-center")({
   head: () => ({
     meta: [
-      { title: "مستشار التقارير والبيانات | بوابة العامري" },
-      { name: "description", content: "مركز موحّد لاستيراد وتصدير بيانات بوابة العامري مع القوالب وسياسات التكرار وتقارير الجودة." },
+      { title: "مستشار التقارير والبيانات | بوابة النقيب" },
+      { name: "description", content: "مركز موحّد لاستيراد وتصدير بيانات بوابة النقيب مع القوالب وسياسات التكرار وتقارير الجودة." },
       { property: "og:title", content: "مستشار التقارير والبيانات" },
       { property: "og:description", content: "استيراد وتصدير موحّد مع قوالب مُصدَّرة وتحقق آمن وتقارير جودة." },
       { property: "og:type", content: "website" },

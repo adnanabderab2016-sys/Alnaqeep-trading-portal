@@ -6,7 +6,7 @@ import { Brain, Upload, BarChart3, Bell, ListChecks, MessageSquare, ArrowRight, 
 import { AdminGlobalSearch } from "@/components/AdminGlobalSearch";
 
 export const Route = createFileRoute("/admin/ai")({
-  head: () => ({ meta: [{ title: "الذكاء الاصطناعي | بوابة العامري الذكية" }] }),
+  head: () => ({ meta: [{ title: "الذكاء الاصطناعي | بوابة النقيب الذكية" }] }),
   component: AiLayout,
 });
 

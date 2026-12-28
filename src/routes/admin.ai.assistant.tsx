@@ -15,7 +15,7 @@ type Msg = { role: "user" | "assistant"; content: string };
 function AiAssistant() {
   const ask = useServerFn(askAiAssistant);
   const [messages, setMessages] = useState<Msg[]>([
-    { role: "assistant", content: "أهلاً بك في المساعد الذكي لبوابة العامري. اسألني عن المبيعات، المخزون، أو التوصيات." },
+    { role: "assistant", content: "أهلاً بك في المساعد الذكي لبوابة النقيب. اسألني عن المبيعات، المخزون، أو التوصيات." },
   ]);
   const [input, setInput] = useState("");
   const boxRef = useRef<HTMLDivElement>(null);

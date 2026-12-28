@@ -5,9 +5,9 @@ import { MonitorSmartphone, RefreshCw, ExternalLink, Smartphone, Monitor } from 
 export const Route = createFileRoute("/admin/workspace")({
   head: () => ({
     meta: [
-      { title: "مساحة عمل المدير | بوابة العامري الذكية" },
+      { title: "مساحة عمل المدير | بوابة النقيب الذكية" },
       { name: "description", content: "معاينة واجهة العميل مباشرة داخل لوحة التحكم دون مغادرة مساحة العمل." },
-      { property: "og:title", content: "مساحة عمل المدير | بوابة العامري الذكية" },
+      { property: "og:title", content: "مساحة عمل المدير | بوابة النقيب الذكية" },
       { property: "og:description", content: "معاينة واجهة العميل مباشرة داخل لوحة التحكم." },
     ],
   }),

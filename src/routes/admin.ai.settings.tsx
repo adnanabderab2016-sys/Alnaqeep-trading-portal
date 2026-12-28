@@ -13,7 +13,7 @@ import { userMessage } from "@/lib/errors/app-error";
 export const Route = createFileRoute("/admin/ai/settings")({
   head: () => ({
     meta: [
-      { title: "إعدادات الذكاء الاصطناعي | بوابة العامري" },
+      { title: "إعدادات الذكاء الاصطناعي | بوابة النقيب" },
       { name: "description", content: "ضبط سلوك منصة الذكاء الاصطناعي: التوصيات، التنبؤ، التدقيق، ووضع القراءة فقط." },
       { property: "og:title", content: "إعدادات الذكاء الاصطناعي" },
       { property: "og:description", content: "تحكم مركزي في وحدات الذكاء الاصطناعي وسياسات الأمان." },

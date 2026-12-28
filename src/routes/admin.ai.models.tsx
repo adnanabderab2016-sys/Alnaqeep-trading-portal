@@ -13,7 +13,7 @@ import { userMessage } from "@/lib/errors/app-error";
 export const Route = createFileRoute("/admin/ai/models")({
   head: () => ({
     meta: [
-      { title: "إدارة نماذج الذكاء | بوابة العامري" },
+      { title: "إدارة نماذج الذكاء | بوابة النقيب" },
       { name: "description", content: "اختيار النموذج الافتراضي والبديل وضبط حدود الاستهلاك لمنصة الذكاء الاصطناعي." },
       { property: "og:title", content: "إدارة نماذج الذكاء" },
       { property: "og:description", content: "تحكم مركزي في النماذج ودرجة الإبداع وحدود الاستهلاك." },

@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Download, FileJson, FileText, Network } from "lucide-react";
 
 export const Route = createFileRoute("/admin/architecture")({
-  head: () => ({ meta: [{ title: "معمارية النظام | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "معمارية النظام | بوابة النقيب" }] }),
   component: ArchitecturePage,
 });
 
