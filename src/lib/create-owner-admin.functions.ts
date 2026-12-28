@@ -65,14 +65,6 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
     if (statusErr) throw new BootstrapError(503, "owner_status_unavailable");
     if (locked === true) throw new BootstrapError(403, "owner_bootstrap_locked");
 
-    // حفظ بصمة كلمة المرور خادمياً قبل إنشاء المستخدم، دون تمرير كلمة المرور إلى السجل.
-    const { claimPassword } = await import("@/lib/password-uniqueness.server");
-    await claimPassword(
-      data.password,
-      data.phone,
-      "كلمة المرور هذه مستخدمة بالفعل، يرجى اختيار كلمة مرور أخرى أكثر أماناً.",
-    );
-
     // قفل ذري في قاعدة البيانات يمنع طلبين متزامنين من إنشاء مالكين.
     const { data: claim, error: claimErr } = await supabaseAdmin.rpc("claim_owner_bootstrap" as any);
     if (claimErr) throw new BootstrapError(500, "bootstrap_claim_failed");
@@ -84,6 +76,15 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
     const fullName = data.full_name || "مالك النظام";
 
     try {
+      // Claim the password inside the recoverable bootstrap transaction.
+      // If the uniqueness guard fails, release the bootstrap claim as a failed attempt.
+      const { claimPassword } = await import("@/lib/password-uniqueness.server");
+      await claimPassword(
+        data.password,
+        data.phone,
+        "كلمة المرور هذه مستخدمة بالفعل، يرجى اختيار كلمة مرور أخرى أكثر أماناً.",
+      );
+
       let userId: string;
       const list = await supabaseAdmin.auth.admin.listUsers({ page: 1, perPage: 200 });
       if (list.error) throw new Error("auth_user_lookup_failed");
