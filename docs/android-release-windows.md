@@ -1,6 +1,6 @@
 # بناء APK إصدار موقّع على Windows — خطوة بخطوة
 
-اسم الحزمة ثابت `com.alamri.portal`، والتوقيع مفتاح إنتاج ثابت. لا يوجد أي استخدام لتوقيع Debug.
+اسم الحزمة ثابت `com.alnaqeep.portal`، والتوقيع مفتاح إنتاج ثابت. لا يوجد أي استخدام لتوقيع Debug.
 لا يتغيّر شيء في قاعدة البيانات أو الحسابات أو الوظائف — البناء عملية تغليف فقط.
 
 ---
@@ -43,12 +43,12 @@ npm install
 
 ```powershell
 cd C:\alamri\app
-keytool -genkeypair -v -keystore alamri-release.jks -alias alamri -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore alnaqeep-release.jks -alias alnaqeep -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-سيسألك عن كلمة مرور المخزن، ثم الاسم والمؤسسة والدولة (اكتب: العامري لتجارة المواد الغذائية / YE).
+سيسألك عن كلمة مرور المخزن، ثم الاسم والمؤسسة والدولة (اكتب: النقيب لتجارة المواد الغذائية / YE).
 
-> **مهم جدًا:** احفظ نسخة من `alamri-release.jks` وكلمتي المرور في مكان آمن (USB + مدير كلمات مرور).
+> **مهم جدًا:** احفظ نسخة من `alnaqeep-release.jks` وكلمتي المرور في مكان آمن (USB + مدير كلمات مرور).
 > فقدان هذا الملف يعني أنك لن تستطيع إصدار تحديث لنفس التطبيق أبدًا، وسيُعامل أي إصدار لاحق كتطبيق مختلف.
 
 ### ربط المفتاح بالبناء
@@ -56,9 +56,9 @@ keytool -genkeypair -v -keystore alamri-release.jks -alias alamri -keyalg RSA -k
 أنشئ الملف `C:\alamri\app\android\keystore.properties` بهذا المحتوى (املأ كلمتي المرور):
 
 ```
-storeFile=../../alamri-release.jks
+storeFile=../../alnaqeep-release.jks
 storePassword=كلمة_مرور_المخزن
-keyAlias=alamri
+keyAlias=alnaqeep
 keyPassword=كلمة_مرور_المفتاح
 ```
 
@@ -102,7 +102,7 @@ aapt2 dump badging app-release.apk | findstr /I "targetSdk package debuggable"
 النتيجة المطلوبة:
 
 - `Verified using v2 scheme: true` و `v3 scheme: true`
-- `package: name='com.alamri.portal'`
+- `package: name='com.alnaqeep.portal'`
 - `targetSdkVersion:'36'`
 - **لا يظهر** السطر `application-debuggable`
 
