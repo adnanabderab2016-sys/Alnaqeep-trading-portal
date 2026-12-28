@@ -183,20 +183,20 @@ function AdminOrderDetail() {
     if (!guardSensitive("order.confirm")) return;
     if (!window.confirm("تأكيد هذا الطلب واعتماده نهائياً بالكميات والأسعار الظاهرة؟")) return;
 
-    const approvedItems = items.map((it: any, idx: number) => {
-      const qtyInput = document.querySelector<HTMLInputElement>(`[data-approved-qty="${idx}"]`);
-      const priceInput = document.querySelector<HTMLInputElement>(`[data-item-price="${idx}"]`);
-      const quantity = qtyInput ? Number(qtyInput.value) : Number(it.approved);
-      const price = priceInput ? Number(priceInput.value) : Number(it.price);
-
-      if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isFinite(price) || price < 0 ||
-          Math.abs(price * 100 - Math.round(price * 100)) > 0.000001) {
-        throw new Error("invalid_order_line_value");
-      }
-      return { id: it.id, approved_quantity: quantity, unit_price: price.toFixed(2) };
-    });
-
     try {
+      const approvedItems = items.map((it: any, idx: number) => {
+        const qtyInput = document.querySelector<HTMLInputElement>(`[data-approved-qty="${idx}"]`);
+        const priceInput = document.querySelector<HTMLInputElement>(`[data-item-price="${idx}"]`);
+        const quantity = qtyInput ? Number(qtyInput.value) : Number(it.approved);
+        const price = priceInput ? Number(priceInput.value) : Number(it.price);
+
+        if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isFinite(price) || price < 0 ||
+            Math.abs(price * 100 - Math.round(price * 100)) > 0.000001) {
+          throw new Error("invalid_order_line_value");
+        }
+        return { id: it.id, approved_quantity: quantity, unit_price: price.toFixed(2) };
+      });
+
       const { data, error } = await supabase.rpc("admin_confirm_order" as any, {
         _order_id: o.id,
         _approved_items: approvedItems,
