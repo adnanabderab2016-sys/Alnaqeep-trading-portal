@@ -4,8 +4,8 @@
  */
 import { getDeviceId } from "@/lib/device-id";
 
-const KEY_PHONE = "alamri_known_phone";
-const KEY_DEVICE = "alamri_known_device";
+const KEY_PHONE = "alnaqeep_known_phone";
+const KEY_DEVICE = "alnaqeep_known_device";
 
 export interface RememberedUser {
   phone: string;
