@@ -133,7 +133,7 @@ function ShopHome() {
             <span className="bg-gold text-primary px-2 py-0.5 rounded-full shadow-gold">تجارة الجملة</span>
             <span className="opacity-80">أسعار خاصة للتجار</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-tight">أهلاً بك في بوابة العامري</h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-tight">أهلاً بك في بوابة النقيب</h2>
           <p className="text-sm opacity-90 mt-1">تصفّح، أضف للطلب، وأرسل طلبك بضغطة واحدة.</p>
 
           <form onSubmit={submitSearch} className="mt-4 flex items-center gap-2 bg-white/95 text-foreground rounded-2xl p-1.5 pr-4 shadow-card">

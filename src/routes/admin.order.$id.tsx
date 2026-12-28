@@ -222,7 +222,7 @@ function AdminOrderDetail() {
     const phone = (o.profiles?.phone || "").replace(/\D/g, "");
     if (!phone) return toast.error("لا يوجد رقم هاتف");
     const digits = phone.startsWith("967") ? phone : `967${phone}`;
-    const msg = encodeURIComponent(`تحديث بشأن طلبك ${o.order_code || `#${o.order_number}`}\nالحالة: ${STATUS_LABEL[o.status] || o.status}\n\nبوابة العامري لتجارة المواد الغذائية`);
+    const msg = encodeURIComponent(`تحديث بشأن طلبك ${o.order_code || `#${o.order_number}`}\nالحالة: ${STATUS_LABEL[o.status] || o.status}\n\nبوابة النقيب لتجارة المواد الغذائية`);
     window.location.href = `whatsapp://send?phone=${digits}&text=${msg}`;
   };
 
@@ -294,7 +294,7 @@ function AdminOrderDetail() {
       <div className="bg-card border rounded-2xl overflow-hidden shadow-card">
         <div className="p-4 bg-hero-gradient text-primary-foreground">
           <div className="font-extrabold text-lg">فاتورة الطلب {o.order_code || `#${o.order_number}`}</div>
-          <div className="text-xs opacity-90">بوابة العامري لتجارة المواد الغذائية</div>
+          <div className="text-xs opacity-90">بوابة النقيب لتجارة المواد الغذائية</div>
         </div>
         <div className="p-4 text-sm space-y-1 border-b">
           <div><span className="font-bold">العميل:</span> {o.profiles?.full_name || "-"}</div>

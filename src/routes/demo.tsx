@@ -9,10 +9,10 @@ import { toast, Toaster } from "sonner";
 export const Route = createFileRoute("/demo")({
   head: () => ({
     meta: [
-      { title: "عرض تجريبي — بوابة العامري" },
+      { title: "عرض تجريبي — بوابة النقيب" },
       { name: "description", content: "وضع تجريبي آمن ومعزول لاستعراض تجربة المتجر دون بيانات حقيقية." },
       { name: "robots", content: "noindex,nofollow" },
-      { property: "og:title", content: "عرض تجريبي — بوابة العامري" },
+      { property: "og:title", content: "عرض تجريبي — بوابة النقيب" },
       { property: "og:description", content: "بيئة معزولة لتقييم واجهات التطبيق فقط." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -144,7 +144,7 @@ function DemoApp() {
       <header className="bg-hero-gradient text-primary-foreground sticky top-0 z-30 shadow-soft">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <button onClick={() => setTab("home")} className="font-extrabold text-lg">
-            بوابة العامري <span className="opacity-80 text-sm">— عرض تجريبي</span>
+            بوابة النقيب <span className="opacity-80 text-sm">— عرض تجريبي</span>
           </button>
           <Link to="/" className="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1 inline-flex items-center gap-1">
             الخروج <ArrowRight className="w-3.5 h-3.5" />

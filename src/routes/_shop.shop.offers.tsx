@@ -8,9 +8,9 @@ import { ProductCard, type ProductRow } from "@/routes/_shop.shop.index";
 export const Route = createFileRoute("/_shop/shop/offers")({
   head: () => ({
     meta: [
-      { title: "العروض والأصناف المميزة | بوابة العامري" },
-      { name: "description", content: "أحدث العروض والأصناف المميزة المختارة من إدارة بوابة العامري لتجارة المواد الغذائية." },
-      { property: "og:title", content: "العروض والأصناف المميزة | بوابة العامري" },
+      { title: "العروض والأصناف المميزة | بوابة النقيب" },
+      { name: "description", content: "أحدث العروض والأصناف المميزة المختارة من إدارة بوابة النقيب لتجارة المواد الغذائية." },
+      { property: "og:title", content: "العروض والأصناف المميزة | بوابة النقيب" },
       { property: "og:description", content: "تصفّح الأصناف المميزة وأضفها لطلبك مباشرة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

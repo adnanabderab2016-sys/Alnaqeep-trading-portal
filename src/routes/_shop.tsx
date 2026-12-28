@@ -155,7 +155,7 @@ function ShopLayout() {
     <div className="min-h-screen bg-background pb-20" dir="rtl">
       <header className="bg-hero-gradient text-primary-foreground sticky top-0 z-30 shadow-soft">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <Link to="/shop" className="font-extrabold text-lg">{(settings as any)?.store_name || "بوابة العامري لتجارة المواد الغذائية"}</Link>
+          <Link to="/shop" className="font-extrabold text-lg">{(settings as any)?.store_name || "بوابة النقيب لتجارة المواد الغذائية"}</Link>
           <div className="flex items-center gap-2">
             <button onClick={handleRefresh} className="p-2 rounded-full bg-white/15 hover:bg-white/25 transition" title="تحديث">
               <RefreshCw className="w-5 h-5" />

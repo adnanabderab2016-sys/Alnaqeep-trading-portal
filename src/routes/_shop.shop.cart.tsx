@@ -190,7 +190,7 @@ function CartPage() {
             <div className="p-4 border-b flex items-center justify-between bg-hero-gradient text-primary-foreground rounded-t-2xl">
               <div>
                 <div className="font-extrabold text-lg">مراجعة الطلب قبل الإرسال</div>
-                <div className="text-xs opacity-90">بوابة العامري لتجارة المواد الغذائية</div>
+                <div className="text-xs opacity-90">بوابة النقيب لتجارة المواد الغذائية</div>
               </div>
               <button onClick={() => setShowPreview(false)} className="p-1 rounded hover:bg-white/20"><X className="w-5 h-5" /></button>
             </div>

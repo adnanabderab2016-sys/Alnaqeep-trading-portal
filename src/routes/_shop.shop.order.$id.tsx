@@ -100,7 +100,7 @@ function OrderInvoicePage() {
       <div className="bg-card border rounded-2xl overflow-hidden shadow-card">
         <div className="p-4 bg-hero-gradient text-primary-foreground">
           <div className="font-extrabold text-lg">فاتورة الطلب {order.order_code || `#${order.order_number}`}</div>
-          <div className="text-xs opacity-90">بوابة العامري لتجارة المواد الغذائية</div>
+          <div className="text-xs opacity-90">بوابة النقيب لتجارة المواد الغذائية</div>
         </div>
         <div className="p-4 text-sm space-y-1 border-b">
           <div><span className="font-bold">العميل:</span> {profile?.full_name}</div>

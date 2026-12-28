@@ -28,7 +28,7 @@ export const Route = createFileRoute("/admin/reports")({
   component: AdminReports,
   head: () => ({
     meta: [
-      { title: "تقرير المبيعات والطلبات | بوابة العامري" },
+      { title: "تقرير المبيعات والطلبات | بوابة النقيب" },
       { name: "description", content: "المبيعات اليومية وأفضل الأصناف والعملاء والتوزيع حسب الفئة." },
     ],
   }),
