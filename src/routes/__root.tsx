@@ -43,18 +43,19 @@ function NotFoundComponent() {
   );
 }
 
-function ErrorComponent({ error, reset }: { error: Error; reset: () => void }) {
-  console.error(error);
+function ErrorComponent({ error, reset }: { error: unknown; reset: () => void }) {
+  const safeError = error instanceof Error ? error : new Error("Unknown application error");
+  console.error(safeError);
   const router = useRouter();
-  const classified = useMemo(() => classifyAppError(error), [error]);
+  const classified = useMemo(() => classifyAppError(safeError), [safeError]);
 
   useEffect(() => {
     void logError({
       message: `Root boundary: ${classified.kind}`,
-      stack: error?.stack,
+      stack: safeError.stack,
       source: "react_error_boundary",
       meta: {
-        name: error?.name,
+        name: safeError.name,
         referenceId: classified.referenceId,
         kind: classified.kind,
         status: classified.status,
