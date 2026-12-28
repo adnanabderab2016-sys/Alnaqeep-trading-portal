@@ -22,7 +22,7 @@
         "name": "store_name",
         "type": "text",
         "nullable": false,
-        "default": "'محلات العامري'::text"
+        "default": "'محلات النقيب'::text"
       },
       {
         "name": "currency_code",

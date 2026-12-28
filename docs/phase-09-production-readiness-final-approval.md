@@ -1,6 +1,6 @@
 # المرحلة التاسعة — Production Readiness & Final Approval
 
-- **المشروع:** بوابة العامري للمواد الغذائية (Al-Amri Portal)
+- **المشروع:** بوابة النقيب للمواد الغذائية (Al-Naqeep Portal)
 - **المراجع:** Engineering Audit v1.0 · Phase 08 Enterprise Completion Report (Updated) · Phase 9 Final Revision Spec
 - **تاريخ التنفيذ:** 2026-08-02
 - **نوع المرحلة:** تحقق واعتماد إنتاجي (لا ميزات جديدة، لا إعادة تصميم)
@@ -190,7 +190,7 @@
 ════════════════════════════════════════════════════════════
             PRODUCTION APPROVAL CERTIFICATE
 ════════════════════════════════════════════════════════════
-  المشروع            : بوابة العامري للمواد الغذائية
+  المشروع            : بوابة النقيب للمواد الغذائية
   الإصدار            : Release v1.0
   المرحلة            : Phase 9 — Production Readiness & Final Approval
   تاريخ الاعتماد      : 2026-08-02
