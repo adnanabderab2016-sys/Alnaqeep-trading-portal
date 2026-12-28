@@ -405,6 +405,7 @@ function AdminOrderDetail() {
                           min={0}
                           step="0.01"
                           defaultValue={i.price}
+                          data-item-price={idx}
                           title="سعر خاص بهذا الطلب فقط"
                           onFocus={(e) => e.currentTarget.select()}
                           onBlur={(e) => {
