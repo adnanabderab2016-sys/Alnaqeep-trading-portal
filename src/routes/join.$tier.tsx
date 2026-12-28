@@ -9,7 +9,7 @@ import { claimPasswordFingerprint, PASSWORD_REUSED_MESSAGE } from "@/lib/passwor
 const VALID_TIERS: Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
 
 export const Route = createFileRoute("/join/$tier")({
-  head: () => ({ meta: [{ title: "تسجيل حساب جديد | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "تسجيل حساب جديد | بوابة النقيب" }] }),
   component: JoinPage,
 });
 
@@ -78,7 +78,7 @@ function JoinPage() {
       <div className="bg-hero-gradient text-primary-foreground py-12 px-6 shadow-soft">
         <div className="max-w-md mx-auto text-center">
           <h1 className="text-2xl font-extrabold">إنشاء حساب جديد</h1>
-          <p className="mt-2 text-sm opacity-90">بوابة العامري لتجارة المواد الغذائية</p>
+          <p className="mt-2 text-sm opacity-90">بوابة النقيب لتجارة المواد الغذائية</p>
         </div>
 
       </div>

@@ -16,7 +16,7 @@ import { useOutboxWorker } from "@/lib/platform/use-outbox-worker";
 
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "لوحة التحكم | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "لوحة التحكم | بوابة النقيب" }] }),
   component: AdminLayout,
 });
 

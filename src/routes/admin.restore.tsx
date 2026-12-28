@@ -13,9 +13,9 @@ const RESTORE_TABLES = ["products", "product_prices", "categories", "pricing_rul
 export const Route = createFileRoute("/admin/restore")({
   head: () => ({
     meta: [
-      { title: "استعادة النظام | بوابة العامري" },
+      { title: "استعادة النظام | بوابة النقيب" },
       { name: "description", content: "إنشاء نقاط استعادة للنظام قبل أي تحديث كبير والرجوع إليها عند الحاجة." },
-      { property: "og:title", content: "استعادة النظام | بوابة العامري" },
+      { property: "og:title", content: "استعادة النظام | بوابة النقيب" },
       { property: "og:description", content: "نقاط استعادة آمنة لبيانات الأصناف والأسعار والتصنيفات والإعدادات." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

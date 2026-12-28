@@ -7,7 +7,7 @@ import { generateTempPassword, rejectWeakPassword, PASSWORD_RULE_MESSAGES } from
 export const Route = createFileRoute("/setup-owner")({
   head: () => ({
     meta: [
-      { title: "إعداد المالك | بوابة العامري" },
+      { title: "إعداد المالك | بوابة النقيب" },
       { name: "robots", content: "noindex, nofollow" },
     ],
   }),

@@ -5,7 +5,7 @@ import { getDesktopEnabled, getSoundEnabled } from "@/lib/admin-alerts";
 import { CheckCircle2, AlertTriangle, XCircle, RefreshCw, Database, Bell, MessageCircle, Mail, Shield, HardDrive } from "lucide-react";
 
 export const Route = createFileRoute("/admin/health")({
-  head: () => ({ meta: [{ title: "صحة النظام | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "صحة النظام | بوابة النقيب" }] }),
   component: HealthPage,
 });
 

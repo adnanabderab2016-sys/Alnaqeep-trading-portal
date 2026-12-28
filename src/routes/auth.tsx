@@ -13,7 +13,7 @@ import { classifyAppError } from "@/lib/errors/app-error";
 import { logError } from "@/lib/error-logger";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "تسجيل الدخول | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "تسجيل الدخول | بوابة النقيب" }] }),
   component: AuthPage,
 });
 
@@ -177,7 +177,7 @@ function AuthPage() {
     <div className="min-h-screen flex flex-col bg-ivory-gradient" dir="rtl">
       <header className="bg-primary text-primary-foreground py-14 px-6 shadow-soft">
         <div className="max-w-md mx-auto text-center">
-          <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">بوابة العامري لتجارة المواد الغذائية</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">بوابة النقيب لتجارة المواد الغذائية</h1>
           <p className="mt-2 text-sm text-primary-foreground/80">نظام الطلبات الذكي</p>
         </div>
       </header>
