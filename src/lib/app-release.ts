@@ -1,9 +1,9 @@
-// المصدر الوحيد لبيانات إصدار تطبيق Android (بوابة العامري الذكية).
+// المصدر الوحيد لبيانات إصدار تطبيق Android (بوابة النقيب الذكية).
 // عند إصدار نسخة جديدة: يجب أن تتطابق الأرقام هنا مع Android ومسار الإصدار — الرابط الثابت لا يتغيّر أبدًا.
 // اسم الحزمة ومفتاح التوقيع ثابتان في كل التحديثات.
 
 export const APP_RELEASE = {
-  packageId: "com.alamri.portal",
+  packageId: "com.alnaqeep.portal",
   versionName: "2.2.1",
   versionCode: 4,
   /** تاريخ آخر تحديث (ISO) */
@@ -38,7 +38,7 @@ export function resolveApkUrl(): string | null {
   const repo = process.env["ANDROID_RELEASE_REPO"] || DEFAULT_RELEASE_REPO;
   const url =
     direct ??
-    `https://github.com/${repo}/releases/latest/download/alamri-portal-release.apk`;
+    `https://github.com/${repo}/releases/latest/download/alnaqeep-portal-release.apk`;
   if (!url) return null;
   const separator = url.includes("?") ? "&" : "?";
   return `${url}${separator}version=${APP_RELEASE.versionCode}`;
