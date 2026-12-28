@@ -27,7 +27,7 @@ export interface SystemReport {
   apis: string[];
 }
 
-export const APP_INFO = { name: "بوابة العامري الذكية", version: "2.0" };
+export const APP_INFO = { name: "بوابة النقيب الذكية", version: "2.0" };
 
 export function buildSystemReport(): SystemReport {
   const tables = new Set<string>();

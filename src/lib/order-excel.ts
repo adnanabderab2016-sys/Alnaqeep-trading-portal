@@ -109,7 +109,7 @@ export async function buildOrderWorkbook(items: OrderExcelItem[], meta: OrderExc
 export async function buildOnyxProBlob(items: (OrderExcelItem & { categoryCode?: string | null })[], meta: OrderExcelMeta): Promise<Blob> {
   const { default: ExcelJS } = await import("exceljs");
   const wb = new ExcelJS.Workbook();
-  wb.creator = "AlAmri";
+  wb.creator = "AlNaqeep";
   wb.created = new Date();
   wb.calcProperties = { fullCalcOnLoad: false } as any;
   const ws = wb.addWorksheet("Onyx Pro", { views: [{ rightToLeft: true }] });

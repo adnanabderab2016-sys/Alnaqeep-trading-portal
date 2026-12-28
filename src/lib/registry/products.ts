@@ -36,14 +36,14 @@ export interface ProductDef {
 }
 
 /**
- * التطبيق الموحّد: «بوابة العامري الذكية».
+ * التطبيق الموحّد: «بوابة النقيب الذكية».
  * لم تعد المنصة منتجَين تجاريين منفصلين — بل تطبيق واحد بنطاقين داخليين
  * (نطاق الطلبات ونطاق الذكاء) يُستخدمان للتنظيم والصلاحيات فقط.
  */
 export const SUITE = {
   id: "al-amri-smart-portal",
   name: "Al-Amri Smart Portal",
-  nameAr: "بوابة العامري الذكية",
+  nameAr: "بوابة النقيب الذكية",
   version: "2.0.0",
   homeRoute: "/admin",
 } as const;
@@ -55,7 +55,7 @@ export const PRODUCTS: ProductDef[] = [
     nameAr: "نطاق الطلبات والعملاء",
     version: "1.0.0",
     description:
-      "الطلبات والأصناف والأسعار والعروض والعملاء والتقارير التشغيلية وإدارة مستخدمي النظام — داخل بوابة العامري الذكية.",
+      "الطلبات والأصناف والأسعار والعروض والعملاء والتقارير التشغيلية وإدارة مستخدمي النظام — داخل بوابة النقيب الذكية.",
     homeRoute: "/admin",
     buildCommand: "bun run build:orders",
     envFlag: "VITE_PRODUCT=orders",
@@ -90,7 +90,7 @@ let cachedMode: ProductMode | null = null;
 export function activeProductMode(): ProductMode {
   if (cachedMode) return cachedMode;
   // تطبيق واحد موحّد: تظل أوضاع البناء المستقلة متاحة للاختبارات فقط،
-  // أما التشغيل الافتراضي فهو «بوابة العامري الذكية» كاملة.
+  // أما التشغيل الافتراضي فهو «بوابة النقيب الذكية» كاملة.
   // وصول ثابت (وليس ديناميكيًا) حتى يعمل التصيير الخادمي دون أخطاء.
   cachedMode = resolveProductMode(import.meta.env.VITE_PRODUCT as string | undefined);
   return cachedMode;

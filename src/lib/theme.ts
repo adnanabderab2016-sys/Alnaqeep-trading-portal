@@ -35,7 +35,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: "brand",
-    name: "ألوان شعار العامري",
+    name: "ألوان شعار النقيب",
     description: "الهوية الرسمية المستخرجة من الشعار: تركوازي + ذهبي القمح.",
     swatch: ["#0e8fa3", "#12aebf", "#d4a12a", "#f6fbfc"],
     vars: {

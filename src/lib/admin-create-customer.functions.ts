@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/rbac-guard";
+import { phoneToEmail } from "@/lib/tiers";
 
 type Tier = "wholesale_wholesale" | "wholesale" | "retail";
 
@@ -22,7 +23,7 @@ export const adminCreateCustomer = createServerFn({ method: "POST" })
       const reason = rejectWeakPassword(data.password ?? "", phone, data.full_name);
       if (reason) throw new Error(PASSWORD_RULE_MESSAGES[reason] ?? reason);
     }
-    const email = `${phone}@alamri.app`;
+    const email = phoneToEmail(phone);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/rbac-guard";
+import { phoneToEmail } from "@/lib/tiers";
 
 /**
  * استيراد العملاء (profiles) — مسار الكتابة الوحيد لجدول العملاء.
@@ -86,7 +87,7 @@ export const importCustomers = createServerFn({ method: "POST" })
         let userId = byCode.get(code) ?? byPhone.get(phone) ?? null;
 
         if (!userId) {
-          const email = `${phone}@alamri.app`;
+          const email = phoneToEmail(phone);
           // كلمة مرور مؤقتة عشوائية قوية — لا تُشتق من الهاتف أو أي بيانات شخصية.
           const tempPassword = generateTempPassword();
           const { data: created, error } = await supabaseAdmin.auth.admin.createUser({

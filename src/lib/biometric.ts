@@ -71,7 +71,7 @@ export async function enableBiometric(phone: string, password: string): Promise<
     const cred = (await navigator.credentials.create({
       publicKey: {
         challenge,
-        rp: { name: "بوابة العامري" },
+        rp: { name: "بوابة النقيب" },
         user: { id: enc(phone), name: phone, displayName: phone },
         pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
