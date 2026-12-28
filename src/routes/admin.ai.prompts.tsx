@@ -13,8 +13,8 @@ import { userMessage } from "@/lib/errors/app-error";
 export const Route = createFileRoute("/admin/ai/prompts")({
   head: () => ({
     meta: [
-      { title: "مكتبة الأوامر الذكية | بوابة العامري" },
-      { name: "description", content: "إدارة مكتبة الأوامر الجاهزة للمساعد والتقارير الذكية في بوابة العامري." },
+      { title: "مكتبة الأوامر الذكية | بوابة النقيب" },
+      { name: "description", content: "إدارة مكتبة الأوامر الجاهزة للمساعد والتقارير الذكية في بوابة النقيب." },
       { property: "og:title", content: "مكتبة الأوامر الذكية" },
       { property: "og:description", content: "أوامر جاهزة قابلة للتعديل تُغذّي المساعد والتحليل التنفيذي." },
       { property: "og:type", content: "website" },

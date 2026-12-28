@@ -13,8 +13,8 @@ import { formatDateTime } from "@/lib/format";
 export const Route = createFileRoute("/admin/ai/audit")({
   head: () => ({
     meta: [
-      { title: "تدقيق الذكاء الاصطناعي | بوابة العامري" },
-      { name: "description", content: "سجل مستقل لكل عمليات منصة الذكاء الاصطناعي داخل بوابة العامري." },
+      { title: "تدقيق الذكاء الاصطناعي | بوابة النقيب" },
+      { name: "description", content: "سجل مستقل لكل عمليات منصة الذكاء الاصطناعي داخل بوابة النقيب." },
       { property: "og:title", content: "تدقيق الذكاء الاصطناعي" },
       { property: "og:description", content: "من نفّذ، وماذا نفّذ، ومتى — لكل عملية ذكاء اصطناعي." },
       { property: "og:type", content: "website" },

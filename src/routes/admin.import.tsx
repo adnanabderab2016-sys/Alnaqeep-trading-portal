@@ -11,7 +11,7 @@ export const Route = createFileRoute("/admin/import")({
   component: AdminImport,
   head: () => ({
     meta: [
-      { title: "محرك الاستيراد الموحّد | بوابة العامري الذكية" },
+      { title: "محرك الاستيراد الموحّد | بوابة النقيب الذكية" },
       {
         name: "description",
         content: "استيراد أي ملف من أي مصدر عبر مطابقة ذكية للأعمدة ومراجعة ربط قبل الاعتماد.",

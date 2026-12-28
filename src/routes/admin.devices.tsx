@@ -8,7 +8,7 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { Smartphone, Check, X, Unlink, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/admin/devices")({
-  head: () => ({ meta: [{ title: "أجهزة العملاء | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "أجهزة العملاء | بوابة النقيب" }] }),
   component: AdminDevices,
 });
 

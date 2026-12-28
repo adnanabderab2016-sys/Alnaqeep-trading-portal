@@ -7,7 +7,7 @@ import { useSystemConfig } from "@/lib/config/system-config";
 export const Route = createFileRoute("/admin/engines")({
   head: () => ({
     meta: [
-      { title: "لوحة إدارة المحركات | بوابة العامري الذكية" },
+      { title: "لوحة إدارة المحركات | بوابة النقيب الذكية" },
       { name: "description", content: "حالة محرك الاستيراد الذكي ومحرك التسعير ومنصة الذكاء الاصطناعي في مكان واحد." },
       { property: "og:title", content: "لوحة إدارة المحركات" },
       { property: "og:description", content: "مراقبة محركات الاستيراد والتسعير والذكاء الاصطناعي." },

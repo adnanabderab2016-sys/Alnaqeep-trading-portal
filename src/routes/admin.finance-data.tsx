@@ -37,7 +37,7 @@ export const Route = createFileRoute("/admin/finance-data")({
   ),
   head: () => ({
     meta: [
-      { title: "مركز البيانات المالي | بوابة العامري الذكية" },
+      { title: "مركز البيانات المالي | بوابة النقيب الذكية" },
       { name: "description", content: "إدارة دورة حياة الملفات المالية: ديون العملاء، التزامات الموردين، وحركة الصرافين والبنوك." },
       { property: "og:title", content: "مركز البيانات المالي" },
       { property: "og:description", content: "استيراد وتصدير وأرشفة الملفات المالية وربطها بلوحة قيادة السيولة." },

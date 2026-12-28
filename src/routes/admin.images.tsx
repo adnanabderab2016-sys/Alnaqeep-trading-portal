@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Play, Pause, ImageIcon, Zap, Crop } from "lucide-react";
 
 export const Route = createFileRoute("/admin/images")({
-  head: () => ({ meta: [{ title: "تحسين الصور | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "تحسين الصور | بوابة النقيب" }] }),
   component: ImagesPage,
 });
 
