@@ -15,9 +15,9 @@ import {
 export const Route = createFileRoute("/admin/appearance")({
   head: () => ({
     meta: [
-      { title: "إعدادات مظهر التطبيق — العامري" },
-      { name: "description", content: "التحكم في ألوان وهوية تطبيق العامري من لوحة الإدارة." },
-      { property: "og:title", content: "إعدادات مظهر التطبيق — العامري" },
+      { title: "إعدادات مظهر التطبيق — النقيب" },
+      { name: "description", content: "التحكم في ألوان وهوية تطبيق النقيب من لوحة الإدارة." },
+      { property: "og:title", content: "إعدادات مظهر التطبيق — النقيب" },
       { property: "og:description", content: "اختر قالب الألوان أو خصص الهوية البصرية للتطبيق." },
     ],
   }),
