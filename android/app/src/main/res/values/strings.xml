@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">بوابة النقيب الذكية</string>
-    <string name="title_activity_main">بوابة النقيب الذكية</string>
+    <string name="app_name">بوابة النقيب التجارية</string>
+    <string name="title_activity_main">بوابة النقيب التجارية</string>
     <string name="package_name">com.alnaqeep.portal</string>
     <string name="custom_url_scheme">com.alnaqeep.portal</string>
 </resources>
