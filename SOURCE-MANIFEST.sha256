@@ -77,7 +77,7 @@ f47fedcd987ca9c0e684565e207f116766b1eb793849e3ea4514b82593b51dbc  ./apps/orders/
 6090f553274a8b0cc2e2ac460fdac01499fb6492a6ff53b27649f675cf8a9fe9  ./apps/orders/package.json
 5afe15993d786714df0bbff8b295497abd7ba5c7f1ea3be69167c1d0b62ff6e3  ./apps/orders/tsconfig.json
 3fa66e4cbc9a802f5a0a773732435ce3c5f42825a5fa03e9171ded6934e6a590  ./apps/orders/vite.config.ts
-44fdf201dc6449ce417cf023741a8415e0ad975369f88fca8d1cbebe6fbf2491  ./bun.lock
+f967545b132824c3fff44b76344f6e0d1e24bf3a01c59a2a4d4e5a3cb964f93b  ./bun.lock
 75b13ff848b76b53f675733a0fdf84de0b4924e5f5c13f11bd06f35c36fad77b  ./bunfig.toml
 9b9e3fe42c10f51b3513c8c5887600233abc3e436f79c4d024a19eb7b779b987  ./capacitor.config.ts
 37c484818824d2521eee3367e7aa2c2abbd19635d8103d19734b6e24603d0292  ./components.json
@@ -155,7 +155,7 @@ f441a89c145aff7657c062fb98990a416095ce4609e2d8d6957cb6ade2d5aab3  ./ios/App/CapA
 42c535861f4a866e35f85764ed6af1ea046d6a409bf9852ecb00e5d292a1626e  ./ios/App/CapApp-SPM/README.md
 70bf9dafddc35e3877dfb133a996f5be7ccd1e132897a98fdbf4869ff605ece9  ./ios/App/CapApp-SPM/Sources/CapApp-SPM/CapApp-SPM.swift
 4838938a72b913b99cfda54a43bbe73f05893071dc6e3702b0adc44794b64272  ./ios/debug.xcconfig
-3ab60b67ca9d084257850b1823b56c0b1876af1484b57a13a52630c1ae9b2efa  ./package.json
+8c48aa1af71290812ab4fb8494a61a7b6811985bbc8b3faf0c70aa154f185dd0  ./package.json
 b50c10e22e656459d85b9e7b3ac4cd6cb46bd79fc92d1663156ff0ab2c2d1253  ./public/apple-touch-icon.png
 4cdb07027431ecf237f8726cd992f280efc199ac7917e081c053713621aabe65  ./public/favicon.png
 6c9081fd00db08800850fa7d214593aa94992be5159e97557aa60197252cb95a  ./public/fonts/tajawal-400-ar.woff2
@@ -431,7 +431,7 @@ f756f40f5a5c52292b7ba2f78d18aa83971ebb93a7b968967a5b6e47a5a800f7  ./src/lib/ux/u
 e6a8d39a2fa7d55f7a3339aaa25ead55a1484e5529b8c885b712708a764156ab  ./src/routeTree.gen.ts
 82aa10285358605ef006f8ee6d828d780b4de1c14fc72cb96643ef54123ac9b3  ./src/router.tsx
 5c8187dbe79dac7a3c494f2600585508f5d15e75f04f21ea364d0de14de10575  ./src/routes/README.md
-06eacd4d6a7f3a31597c8293b178feab2d9f49da6557b3129b1ac3a18cc708f5  ./src/routes/__root.tsx
+b1b5e9458ef9a26b53a9ba110ef73ef2798e07bb5edfe8baa58cbd44b3fda9bd  ./src/routes/__root.tsx
 05e6fadb0d2ddd52e0e2c43183f5468e563779000c52b96e512bf265d49e308f  ./src/routes/_shop.shop.cart.tsx
 7f1a8c471604b90fbb4e95d46f81d80753bb1fd3fb2d9db1eddcbe5b7054044e  ./src/routes/_shop.shop.category.$id.tsx
 091e441cc7393323d78fba242e8144736561d78a18b12686ff24c4ef661b8ae9  ./src/routes/_shop.shop.index.tsx
