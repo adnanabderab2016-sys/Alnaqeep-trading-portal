@@ -7,7 +7,7 @@ import { APP_RELEASE } from "@/lib/app-release";
 // ملف الإصدار الموقّع بايتًا ببايت (لا إعادة بناء ولا مساس بالتوقيع).
 // قراءة فقط: لا يمسّ قاعدة البيانات ولا الحسابات ولا الصلاحيات.
 
-const FILE_NAME = "alamri-portal-release.apk";
+const FILE_NAME = "alnaqeep-portal-release.apk";
 const DEFAULT_REPO = "";
 
 const FALLBACK = () =>

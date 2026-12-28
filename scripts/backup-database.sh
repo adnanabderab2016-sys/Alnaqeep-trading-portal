@@ -5,7 +5,7 @@ set -euo pipefail
 
 OUT_DIR="${BACKUP_OUTPUT_DIR:-recovery-artifacts}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-DUMP_PATH="${OUT_DIR}/alamri-${STAMP}.dump"
+DUMP_PATH="${OUT_DIR}/alnaqeep-${STAMP}.dump"
 CHECKSUM_PATH="${DUMP_PATH}.sha256"
 
 mkdir -p "${OUT_DIR}"

@@ -29,7 +29,7 @@ describe("الإعداد المركزي لحماية الشاشة", () => {
 
 describe("الطبقة الأصلية Android", () => {
   it("FLAG_SECURE مطبّق مركزيًا ويُعاد عند الاستئناف", () => {
-    const base = "android/app/src/main/java/com/alamri/portal";
+    const base = "android/app/src/main/java/com/alnaqeep/portal";
     expect(existsSync(`${base}/ScreenProtection.java`)).toBe(true);
     const central = readFileSync(`${base}/ScreenProtection.java`, "utf8");
     expect(central).toContain("FLAG_SECURE");
