@@ -38,7 +38,7 @@ export function normalizePhone(input: string): string {
 
 // We use phone as identity, converted to a stable pseudo-email
 export function phoneToEmail(phone: string): string {
-  return `${normalizePhone(phone)}@alamri.app`;
+  return `${normalizePhone(phone)}@phone.alnaqeep.invalid`;
 }
 
 export function formatMoney(n: number): string {
