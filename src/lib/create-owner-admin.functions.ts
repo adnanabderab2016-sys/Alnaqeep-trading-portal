@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { phoneToEmail } from "@/lib/tiers";
 
 /**
  * تهيئة المالك — المرحلة الأولى، أمر التنفيذ الأول.
@@ -62,7 +63,7 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
 
   // لا توجد أي بيانات اعتماد ثابتة في الكود — كلمة المرور يحددها المالك عند الإعداد.
   const phone = data.phone;
-  const email = `${phone}@alamri.app`;
+  const email = phoneToEmail(phone);
   const password = data.password;
   const fullName = data.full_name || "مالك النظام";
 
