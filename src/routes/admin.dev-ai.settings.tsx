@@ -66,11 +66,11 @@ function SettingsPage() {
         <div className="grid md:grid-cols-2 gap-3">
           <div>
             <label className="block text-xs font-bold mb-1">GitHub Owner (المستخدم/المنظمة)</label>
-            <input value={owner} onChange={(e) => setOwner(e.target.value)} className="w-full border rounded-lg h-10 px-3 text-sm" placeholder="مثال: alameri-org" />
+            <input value={owner} onChange={(e) => setOwner(e.target.value)} className="w-full border rounded-lg h-10 px-3 text-sm" placeholder="مثال: alnaqeep-org" />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">اسم المستودع</label>
-            <input value={repo} onChange={(e) => setRepo(e.target.value)} className="w-full border rounded-lg h-10 px-3 text-sm" placeholder="alameri-store" />
+            <input value={repo} onChange={(e) => setRepo(e.target.value)} className="w-full border rounded-lg h-10 px-3 text-sm" placeholder="alnaqeep-store" />
           </div>
           <div>
             <label className="block text-xs font-bold mb-1">الفرع الأساسي</label>

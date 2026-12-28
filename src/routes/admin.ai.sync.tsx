@@ -193,7 +193,7 @@ function AiSync() {
           <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-sm text-emerald-900">
             <div className="font-bold mb-1">استيراد من Onyx Pro 8.2 — بيئة تحليل معزولة</div>
-            جميع البيانات المستوردة تُحفظ حصراً في جداول <code className="bg-white px-1 rounded">ai_*</code> ولا تمس أي جدول من بوابة العامري (المنتجات، العملاء، الطلبات). يتم استخراج البيانات من الملف ثم يُتخلَّص منه فوراً — لا يتم تخزين ملفات Excel داخل النظام.
+            جميع البيانات المستوردة تُحفظ حصراً في جداول <code className="bg-white px-1 rounded">ai_*</code> ولا تمس أي جدول من بوابة النقيب (المنتجات، العملاء، الطلبات). يتم استخراج البيانات من الملف ثم يُتخلَّص منه فوراً — لا يتم تخزين ملفات Excel داخل النظام.
           </div>
         </div>
       </div>

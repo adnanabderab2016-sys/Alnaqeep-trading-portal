@@ -6,7 +6,7 @@ import { Wrench, MessageSquare, GitPullRequest, Settings as SettingsIcon, Shield
 import { AdminGlobalSearch } from "@/components/AdminGlobalSearch";
 
 export const Route = createFileRoute("/admin/dev-ai")({
-  head: () => ({ meta: [{ title: "منصة الذكاء الاصطناعي للمطور | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "منصة الذكاء الاصطناعي للمطور | بوابة النقيب" }] }),
   component: DevAiLayout,
 });
 

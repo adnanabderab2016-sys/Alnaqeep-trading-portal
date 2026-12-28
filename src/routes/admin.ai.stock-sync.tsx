@@ -12,8 +12,8 @@ export const Route = createFileRoute("/admin/ai/stock-sync")({
   component: StockSyncPage,
   head: () => ({
     meta: [
-      { title: "مزامنة مخزون الأصناف (تجريبي) | بوابة العامري" },
-      { name: "description", content: "تحديث تجريبي لكمية المخزون في بوابة العامري من بيانات الذكاء الاصطناعي فقط." },
+      { title: "مزامنة مخزون الأصناف (تجريبي) | بوابة النقيب" },
+      { name: "description", content: "تحديث تجريبي لكمية المخزون في بوابة النقيب من بيانات الذكاء الاصطناعي فقط." },
     ],
   }),
 });
@@ -134,7 +134,7 @@ function StockSyncPage() {
           مزامنة مخزون الأصناف (تجريبي)
         </div>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          يُحدَّث <b>كمية المخزون فقط</b> للأصناف الموجودة في بوابة العامري بمطابقة <b>رقم الصنف</b> أو <b>Barcode</b> مع
+          يُحدَّث <b>كمية المخزون فقط</b> للأصناف الموجودة في بوابة النقيب بمطابقة <b>رقم الصنف</b> أو <b>Barcode</b> مع
           <code className="mx-1 text-xs">ai_stock_snapshot</code>. لا يتم إنشاء/حذف أصناف ولا تعديل أي حقل آخر.
           الميزة تعمل بوضع <b>Dry Run</b> افتراضياً: يجب مراجعة المعاينة أولاً ثم تأكيد التنفيذ.
           الأصناف <b>غير الفريدة</b> (أكثر من منتج بنفس SKU/Barcode) تُتخطى تلقائياً وتُدرج ضمن التقرير.
@@ -194,7 +194,7 @@ function StockSyncPage() {
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 mt-0.5" />
               <div>
-                يوجد {nfInt.format(preview.ambiguous)} SKU مرتبط بأكثر من منتج في بوابة العامري.
+                يوجد {nfInt.format(preview.ambiguous)} SKU مرتبط بأكثر من منتج في بوابة النقيب.
                 لن تتم أي كتابة لهذه الأصناف حماية من التحديث الخاطئ. راجع القائمة أدناه ووحّد SKU/Barcode يدوياً.
               </div>
             </div>

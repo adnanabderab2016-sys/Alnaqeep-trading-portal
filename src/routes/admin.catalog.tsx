@@ -7,7 +7,7 @@ import { CategoriesTab } from "@/components/catalog/CategoriesTab";
 import { OffersTab } from "@/components/catalog/OffersTab";
 
 export const Route = createFileRoute("/admin/catalog")({
-  head: () => ({ meta: [{ title: "إدارة الأصناف | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "إدارة الأصناف | بوابة النقيب" }] }),
   component: CatalogPage,
 });
 

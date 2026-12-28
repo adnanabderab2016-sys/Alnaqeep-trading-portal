@@ -17,7 +17,7 @@ import { adminCreateCustomer } from "@/lib/admin-create-customer.functions";
 import { generateTempPassword, rejectWeakPassword, PASSWORD_RULE_MESSAGES } from "@/lib/security/temp-password";
 
 export const Route = createFileRoute("/admin/customers")({
-  head: () => ({ meta: [{ title: "العملاء | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "العملاء | بوابة النقيب" }] }),
   component: AdminCustomers,
 });
 

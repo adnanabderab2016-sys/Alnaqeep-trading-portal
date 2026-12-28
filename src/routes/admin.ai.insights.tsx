@@ -14,8 +14,8 @@ import { ExportMenu } from "@/components/reports/ExportMenu";
 export const Route = createFileRoute("/admin/ai/insights")({
   head: () => ({
     meta: [
-      { title: "التوصيات والتنبؤات الذكية | بوابة العامري" },
-      { name: "description", content: "محرك توصيات الشراء ومحرك التنبؤ بالطلب لأصناف بوابة العامري." },
+      { title: "التوصيات والتنبؤات الذكية | بوابة النقيب" },
+      { name: "description", content: "محرك توصيات الشراء ومحرك التنبؤ بالطلب لأصناف بوابة النقيب." },
       { property: "og:title", content: "التوصيات والتنبؤات الذكية" },
       { property: "og:description", content: "توصيات شراء وتغطية مخزون وتنبؤ بالطلب مبني على بيانات Onyx." },
       { property: "og:type", content: "website" },

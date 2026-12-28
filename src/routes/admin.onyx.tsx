@@ -11,7 +11,7 @@ import { Copy, KeyRound, Power, RefreshCcw, ShieldCheck, Link2 } from "lucide-re
 import { OnyxSandbox } from "@/components/onyx/OnyxSandbox";
 
 export const Route = createFileRoute("/admin/onyx")({
-  head: () => ({ meta: [{ title: "ربط Onyx | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "ربط Onyx | بوابة النقيب" }] }),
   component: OnyxPage,
 });
 
