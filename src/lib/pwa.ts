@@ -16,7 +16,7 @@ function collectCoreAssets() {
     "/icon-512.png",
     "/apple-touch-icon.png",
     "/favicon.png",
-    "/logo-full.png",
+    "/logo-naqeep.svg",
   ].filter((u) => u && u.startsWith(window.location.origin));
 }
 

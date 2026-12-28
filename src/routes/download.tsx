@@ -8,16 +8,16 @@ import { CheckCircle2, Download, ShieldCheck, Smartphone } from "lucide-react";
 export const Route = createFileRoute("/download")({
   head: () => ({
     meta: [
-      { title: "تحميل تطبيق بوابة العامري الذكية — Android" },
+      { title: "تحميل تطبيق بوابة النقيب الذكية — Android" },
       {
         name: "description",
         content:
-          "الصفحة الرسمية لتحميل تطبيق بوابة العامري الذكية لأجهزة Android: نسخة إصدار موقّعة وآمنة، رابط ثابت واحد لجميع العملاء.",
+          "الصفحة الرسمية لتحميل تطبيق بوابة النقيب الذكية لأجهزة Android: نسخة إصدار موقّعة وآمنة، رابط ثابت واحد لجميع العملاء.",
       },
-      { property: "og:title", content: "تحميل تطبيق بوابة العامري الذكية" },
+      { property: "og:title", content: "تحميل تطبيق بوابة النقيب الذكية" },
       {
         property: "og:description",
-        content: "أحدث نسخة رسمية موقّعة من تطبيق بوابة العامري الذكية لأجهزة Android.",
+        content: "أحدث نسخة رسمية موقّعة من تطبيق بوابة النقيب الذكية لأجهزة Android.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -39,12 +39,12 @@ function DownloadPage() {
         <header className="text-center space-y-3">
           <img
             src="/icon-192.png"
-            alt="شعار بوابة العامري الذكية"
+            alt="شعار بوابة النقيب الذكية"
             className="mx-auto h-20 w-20 rounded-2xl shadow-lg"
             width={80}
             height={80}
           />
-          <h1 className="text-2xl font-bold">تحميل تطبيق بوابة العامري الذكية</h1>
+          <h1 className="text-2xl font-bold">تحميل تطبيق بوابة النقيب الذكية</h1>
           <p className="text-muted-foreground text-sm">
             النسخة الرسمية الوحيدة لأجهزة Android — موقّعة بمفتاح إنتاج ثابت.
           </p>
@@ -61,7 +61,7 @@ function DownloadPage() {
           </CardHeader>
           <CardContent className="space-y-5">
             {/* تنزيل من نفس النطاق مع سمة download: لا انتقال لصفحة خارجية ولا رسالة «مغادرة الموقع». */}
-            <a href={r.downloadPath} download="alamri-portal-release.apk" rel="nofollow">
+            <a href={r.downloadPath} download="alnaqeep-portal-release.apk" rel="nofollow">
               <Button size="lg" className="w-full h-14 text-base font-bold gap-2">
                 <Download className="h-5 w-5" />
                 تحميل التطبيق (APK)

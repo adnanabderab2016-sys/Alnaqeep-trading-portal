@@ -21,7 +21,7 @@ function isIOS() {
 type Phase = "welcome" | "installing" | "done";
 
 /**
- * تجربة تثبيت احترافية لتطبيق «العامري»:
+ * تجربة تثبيت احترافية لتطبيق «النقيب»:
  * ترحيب → شاشة تحميل تغطي الشاشة أثناء التثبيت وتحميل الموارد → تأكيد النجاح.
  */
 export default function InstallPrompt() {
@@ -120,14 +120,14 @@ export default function InstallPrompt() {
     >
       <div className="w-full max-w-md bg-card border rounded-3xl shadow-card p-6 animate-in fade-in zoom-in-95 duration-300 text-center">
         <img
-          src="/logo-full.png"
-          alt="شعار العامري لتجارة المواد الغذائية"
+          src="/logo-naqeep.svg"
+          alt="شعار النقيب لتجارة المواد الغذائية"
           className="mx-auto h-16 w-auto object-contain"
         />
 
         {phase === "welcome" && (
           <>
-            <h2 className="mt-4 text-lg font-extrabold">مرحبًا بك في تطبيق العامري</h2>
+            <h2 className="mt-4 text-lg font-extrabold">مرحبًا بك في تطبيق النقيب</h2>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
               للحصول على أفضل أداء وتجربة استخدام، يُرجى تثبيت التطبيق على جهازك.
             </p>
@@ -166,7 +166,7 @@ export default function InstallPrompt() {
             <div className="mt-5 flex justify-center">
               <Loader2 className="w-10 h-10 text-primary animate-spin" />
             </div>
-            <h2 className="mt-4 text-lg font-extrabold">📲 جاري تثبيت تطبيق العامري...</h2>
+            <h2 className="mt-4 text-lg font-extrabold">📲 جاري تثبيت تطبيق النقيب...</h2>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
               يرجى الانتظار، يتم تجهيز التطبيق على جهازك للحصول على أفضل أداء.
             </p>
@@ -188,7 +188,7 @@ export default function InstallPrompt() {
             <div className="mt-5 mx-auto w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center">
               <CheckCircle2 className="w-8 h-8 text-primary" />
             </div>
-            <h2 className="mt-4 text-lg font-extrabold">✅ تم تثبيت تطبيق العامري بنجاح</h2>
+            <h2 className="mt-4 text-lg font-extrabold">✅ تم تثبيت تطبيق النقيب بنجاح</h2>
             <p className="mt-3 text-sm text-muted-foreground leading-relaxed">
               يمكنك الآن فتح التطبيق مباشرة من الشاشة الرئيسية أو قائمة التطبيقات والاستمتاع بأفضل
               أداء وتجربة استخدام.
