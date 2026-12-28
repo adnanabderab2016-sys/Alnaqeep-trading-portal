@@ -1,8 +1,6 @@
 874bf71ce07de62098b905920140dc8cf21cfff0de40bc1b2e848aadce1e1caf  ./.env.example
-9265456e0cfcbff435e2ca746500f1803d8af60952ca06c21c372a2c2bc447e2  ./.github/workflows/android-release.yml
-8c5bcd1819d1d84adefdf5fcc328aef67b23a7b5f6f194e212dd04b7dd049747  ./.github/workflows/portable-web-release.yml
-754b29abc2e36ee36b4c3a89a62c1fa26487e737fb41345fe6dc8f75f9058d9f  ./.github/workflows/quality.yml
-095d894216ef521209c6bbce2c71732cac76cc642ff4b04bd86f2c7fb23ac460  ./.github/workflows/recovery-drill.yml
+0f5f902f46f9642d679f3856138d958fc2f9992106bb415484ede9a46852445c  ./.github/workflows/import-source.yml
+9dec13dc87d320107892d35b28b9f5503288dec1cbfd51212c2b9d65bb0df73d  ./.github/workflows/refresh-tanstack-lock.yml
 ef2fefc4bdedc614c7a5191b2580c5ab873c4e76af1028ae1f9d225af292a7ec  ./.gitignore
 52c7c767ff0615eec4eb64cc71265877f7f423eb597d665b5e439f337c661a5a  ./.prettierignore
 1ed88d3b99eced8dc3b6f58f26645466dd1ceaca6c5a9b818531c941ac28e55b  ./.prettierrc
@@ -155,7 +153,7 @@ f441a89c145aff7657c062fb98990a416095ce4609e2d8d6957cb6ade2d5aab3  ./ios/App/CapA
 42c535861f4a866e35f85764ed6af1ea046d6a409bf9852ecb00e5d292a1626e  ./ios/App/CapApp-SPM/README.md
 70bf9dafddc35e3877dfb133a996f5be7ccd1e132897a98fdbf4869ff605ece9  ./ios/App/CapApp-SPM/Sources/CapApp-SPM/CapApp-SPM.swift
 4838938a72b913b99cfda54a43bbe73f05893071dc6e3702b0adc44794b64272  ./ios/debug.xcconfig
-8c48aa1af71290812ab4fb8494a61a7b6811985bbc8b3faf0c70aa154f185dd0  ./package.json
+78f056d87bec7e082a95035e04ef9191987a4ef93af01be35f6f3fe5f07a2c72  ./package.json
 b50c10e22e656459d85b9e7b3ac4cd6cb46bd79fc92d1663156ff0ab2c2d1253  ./public/apple-touch-icon.png
 4cdb07027431ecf237f8726cd992f280efc199ac7917e081c053713621aabe65  ./public/favicon.png
 6c9081fd00db08800850fa7d214593aa94992be5159e97557aa60197252cb95a  ./public/fonts/tajawal-400-ar.woff2
@@ -428,7 +426,7 @@ b8e280f4d34795a5f0e7d69e9a8fa36182e93001b89e51ef813c3afe75a1b447  ./src/lib/ux/e
 66a929d31cbbf461825abf97ca14e82f865ebb04eb680f44fcbf3e6fe9537f39  ./src/lib/ux/pending-qty.ts
 f756f40f5a5c52292b7ba2f78d18aa83971ebb93a7b968967a5b6e47a5a800f7  ./src/lib/ux/usage-stats.ts
 1addd12f7cb6d7311ec33cf8baa2439c4c596b902cefdec090108378b32f7d72  ./src/lib/visibility.ts
-e6a8d39a2fa7d55f7a3339aaa25ead55a1484e5529b8c885b712708a764156ab  ./src/routeTree.gen.ts
+ab80a58501c3c4db78f3cc1ef1264df525333d8da5d0cfb6ed31fc3ca0f19087  ./src/routeTree.gen.ts
 82aa10285358605ef006f8ee6d828d780b4de1c14fc72cb96643ef54123ac9b3  ./src/router.tsx
 5c8187dbe79dac7a3c494f2600585508f5d15e75f04f21ea364d0de14de10575  ./src/routes/README.md
 b1b5e9458ef9a26b53a9ba110ef73ef2798e07bb5edfe8baa58cbd44b3fda9bd  ./src/routes/__root.tsx
