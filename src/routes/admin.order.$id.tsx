@@ -178,14 +178,58 @@ function AdminOrderDetail() {
     await setStatus("reviewing");
   };
 
-  /** تأكيد الطلب — تُثبَّت الكميات المعتمدة ويُحدَّث الإجمالي وفقها */
+  /** تأكيد ذري: الكميات والأسعار والإجمالي والمخزون تُعتمد داخل معاملة خادمية واحدة. */
   const approve = async () => {
     if (!guardSensitive("order.confirm")) return;
-    if (!window.confirm("تأكيد هذا الطلب واعتماده نهائياً بالكميات المعتمدة؟")) return;
-    for (const it of items) {
-      await supabase.from("order_items").update({ approved_quantity: it.approved } as any).eq("id", it.id);
+    if (!window.confirm("تأكيد هذا الطلب واعتماده نهائياً بالكميات والأسعار الظاهرة؟")) return;
+
+    const approvedItems = items.map((it: any, idx: number) => {
+      const qtyInput = document.querySelector<HTMLInputElement>(`[data-approved-qty="${idx}"]`);
+      const priceInput = document.querySelector<HTMLInputElement>(`[data-item-price="${idx}"]`);
+      const quantity = qtyInput ? Number(qtyInput.value) : Number(it.approved);
+      const price = priceInput ? Number(priceInput.value) : Number(it.price);
+
+      if (!Number.isSafeInteger(quantity) || quantity < 0 || !Number.isFinite(price) || price < 0 ||
+          Math.abs(price * 100 - Math.round(price * 100)) > 0.000001) {
+        throw new Error("invalid_order_line_value");
+      }
+      return { id: it.id, approved_quantity: quantity, unit_price: price.toFixed(2) };
+    });
+
+    try {
+      const { data, error } = await supabase.rpc("admin_confirm_order" as any, {
+        _order_id: o.id,
+        _approved_items: approvedItems,
+      } as any);
+      if (error) {
+        const message = error.message || "";
+        if (message.includes("insufficient_stock_or_product_unavailable")) {
+          return toast.error("الكمية المتاحة في المخزون لا تكفي لهذا الطلب. لم يتم تأكيد الطلب أو خصم أي كمية.");
+        }
+        if (message.includes("unauthorized_order_confirmation")) {
+          return toast.error("ليس لديك صلاحية تأكيد هذا الطلب.");
+        }
+        if (message.includes("order_not_editable_for_confirmation")) {
+          return toast.error("حالة الطلب تغيرت؛ حدّث الصفحة قبل محاولة التأكيد.");
+        }
+        if (message.includes("order_has_no_approved_stock_items")) {
+          return toast.error("لا يمكن تأكيد طلب دون كمية معتمدة لصنف واحد على الأقل.");
+        }
+        throw error;
+      }
+
+      const confirmed = Array.isArray(data) ? data[0] : data;
+      if (!confirmed?.order_id) throw new Error("order_confirmation_unverified");
+      toast.success(`تم تأكيد الطلب ${confirmed.order_code || ""} وتحديث الفاتورة والمخزون ذرياً`);
+      await qc.invalidateQueries({ queryKey: ["admin-order", id] });
+      await qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      await qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
+    } catch (error: any) {
+      const message = String(error?.message ?? "");
+      toast.error(message === "invalid_order_line_value"
+        ? "تحقق من الكمية والسعر؛ الكمية عدد صحيح والسعر لا يتجاوز منزلتين عشريتين."
+        : "تعذر تأكيد الطلب. لم يتم اعتماد العملية؛ راجع حالة الطلب قبل إعادة المحاولة.");
     }
-    await setStatus("confirmed", { total: approvedTotal });
   };
 
 
@@ -255,7 +299,7 @@ function AdminOrderDetail() {
             <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_BADGE[o.status] || ""}`}>
               {STATUS_LABEL[o.status] || o.status}
             </span>
-            <select value={o.status} onChange={(e) => setStatus(e.target.value)} className="h-9 rounded border bg-background px-2 text-sm print:hidden">
+            <select value={o.status} onChange={(e) => { const next = e.target.value; if (next === "confirmed") void approve(); else void setStatus(next); }} className="h-9 rounded border bg-background px-2 text-sm print:hidden">
               {STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
             </select>
           </div>
