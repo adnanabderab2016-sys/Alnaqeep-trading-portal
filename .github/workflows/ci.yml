@@ -53,8 +53,14 @@ jobs:
       - name: Unit and integration tests
         run: bun run test
 
-      - name: Lint
+      - name: Repository-wide lint
+        id: full-lint
         run: bun run lint
 
-      - name: Build
+      - name: Focused lint for security changes
+        if: ${{ !cancelled() }}
+        run: bunx eslint src/lib/security/temp-password.ts src/lib/__tests__/phase6.password-uniqueness.test.ts
+
+      - name: Build independently of repository-wide lint
+        if: ${{ !cancelled() }}
         run: bun run build
