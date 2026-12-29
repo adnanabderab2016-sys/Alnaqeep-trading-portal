@@ -48,7 +48,7 @@ jobs:
           set -euo pipefail
           STAGE="$RUNNER_TEMP/alnaqeep-source"
           mkdir -p "$STAGE"
-          unzip -q "$RUNNER_TEMP/alameri-standalone-source.zip" -d "$STAGE"
+          unzip -q "$ARCHIVE" -d "$STAGE"
           test -f "$STAGE/package.json"
           test -f "$STAGE/bun.lock"
           test -f "$STAGE/vite.config.ts"
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STAGE="$RUNNER_TEMP/alameri-source"
+          STAGE="$RUNNER_TEMP/alnaqeep-source"
           if [[ -d "$STAGE/.github/workflows" ]]; then
             mkdir -p "$GITHUB_WORKSPACE/.github/reference-workflows"
             rsync -a "$STAGE/.github/workflows/" "$GITHUB_WORKSPACE/.github/reference-workflows/"
