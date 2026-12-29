@@ -137,3 +137,24 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 - Latest CI at checkpoint time: pending/queued for the code head; prior run found and exposed the TypeScript issue above. Do not report PASS until a completed run for the checkpoint's exact final SHA.
 - Latest Vercel Preview: pending for the code head. Preview alias remains `https://alnaqeep-trading-portal-git-fix-un-3e964d-aghbari-technologies1.vercel.app`; do not ask the user to test until deployment status is success.
 - No orders, notifications, products, categories, stock, prices or import jobs were written. No production deploy, merge or main update was performed.
+
+## Final verification — catalog import + repeated order alert
+
+Updated: 2026-12-30 (Asia/Aden)
+
+- Runtime/source SHA verified by CI and Vercel: `456c1eaa9b857b437a85d79de2eb8550a04738f8`.
+- GitHub Actions run #29: `52637601764`.
+  - Configuration and independence checks: PASS.
+  - Recovery/admin-runtime contracts: PASS.
+  - TypeScript: PASS.
+  - Unit and integration tests: PASS.
+  - Focused lint for import/notification regression tests: PASS.
+  - Vite/Nitro production build: PASS.
+  - Repository-wide lint: FAIL (8,148 findings: 8,119 errors, 29 warnings; known repository-wide debt). This is not reported as passing and remains a separate blocker.
+- Vercel Preview status for the same source SHA: SUCCESS/READY. Preview alias: `https://alnaqeep-trading-portal-git-fix-un-3e964d-aghbari-technologies1.vercel.app`. Preview only; no production deployment.
+- Preview Supabase read-only aggregate at checkpoint time: orders total = 0; notifications total in last 24h = 0; order-linked notifications in last 24h = 0; request-title notifications in last 24h = 0. These are preview-project counts, not evidence about any other deployment.
+- Import fix now recalculates SKU completeness from mapped rows; a new workbook triggers fresh semantic template detection; stock template requires a balance column and is blocked from creating new SKUs; approval stays disabled if stock comparison is unavailable or predicts inserts.
+- Notification fix makes AdminShell the only new-order toast/sound/desktop alert source; only a real `public.orders INSERT` with a valid order ID is eligible. Polling/reconnect callbacks do not trigger alerts; the orders page only refreshes list data and displays a visual update.
+- PR #3 remains open against `security/supabase-definer-execution`, not merged. PR #4 was closed as a duplicate after its notification behavior was consolidated into PR #3.
+- Safety: no user workbook was applied; no products, categories, stock, prices, orders, or notifications were inserted/updated/deleted; no production database write, production deployment, or main-branch change was made.
+- This checkpoint evidence is tied to source SHA `456c1eaa...`; the following commit updates this checkpoint only and does not change runtime source.
