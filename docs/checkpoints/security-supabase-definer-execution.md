@@ -125,3 +125,15 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 - Per-order alert claims are deduplicated for five minutes across admin tabs using memory plus same-origin localStorage.
 - The separate `/admin/orders` page also has an order-ID dedupe helper and tests for repeated INSERT delivery.
 - No order or notification rows were inserted/deleted/changed to test this fix.
+
+## Final alert-source consolidation — same issue follow-up
+
+- Updated: 2026-12-30 (Asia/Aden)
+- Code head before this checkpoint update: `0a24a94e728ec99296907f5f13583dfb48839206`.
+- Additional duplication source found: both the AdminShell route (`src/routes/admin.tsx`) and nested orders page (`src/routes/admin.orders.tsx`) emitted an alert for the same orders INSERT. Independent per-page deduplication did not prevent two alerts from the two mounted subscriptions.
+- The AdminShell is now the sole source for the new-order toast, beep, and desktop notification. It requires a genuine `schema=public, table=orders, eventType=INSERT` payload with a non-empty `new.id`, rejects polling/reconnect/other-table callbacks, and claims the order ID for five minutes across admin tabs using the shared helper.
+- The nested orders page now only invalidates order queries; it no longer emits a toast, sound, or a second flash banner. Its sound toggle now writes the same `admin_alert_sound` preference used by the AdminShell.
+- Import compile blocker identified by CI (`hasStock` referenced but undefined in `buildAutoTemplate`) has been fixed by computing the explicit stock-header flag in that fallback function. Regression test formatting was corrected. The focused CI step only targets the import/notification regression tests; the repo-wide lint remains an independent debt gate.
+- Latest CI at checkpoint time: pending/queued for the code head; prior run found and exposed the TypeScript issue above. Do not report PASS until a completed run for the checkpoint's exact final SHA.
+- Latest Vercel Preview: pending for the code head. Preview alias remains `https://alnaqeep-trading-portal-git-fix-un-3e964d-aghbari-technologies1.vercel.app`; do not ask the user to test until deployment status is success.
+- No orders, notifications, products, categories, stock, prices or import jobs were written. No production deploy, merge or main update was performed.
