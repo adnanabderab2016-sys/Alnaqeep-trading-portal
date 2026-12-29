@@ -343,8 +343,10 @@ export function buildAutoTemplate(
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
     const { map } = mapHeaders(t, headers, learned);
-    // منع تحويل ملف أصناف بلا رصيد إلى قالب أرصدة في مسار fallback أيضاً.
-    if (t.key === "onyx.stock" && !map.stock) continue;
+    // حافظ على الفصل الدلالي نفسه في المسار الاحتياطي.
+    if (t.key === "onyx.stock" && (!hasStock || !map.stock)) continue;
+    if (t.key === "onyx.movements" && !hasAnyHeader(headers, MOVEMENT_HEADERS)) continue;
+    if (t.key === "onyx.stock.warehouse" && !hasAnyHeader(headers, WAREHOUSE_HEADERS)) continue;
     const matched = new Set(Object.values(map)).size;
     if (matched === 0) continue;
     if (!best || matched > best.matched) best = { template: t, matched };
