@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { OrderProgress, STATUS_LABEL, STATUS_BADGE, normalizeStatus } from "@/components/OrderProgress";
 import { ChevronLeft, ClipboardList, BellRing, MailOpen, LayoutGrid, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
-import { soundEnabled, setSoundEnabled } from "@/lib/ux/alert-sound";
+import { getSoundEnabled, setSoundEnabled } from "@/lib/admin-alerts";
 
 
 const TABS = [
@@ -36,7 +36,7 @@ function AdminOrders() {
   const [flash, setFlash] = useState(false);
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { setSound(soundEnabled()); }, []);
+  useEffect(() => { setSound(getSoundEnabled()); }, []);
 
   const toggleSection = (key: string) => setCollapsed((c) => ({ ...c, [key]: !c[key] }));
 
@@ -48,9 +48,7 @@ function AdminOrders() {
       .order("created_at", { ascending: false })).data ?? [],
   });
 
-  // Realtime: any change in orders reflects instantly
-  // بند 8: اشتراك موحّد عبر مدير القنوات (منع التكرار + تنظيف مضمون).
-  // بند 10: تنبيه صوتي ومرئي فوري عند وصول طلب جديد.
+  // Realtime: refresh data and the in-page strip; AdminShell owns the one global sound/toast/desktop alert.
   useRealtime("admin-orders-live", [{ table: "orders" }], (payload?: any) => {
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
     qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
