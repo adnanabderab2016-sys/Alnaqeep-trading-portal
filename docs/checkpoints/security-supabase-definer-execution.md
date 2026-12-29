@@ -91,3 +91,15 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 
 - Final review hardening at code SHA `370dac929e13a75900a7691699df7c784f617008`: a human quality-review approval cannot override a configured `qualityMinScore` threshold; product master and stock templates explicitly map common Arabic pack/unit aliases; the auto-template fallback also refuses the stock-balance template unless a stock field is mapped. A regression test covers the fallback.
 - Local test execution was attempted against the public repository but this runtime could not resolve `github.com`; no local test/build result is claimed. GitHub Actions still has no run for this stacked PR at checkpoint time. Vercel status remains pending, and its deployment API is inaccessible to this session (403). These gates remain BLOCKED/PENDING, not PASS.
+
+## Import correction — user file 639 rows / 13 columns
+
+- Updated: 2026-12-30 (Asia/Aden)
+- The previous fix slice was not ready for user testing: CI exposed two failing template-selection tests, so its test result was correctly treated as failure and not PASS.
+- Additional root cause: `onPick` preferred the previous React `templateKey` before classifying a newly selected file. Re-uploading therefore preserved the old "قالب أرصدة المخزون" selection.
+- Corrected selection: every new file is classified from its own headers; previous template selection is cleared. Product master, stock balances, warehouse snapshots and stock movements are now separated by semantic header requirements. The movement template requires a movement-specific header; stock requires a balance/quantity header.
+- Stock-only protection: the stock template now requires its balance field. The preview disables approval if comparison is unavailable or if any row would be inserted as a new product. The server rechecks all SKU values against active existing products before any category/product write and rejects unknown SKUs; this import path cannot create new products.
+- User workbook evidence supplied in chat: 639 rows, 13 columns; non-matching columns include `الاسم الأجنبي`, `رقم الباركود`, `العبوه`, `وحدة رئيسية`, `نوع الصنف`, `التكلفة الأولية`, group references. These are treated as a product-master file unless the workbook actually supplies a balance column.
+- Regression coverage added for the 13-column catalog, stock vs movement classification, and manual stock-template selection without a balance column.
+- CI was scoped to lint the new regression tests; previous focused lint checked unrelated legacy password files. The exact final SHA still requires successful CI before acceptance.
+- No file rows were imported, and no product, category, balance or price data was written or changed.
