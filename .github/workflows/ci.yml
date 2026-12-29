@@ -63,6 +63,7 @@ jobs:
           bunx eslint
           src/lib/platform/quality.test.ts
           src/lib/platform/templates.test.ts
+          src/lib/admin-alerts.test.ts
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
