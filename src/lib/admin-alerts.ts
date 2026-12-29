@@ -3,6 +3,33 @@
 const SOUND_KEY = "admin_alert_sound";
 const DESKTOP_KEY = "admin_alert_desktop";
 
+/** منع تكرار تنبيه الطلب نفسه عند إعادة بث Supabase Realtime أو إعادة الاتصال. */
+const recentOrderAlerts = new Map<string, number>();
+const ORDER_ALERT_DEDUPE_MS = 60 * 60 * 1000;
+
+export function claimNewOrderAlert(orderId: string, now = Date.now()): boolean {
+  const id = String(orderId ?? "").trim();
+  if (!id) return false;
+
+  for (const [key, at] of recentOrderAlerts) {
+    if (now - at > ORDER_ALERT_DEDUPE_MS) recentOrderAlerts.delete(key);
+  }
+  if (recentOrderAlerts.has(id)) return false;
+
+  recentOrderAlerts.set(id, now);
+  while (recentOrderAlerts.size > 500) {
+    const oldest = recentOrderAlerts.keys().next().value;
+    if (!oldest) break;
+    recentOrderAlerts.delete(oldest);
+  }
+  return true;
+}
+
+/** للاختبارات فقط. */
+export function _resetRecentOrderAlertsForTests(): void {
+  recentOrderAlerts.clear();
+}
+
 export function getSoundEnabled(): boolean {
   if (typeof localStorage === "undefined") return true;
   return localStorage.getItem(SOUND_KEY) !== "0";
