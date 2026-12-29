@@ -272,6 +272,8 @@ function ImportTab() {
   const effective = templateKey
     ? templates.find((t) => t.key === templateKey)
     : undefined;
+  const stockPreviewBlocked = sandbox?.template.key === "onyx.stock"
+    && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -414,6 +416,11 @@ function ImportTab() {
               ) : (
                 <p className="text-xs text-muted-foreground">جارٍ تجهيز المعاينة…</p>
               )}
+              {stockPreviewBlocked && (
+                <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط، ولا ينشئ أصنافًا جديدة. يلزم أن تكون جميع أرقام الأصناف موجودة وأن تنجح مقارنة السجلات قبل الاعتماد.
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
                   disabled={busy}
@@ -423,7 +430,7 @@ function ImportTab() {
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !canProceedWithImport(sandbox, humanApproved)}
+                  disabled={busy || !canProceedWithImport(sandbox, humanApproved) || stockPreviewBlocked}
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >
