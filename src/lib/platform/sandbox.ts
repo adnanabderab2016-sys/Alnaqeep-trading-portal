@@ -37,7 +37,17 @@ export interface SandboxResult {
   /** قرار بوابة درجة الجودة */
   dqs: DqsVerdict;
   canApply: boolean;
+  /** هل يمكن تجاوز موانع الجودة فقط بموافقة بشرية صريحة؟ */
+  canApplyWithHumanApproval: boolean;
   blockers: string[];
+}
+
+/** نفس قاعدة السماح التي تستخدمها الواجهة ومحرك التطبيق. */
+export function canProceedWithImport(
+  sandbox: Pick<SandboxResult, "canApply" | "canApplyWithHumanApproval">,
+  humanApproved: boolean,
+): boolean {
+  return sandbox.canApply || (humanApproved && sandbox.canApplyWithHumanApproval);
 }
 
 const isEmpty = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
@@ -136,6 +146,7 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
 
   const quality = buildQualityReport({
     rows: rawRows,
+    keyRows: sanitized,
     valid: dedup.rows,
     rejected: rejected.length,
     duplicates: dedup.duplicates,
@@ -153,6 +164,13 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
   if (!dqs.allowed) blockers.push(dqs.message);
   if (policy === "ask" && dedup.pending.length) blockers.push(`${dedup.pending.length} صف مكرر بانتظار قرارك.`);
 
+  // اعتماد بشري لا يتجاوز أخطاء الربط أو المفاتيح الإلزامية أو الصفوف الفارغة
+  // أو حدود الحجم أو سياسة تكرار "اسأل". يسمح فقط بمراجعة درجة الجودة.
+  const nonReviewBlockers = blockers.filter(
+    (blocker) => blocker !== dqs.message && !blocker.startsWith("درجة الجودة "),
+  );
+  const canApplyWithHumanApproval = dqs.requiresHumanReview && nonReviewBlockers.length === 0;
+
   return {
     template,
     headers,
@@ -167,6 +185,7 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
     quality,
     dqs,
     canApply: blockers.length === 0,
+    canApplyWithHumanApproval,
     blockers,
   };
 }
