@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_TEMPLATES, buildAutoTemplate, detectTemplate } from "./templates";
+import { BUILTIN_TEMPLATES, buildAutoTemplate, detectTemplate, mapHeaders } from "./templates";
 
 describe("unified import template detection", () => {
   it("selects the product master for a catalog file without a stock quantity column", () => {
@@ -41,5 +41,13 @@ describe("unified import template detection", () => {
 
     expect(detected?.key).not.toContain("onyx.stock");
   });
+
+  it("requires a balance column when the stock-only template is selected manually", () => {
+    const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
+    const result = mapHeaders(template, ["رقم الصنف", "اسم الصنف", "العبوه"]);
+
+    expect(result.missingRequired).toContain("stock");
+  });
+
 
 });
