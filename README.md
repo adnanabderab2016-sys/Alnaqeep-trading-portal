@@ -1,26 +1,60 @@
-# AlAmeri-For-Trading
+# بوابة النقيب التجارية
 
-اريد ان تنشئ لي تطبيق كامل ومكتمل بحسب المواصفات في ملف الاكسل المرفق مع الواجهات والاكواد ماعلي فقط الاشتراك  وتحميل التطبيق مع الكود القابل للتعديل
+بوابة مستقلة لإدارة تجارة المواد الغذائية بالجملة: الأصناف والأسعار والعملاء والطلبات والمخزون والعمليات الإدارية.
 
-This project was built with [منصة التطوير](https://alamri.app).
+المستودع الرسمي: `adnanabderab2016-sys/Alnaqeep-trading-portal`
 
-**Live app**: https://alamri.app
+## المتطلبات
 
-## Build with منصة التطوير
+- Node.js 22.x
+- Bun (ملف القفل المعتمد هو `bun.lock`)
+- مشروع Supabase مستقل مرتبط بإعداد `supabase/config.toml`
 
-Continue developing this project in the [منصة التطوير editor](https://alamri.app).
+## الإعداد المحلي
 
-- **Ship faster**: describe what you want to build and منصة التطوير handles the code.
-- **Stay in sync**: every change made in منصة التطوير is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into منصة التطوير, ready for your next prompt.
-
-## Development
-
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-
-```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+```bash
+git clone https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal.git
+cd Alnaqeep-trading-portal
+bun install --frozen-lockfile
+cp .env.example .env.local
 ```
+
+أكمل متغيرات البيئة المحلية في `.env.local` من إعدادات بيئة التطوير المصرح بها. لا تضع مفاتيح `service_role` في متغيرات `VITE_*` أو في ملفات Git.
+
+## التشغيل والتحقق
+
+```bash
+bun run dev
+bun run typecheck
+bun run test
+bun run build
+```
+
+أوامر إضافية:
+
+```bash
+bun run verify:config
+bun run verify:independence
+bun run verify:recovery-contract
+bun run verify:admin-runtime-recovery
+```
+
+## Supabase والبيانات
+
+- يحتوي `supabase/migrations/` على سجل تغييرات قاعدة البيانات.
+- تُختبر الترحيلات محلياً أو على قاعدة اختبار منفصلة قبل اعتمادها.
+- لا تُنفّذ ترحيلات أو كتابات مباشرة إلى قاعدة الإنتاج دون مراجعة توافق الترحيلات والنسخ الاحتياطية وخطة الاستعادة.
+- لا تُستخدم بيانات أو أرصدة أو طلبات تجريبية في قاعدة المتجر الفعلية.
+
+## النشر
+
+يرتبط مشروع Vercel بهذا المستودع. تُستخدم معاينات الفروع للتحقق، ويجب أن يمر الإصدار على فحوص SHA المطابقة قبل ترقيته إلى Production.
+
+## تطبيقات الهاتف
+
+إعداد Capacitor المعتمد:
+
+- Android / iOS App ID: `com.alnaqeep.portal`
+- اسم التطبيق: `بوابة النقيب التجارية`
+
+توقيع إصدارات الهاتف يتطلب مفتاحاً خاصاً محفوظاً خارج المستودع؛ لا ترفع ملفات keystore أو كلمات مرورها إلى Git.
