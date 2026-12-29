@@ -117,3 +117,11 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 - CI: the prior run for SHA `5fc67c9aa941bd1717f4422956f00eec1d18a257` had TypeScript, unit tests, and build successful; repository-wide lint and focused lint failed due existing formatting/any debt. Focused lint was narrowed to new regression test files, those tests were formatted, and `src/lib/admin-alerts.test.ts` was added to the focused check. No CI run is yet recorded for final SHA `241399a3a39819c3b7ab2280e5077c74d29dfae9` in the latest check.
 - Vercel branch Preview URL: `https://alnaqeep-trading-portal-git-fix-un-3e964d-aghbari-technologies1.vercel.app`. Vercel status for the final SHA was `PENDING` at checkpoint time; do not tell the user to test it until GitHub status becomes `success`.
 - No import was applied; no product, category, stock, price, order, or notification database rows were written. No production deployment, branch merge, or `main` update was performed.
+
+## Repeated admin new-order alert — same preview slice
+
+- The user also reported recurring "new order" alerts. Root cause confirmed in `src/routes/admin.tsx`: shared Realtime callbacks can be invoked with no payload when the browser reconnects and with `{ source: "polling" }` every 15 seconds during WebSocket fallback. The prior handler treated every non-notifications callback as an order insert.
+- The main admin-layout alert now requires a real `schema=public, table=orders, eventType=INSERT` payload with a non-empty `new.id`; reconnect/polling and other table events only refresh counts or are ignored.
+- Per-order alert claims are deduplicated for five minutes across admin tabs using memory plus same-origin localStorage.
+- The separate `/admin/orders` page also has an order-ID dedupe helper and tests for repeated INSERT delivery.
+- No order or notification rows were inserted/deleted/changed to test this fix.
