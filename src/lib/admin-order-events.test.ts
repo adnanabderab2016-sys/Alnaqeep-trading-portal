@@ -7,23 +7,35 @@ afterEach(() => {
 
 describe("admin order notifications", () => {
   it("accepts only a real public.orders INSERT with an order id", () => {
-    expect(readAdminOrderInsert({
-      schema: "public",
-      table: "orders",
-      eventType: "INSERT",
-      new: { id: "order-101", order_code: "ORD-101", order_number: 101 },
-    })).toEqual({ id: "order-101", code: "ORD-101", number: "101" });
+    expect(
+      readAdminOrderInsert({
+        schema: "public",
+        table: "orders",
+        eventType: "INSERT",
+        new: { id: "order-101", order_code: "ORD-101", order_number: 101 },
+      }),
+    ).toEqual({ id: "order-101", code: "ORD-101", number: "101" });
   });
 
   it("ignores polling, online reconnect, other tables and non-INSERT events", () => {
     expect(readAdminOrderInsert({ source: "polling", channel: "admin-live" })).toBeNull();
     expect(readAdminOrderInsert(undefined)).toBeNull();
-    expect(readAdminOrderInsert({
-      schema: "public", table: "notifications", eventType: "INSERT", new: { id: "notice-1" },
-    })).toBeNull();
-    expect(readAdminOrderInsert({
-      schema: "public", table: "orders", eventType: "UPDATE", new: { id: "order-102" },
-    })).toBeNull();
+    expect(
+      readAdminOrderInsert({
+        schema: "public",
+        table: "notifications",
+        eventType: "INSERT",
+        new: { id: "notice-1" },
+      }),
+    ).toBeNull();
+    expect(
+      readAdminOrderInsert({
+        schema: "public",
+        table: "orders",
+        eventType: "UPDATE",
+        new: { id: "order-102" },
+      }),
+    ).toBeNull();
   });
 
   it("claims a given order ID once inside the dedupe interval", () => {
