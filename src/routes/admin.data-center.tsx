@@ -164,8 +164,10 @@ function ImportTab() {
         setUpload("تعذّر الرفع القابل للاستئناف — سيُعالج الملف محليًا.");
       }
       setFile(f); setParsed(p); setSandbox(null); setPreview(null); setPlan(null); setMapping({});
-      const t = (templateKey ? templates.find((x) => x.key === templateKey) : undefined)
-        ?? detectTemplate(templates, p.headers)?.template
+      // لا نُعيد استخدام قالب الملف السابق عند اختيار ملف جديد؛
+      // يُعاد الاكتشاف من عناوين الملف الحالي، ثم يمكن للمسؤول تغييره يدويًا.
+      setTemplateKey("");
+      const t = detectTemplate(templates, p.headers)?.template
         ?? buildAutoTemplate(templates, p.headers) ?? undefined;
       if (t) {
         setPhase("map");
