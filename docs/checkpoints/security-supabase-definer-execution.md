@@ -73,3 +73,18 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 - Obtain the authorized commercial backup and configure a disposable recovery target before a restore drill.
 - Provision a genuine second organization in a controlled test environment, then collect explicit allow/deny evidence for tenant A/B.
 - Complete browser login and admin/customer journeys before considering any release.
+
+
+## Follow-up slice — Unified import approval freeze
+
+- Updated: 2026-12-30 (Asia/Aden)
+- Source base SHA: `aff5d4940610b172cfbc168cbd034acb4f8a790c`
+- Fix branch: `fix/unified-import-quality-approval`
+- Fix head SHA before CI trigger adjustment: `9b9e07db2196b7bc6b966840adeafc666904dd21`
+- PR #3: open, targets `security/supabase-definer-execution`, not merged.
+- Root cause: the data-quality report compared the internal key `sku` against raw source headers (for example Arabic `رقم الصنف`) instead of mapped rows. It therefore reported all 639 rows as missing a key and held the file at 62%. The UI approval button also checked only `sandbox.canApply`, so its human-review checkbox could not enable an eligible review hold. Auto template scoring could select the stock-balance template for a product-master file when no stock column was present.
+- Changes: compute key completeness from sanitized/mapped rows; select the stock template only when a stock field is mapped; add `رقم الباركود` as a barcode alias; share a strict eligibility helper between the UI and server; clear human approval whenever the reviewed input or mapping changes; add regression tests.
+- Tests added: `src/lib/platform/quality.test.ts`, `src/lib/platform/templates.test.ts`. Automated execution remains pending; do not count as PASS until CI on the exact final SHA succeeds.
+- CI workflow trigger: expanded pull_request target branches to include `security/supabase-definer-execution`; previous workflow only targeted `main`, so it did not run for this stacked PR.
+- Deployment: Vercel commit status was pending for the pre-workflow-adjustment head; a Vercel API read returned 403 in this session. No preview URL is being declared ready from that result.
+- Safety: no import was applied; no product, category, stock, price, or import-job rows were written; no preview database mutation, production deployment, PR merge, or main-branch update was performed.
