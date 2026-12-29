@@ -1,11 +1,11 @@
 874bf71ce07de62098b905920140dc8cf21cfff0de40bc1b2e848aadce1e1caf  ./.env.example
-0f5f902f46f9642d679f3856138d958fc2f9992106bb415484ede9a46852445c  ./.github/workflows/import-source.yml
+34a59eb637fbb957135262630bb12b2f996e12bdf82d944123832b72bbf2dfc0  ./.github/workflows/import-source.yml
 9dec13dc87d320107892d35b28b9f5503288dec1cbfd51212c2b9d65bb0df73d  ./.github/workflows/refresh-tanstack-lock.yml
 ef2fefc4bdedc614c7a5191b2580c5ab873c4e76af1028ae1f9d225af292a7ec  ./.gitignore
 52c7c767ff0615eec4eb64cc71265877f7f423eb597d665b5e439f337c661a5a  ./.prettierignore
 1ed88d3b99eced8dc3b6f58f26645466dd1ceaca6c5a9b818531c941ac28e55b  ./.prettierrc
 4e96b38f10a0bbf0f105f51e6d2c39a889baec12b3386ae3facec4f076714d60  ./AGENTS.md
-5d47a1a9133d3d0f0d7baa88711983c3e842b6eea46bafff0dcb734656b34cc6  ./README.md
+a8daf629c5d51761fba980d1278a04252e5302cf84dd54d3449f54b4309a3b5c  ./README.md
 47e2b7d0e5e282539bfde313a364973e8e13c59cde5d34463f634dcd1520e94d  ./SOURCE_PROVENANCE.md
 07967458d350e187b49fb7f55e0ade2b4f5ff6977ee1c1f2aaed6e121cf78f0a  ./android/.gitignore
 99c54e51ee601a60fbde8016b2cbf717483bc2e92773be86c9247d02a7fa6ea4  ./android/app/.gitignore
@@ -80,9 +80,9 @@ f967545b132824c3fff44b76344f6e0d1e24bf3a01c59a2a4d4e5a3cb964f93b  ./bun.lock
 9b9e3fe42c10f51b3513c8c5887600233abc3e436f79c4d024a19eb7b779b987  ./capacitor.config.ts
 37c484818824d2521eee3367e7aa2c2abbd19635d8103d19734b6e24603d0292  ./components.json
 ed16d6559fd528ccd9b9bb7bc04d4e5126929b7dea12165c6e7a4e460be302ad  ./docs/LAUNCH.md
-fba9ad48527996684405be7599858dcada0f5ec38e22217fc823839147757d6f  ./docs/android-ci-release.md
+9f4caa861b57616a8fe6a4c5edd0f530434841a6707ce321cc1086fcc2b3c2e2  ./docs/android-ci-release.md
 11bfac3c8b7caa0be4831ad915383dc76d133be9ab93b6ce7f8b5e8aed7364f1  ./docs/android-distribution.md
-2b37c70ff28a8c0064ea225e10e489af06257a0723c45521ee819ee4294823b5  ./docs/android-release-windows.md
+ffac48ff6ce3ed634e9bd9fcd098afd486a2667a351503ebc76e68b3b0960e82  ./docs/android-release-windows.md
 92b066db768210c7b707d105cae3cf9dd130bca1e9c301e04d39288285c4c79d  ./docs/android-release.md
 db2cd487f14820c3ee42f0bd2047fea14f8cf2812a962956b092dfc8e90ce6f1  ./docs/api-contracts.md
 d7d211ce02d45819d32544398053ecc57dc81eb60a8558795b389e9509a3b6bf  ./docs/apk-final-step.md
@@ -299,7 +299,7 @@ d055b2e219efd64c804d2ddb6c02a287a66458becc006b1328168be3ba052107  ./src/lib/__te
 b5ce938ac4c42e5a7c5dec046cd6f0f051e1e268ba133ef3b2a5af7c02d0675c  ./src/lib/__tests__/registry.integrity.test.ts
 7b279e8ff4f4f5260b862317526d1deded4c7b66ff5d19ff9d2b3292b23e5e5c  ./src/lib/__tests__/screen-protection.test.ts
 addcc20614fa393722cfe06bd485cf0f200ad13e9d7630e9496dc5944f6c314d  ./src/lib/__tests__/synonyms-dictionary.test.ts
-68a370d8cca9b3500ddecc13b47a3f86fb55ceb9c00de79efd9ea2eaa3bf5667  ./src/lib/__tests__/temp-password.test.ts
+fbb8a5eec3334b27461197591200479e476dd744e9800bfe367c4d35fc015c24  ./src/lib/__tests__/temp-password.test.ts
 44361be25b61ad0b7d63af88c3ba31e592d5e1552826542edf3cd04766ded7db  ./src/lib/__tests__/universal-import.test.ts
 0f135a0cdb28a7378dd03e4284a70dd0ff1bd08f64188061aadf6709ab288df4  ./src/lib/admin-alerts.ts
 bfdcf6de34259fb6de31ed502fed098096f8bfa7827623362f688898096d025d  ./src/lib/admin-bootstrap.functions.ts
