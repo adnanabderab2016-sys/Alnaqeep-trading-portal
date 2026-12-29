@@ -166,9 +166,7 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
 
   // اعتماد بشري لا يتجاوز أخطاء الربط أو المفاتيح الإلزامية أو الصفوف الفارغة
   // أو حدود الحجم أو سياسة تكرار "اسأل". يسمح فقط بمراجعة درجة الجودة.
-  const nonReviewBlockers = blockers.filter(
-    (blocker) => blocker !== dqs.message && !blocker.startsWith("درجة الجودة "),
-  );
+  const nonReviewBlockers = blockers.filter((blocker) => blocker !== dqs.message);
   const canApplyWithHumanApproval = dqs.requiresHumanReview && nonReviewBlockers.length === 0;
 
   return {
