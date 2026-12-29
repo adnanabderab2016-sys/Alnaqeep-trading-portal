@@ -103,3 +103,17 @@ No demo products, customer records, stock, invoices, payments, or orders were ad
 - Regression coverage added for the 13-column catalog, stock vs movement classification, and manual stock-template selection without a balance column.
 - CI was scoped to lint the new regression tests; previous focused lint checked unrelated legacy password files. The exact final SHA still requires successful CI before acceptance.
 - No file rows were imported, and no product, category, balance or price data was written or changed.
+
+## Latest follow-up — import catalog and repeated new-order alerts
+
+- Updated: 2026-12-30 (Asia/Aden)
+- Latest fix branch SHA: `241399a3a39819c3b7ab2280e5077c74d29dfae9`
+- PR #3 remains open and targets `security/supabase-definer-execution`; no merge to `main`.
+- Import root cause: quality-key completeness must use mapped/sanitized rows rather than raw Arabic source headers. Existing mapping records were inspected and are correct: `رقمالصنف → sku`, `اسمالصنف → name`, `وحده → unit`; no mapping records were deleted or rewritten.
+- Template routing was strengthened: product master files with explicit SKU + name map to `products.master`; stock-only templates need explicit quantity/balance headers; movement templates need explicit movement-specific headers; warehouse templates need an explicit warehouse header. A newly selected file resets stale template selection and starts auto-detection again. Regression tests cover the supplied 13-column catalog header pattern.
+- Human-review approval remains limited: it cannot bypass configured `qualityMinScore`, missing required fields, or other structural blockers. Mapped keys and data integrity remain hard checks.
+- Repeated order alert mitigation: admin Realtime INSERT still invalidates the order queries, but sound/toast/banner are emitted only once per order UUID per browser session window (60 minutes). A regression test covers duplicate IDs, separate IDs, expiry, and missing IDs.
+- Preview Supabase verification (read-only): zero orders and zero order-linked notifications in the preceding 24 hours at the time checked; no duplicate order writes were found in that preview database. This does not establish the state of any separate live/production project.
+- CI: the prior run for SHA `5fc67c9aa941bd1717f4422956f00eec1d18a257` had TypeScript, unit tests, and build successful; repository-wide lint and focused lint failed due existing formatting/any debt. Focused lint was narrowed to new regression test files, those tests were formatted, and `src/lib/admin-alerts.test.ts` was added to the focused check. No CI run is yet recorded for final SHA `241399a3a39819c3b7ab2280e5077c74d29dfae9` in the latest check.
+- Vercel branch Preview URL: `https://alnaqeep-trading-portal-git-fix-un-3e964d-aghbari-technologies1.vercel.app`. Vercel status for the final SHA was `PENDING` at checkpoint time; do not tell the user to test it until GitHub status becomes `success`.
+- No import was applied; no product, category, stock, price, order, or notification database rows were written. No production deployment, branch merge, or `main` update was performed.
