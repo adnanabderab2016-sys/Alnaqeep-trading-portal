@@ -279,20 +279,52 @@ export function columnLabel(template: TemplateDef, field: string): string {
 }
 
 /** اختيار أفضل قالب مطابق لعناوين الملف. */
+function hasAnyHeader(headers: readonly string[], aliases: readonly string[]): boolean {
+  const accepted = new Set(aliases.map(normalizeHeader));
+  return headers.some((header) => accepted.has(normalizeHeader(header)));
+}
+
+const STOCK_HEADERS = [
+  "الرصيد", "الكمية", "الكميه", "كمية المخزون", "رصيد المخزون",
+  "الرصيد الحالي", "الرصيد المتوفر", "الكمية المتوفرة", "الكمية المتاحة",
+  "المخزون", "المتوفر", "المتاح", "quantity", "qty", "stock", "balance",
+];
+
+const MOVEMENT_HEADERS = [
+  "تاريخ الحركة", "نوع الحركة", "وارد", "منصرف", "صادر", "المرجع",
+  "رقم المستند", "movement date", "movement type", "qty in", "qty out",
+];
+
+const WAREHOUSE_HEADERS = ["المخزن", "المستودع", "warehouse", "storehouse"];
+
+/** اختيار أفضل قالب مطابق لعناوين الملف. */
 export function detectTemplate(
   templates: readonly TemplateDef[],
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): { template: TemplateDef; score: number } | null {
   let best: { template: TemplateDef; score: number } | null = null;
+  const hasStock = hasAnyHeader(headers, STOCK_HEADERS);
+  const hasMovement = hasAnyHeader(headers, MOVEMENT_HEADERS);
+  const hasWarehouse = hasAnyHeader(headers, WAREHOUSE_HEADERS);
+
   for (const t of templates) {
     if (t.status !== "active" || t.kind !== "import") continue;
+
+    // لا نوجّه ملف الأصناف إلى قالب أرصدة المخزون ما لم يحتوِ عمود كمية حقيقي.
+    if (t.key === "onyx.stock" && !hasStock) continue;
+
+    // لا يكفي وجود رقم الصنف والرصيد لتصنيف الملف كحركة؛ يلزم حقل حركة صريح.
+    if (t.key === "onyx.movements" && !hasMovement) continue;
+
+    // قالب لقطة المستودعات خاص بالملفات التي تحدد المستودع صراحة.
+    if (t.key === "onyx.stock.warehouse" && !hasWarehouse) continue;
+
     const { map, missingRequired } = mapHeaders(t, headers, learned);
     if (missingRequired.length) continue;
-    // قالب الأرصدة لا يُختار من وجود رقم الصنف/الاسم فقط؛ يلزم عمود كمية
-    // فعلي، وإلا فالأرجح أن الملف سجل أصناف رئيسي وليس كشف أرصدة.
-    if (t.key === "onyx.stock" && !map.stock) continue;
-    const score = Object.keys(map).length / Math.max(t.columns.length, 1);
+
+    const mapped = new Set(Object.values(map)).size;
+    const score = mapped / Math.max(t.columns.length, 1);
     if (!best || score > best.score) best = { template: t, score };
   }
   return best;
