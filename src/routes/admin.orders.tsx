@@ -8,6 +8,7 @@ import { OrderProgress, STATUS_LABEL, STATUS_BADGE, normalizeStatus } from "@/co
 import { ChevronLeft, ClipboardList, BellRing, MailOpen, LayoutGrid, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { playNewOrderChime, soundEnabled, setSoundEnabled } from "@/lib/ux/alert-sound";
+import { claimNewOrderAlert } from "@/lib/admin-alerts";
 
 
 const TABS = [
@@ -55,6 +56,9 @@ function AdminOrders() {
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
     qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
     if (payload?.eventType === "INSERT") {
+      const orderId = String(payload?.new?.id ?? "");
+      // قد يُعاد بث الحدث نفسه بعد reconnect؛ حدّث البيانات دائماً لكن نبّه مرة واحدة لكل order.id.
+      if (!claimNewOrderAlert(orderId)) return;
       playNewOrderChime();
       toast.success("وصل طلب جديد الآن", { description: "تم تحديث قائمة الطلبات لحظيًا" });
       setFlash(true);
