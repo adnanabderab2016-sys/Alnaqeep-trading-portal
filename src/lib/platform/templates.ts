@@ -75,7 +75,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
       col("description", "الوصف", ["description", "الوصف"]),
-      col("unit", "الوحدة", ["unit", "الوحده"]),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
@@ -99,7 +99,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"]),
-      col("unit", "الوحدة", ["unit", "الوحده"]),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"], { kind: "number" }),
     ],
   },
@@ -311,6 +311,8 @@ export function buildAutoTemplate(
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
     const { map } = mapHeaders(t, headers, learned);
+    // منع تحويل ملف أصناف بلا رصيد إلى قالب أرصدة في مسار fallback أيضاً.
+    if (t.key === "onyx.stock" && !map.stock) continue;
     const matched = new Set(Object.values(map)).size;
     if (matched === 0) continue;
     if (!best || matched > best.matched) best = { template: t, matched };
