@@ -339,6 +339,7 @@ export function buildAutoTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): TemplateDef | null {
+  const hasStock = hasAnyHeader(headers, STOCK_HEADERS);
   let best: { template: TemplateDef; matched: number } | null = null;
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
