@@ -4,12 +4,8 @@ import { canProceedWithImport } from "./sandbox";
 
 describe("unified import quality and approval gates", () => {
   it("checks system keys against mapped fields, not source-language headers", () => {
-    const sourceRows = [
-      { "رقم الصنف": "10101001", "اسم الصنف": "قمح استرالي" },
-    ];
-    const mappedRows = [
-      { sku: "10101001", name: "قمح استرالي" },
-    ];
+    const sourceRows = [{ "رقم الصنف": "10101001", "اسم الصنف": "قمح استرالي" }];
+    const mappedRows = [{ sku: "10101001", name: "قمح استرالي" }];
 
     const report = buildQualityReport({
       rows: sourceRows,
