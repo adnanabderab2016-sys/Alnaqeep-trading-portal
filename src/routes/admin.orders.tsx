@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtime } from "@/lib/realtime/channel";
 import { formatMoney } from "@/lib/tiers";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { OrderProgress, STATUS_LABEL, STATUS_BADGE, normalizeStatus } from "@/components/OrderProgress";
 import { ChevronLeft, ClipboardList, BellRing, MailOpen, LayoutGrid, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
@@ -33,8 +33,6 @@ function AdminOrders() {
   const [view, setView] = useState<"list" | "board">("board");
   const [sound, setSound] = useState(true);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [flash, setFlash] = useState(false);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => { setSound(getSoundEnabled()); }, []);
 
@@ -48,19 +46,11 @@ function AdminOrders() {
       .order("created_at", { ascending: false })).data ?? [],
   });
 
-  // Realtime: refresh data and the in-page strip; AdminShell owns the one global sound/toast/desktop alert.
-  useRealtime("admin-orders-live", [{ table: "orders" }], (payload?: any) => {
+  // Realtime هنا لتحديث البيانات فقط؛ AdminShell هو المصدر الوحيد لتنبيه الطلب.
+  useRealtime("admin-orders-live", [{ table: "orders" }], () => {
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
     qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
-    if (payload?.eventType === "INSERT" && payload?.new?.id) {
-      // مصدر التنبيه الصوتي/الرسالة الوحيد هو AdminShell؛ هنا نعرض الشريط فقط.
-      setFlash(true);
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-      flashTimer.current = setTimeout(() => setFlash(false), 4000);
-    }
   }, [qc]);
-
-  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
 
 
   // الانتقال المباشر إلى «طلبات اليوم» عند القدوم من تنبيه لوحة التحكم
@@ -358,12 +348,6 @@ function AdminOrders() {
           )}
         </div>
       </div>
-
-      {flash && (
-        <div className="rounded-2xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm font-bold text-primary flex items-center gap-2 animate-pulse">
-          <BellRing className="w-4 h-4" /> وصل طلب جديد الآن
-        </div>
-      )}
 
 
       {view === "board" ? renderBoard() : (
