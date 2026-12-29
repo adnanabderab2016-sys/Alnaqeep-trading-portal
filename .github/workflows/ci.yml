@@ -57,9 +57,17 @@ jobs:
         id: full-lint
         run: bun run lint
 
-      - name: Focused lint for security changes
+      - name: Focused lint for unified import changes
         if: ${{ !cancelled() }}
-        run: bunx eslint src/lib/security/temp-password.ts src/lib/__tests__/phase6.password-uniqueness.test.ts
+        run: >-
+          bunx eslint
+          src/lib/platform/quality.ts
+          src/lib/platform/quality.test.ts
+          src/lib/platform/sandbox.ts
+          src/lib/platform/templates.ts
+          src/lib/platform/templates.test.ts
+          src/lib/platform/import.service.ts
+          src/routes/admin.data-center.tsx
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
