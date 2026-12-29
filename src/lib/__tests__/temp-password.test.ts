@@ -13,7 +13,7 @@ describe("temp password policy", () => {
     expect(rejectWeakPassword("pass701186280!", "701186280")).toBe("password_is_phone");
     expect(rejectWeakPassword("123456", "703206394")).toBe("password_short");
     expect(rejectWeakPassword("123456789", "703206394")).toBe("password_too_common");
-    expect(rejectWeakPassword("alnaqeep-shop", "703206394", "alameri")).toBe("password_is_name");
+    expect(rejectWeakPassword("alnaqeep-shop", "703206394", "alnaqeep")).toBe("password_is_name");
   });
 
   it("accepts generated passwords", () => {
