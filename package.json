@@ -19,7 +19,9 @@
     "typecheck": "tsc --noEmit",
     "build:standalone": "vite build --config vite.config.standalone.ts",
     "verify:config": "node scripts/verify-public-config.mjs",
-    "verify:independence": "node scripts/verify-independent-runtime.mjs"
+    "verify:independence": "node scripts/verify-independent-runtime.mjs",
+    "verify:recovery-contract": "node scripts/verify-recovery-contract.mjs",
+    "verify:admin-runtime-recovery": "node scripts/verify-admin-runtime-recovery.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",
