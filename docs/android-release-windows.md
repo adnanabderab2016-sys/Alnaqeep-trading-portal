@@ -31,7 +31,7 @@ setx PATH "$env:PATH;$env:LOCALAPPDATA\Android\Sdk\platform-tools;$env:LOCALAPPD
 من منصة التطوير: `GitHub → Connect` ثم استنسخ المستودع، أو نزّل ZIP وفكّه.
 
 ```powershell
-cd C:\alamri
+cd C:\alnaqeep
 git clone <رابط-المستودع> app
 cd app
 npm install
@@ -42,7 +42,7 @@ npm install
 ## 2) إنشاء مفتاح التوقيع (مرة واحدة في العمر)
 
 ```powershell
-cd C:\alamri\app
+cd C:\alnaqeep\app
 keytool -genkeypair -v -keystore alnaqeep-release.jks -alias alnaqeep -keyalg RSA -keysize 4096 -validity 10000
 ```
 
@@ -53,7 +53,7 @@ keytool -genkeypair -v -keystore alnaqeep-release.jks -alias alnaqeep -keyalg RS
 
 ### ربط المفتاح بالبناء
 
-أنشئ الملف `C:\alamri\app\android\keystore.properties` بهذا المحتوى (املأ كلمتي المرور):
+أنشئ الملف `C:\alnaqeep\app\android\keystore.properties` بهذا المحتوى (املأ كلمتي المرور):
 
 ```
 storeFile=../../alnaqeep-release.jks
@@ -69,7 +69,7 @@ keyPassword=كلمة_مرور_المفتاح
 ## 3) البناء (يُعاد في كل إصدار جديد)
 
 ```powershell
-cd C:\alamri\app
+cd C:\alnaqeep\app
 npm run build
 npx cap sync android
 cd android
@@ -79,7 +79,7 @@ cd android
 الناتج:
 
 ```
-C:\alamri\app\android\app\build\outputs\apk\release\app-release.apk
+C:\alnaqeep\app\android\app\build\outputs\apk\release\app-release.apk
 ```
 
 ولمتجر Google Play (إن أردت النشر لاحقًا):
@@ -94,7 +94,7 @@ C:\alamri\app\android\app\build\outputs\apk\release\app-release.apk
 ## 4) التحقق من الملف قبل التوزيع
 
 ```powershell
-cd C:\alamri\app\android\app\build\outputs\apk\release
+cd C:\alnaqeep\app\android\app\build\outputs\apk\release
 apksigner verify --print-certs --verbose app-release.apk
 aapt2 dump badging app-release.apk | findstr /I "targetSdk package debuggable"
 ```
