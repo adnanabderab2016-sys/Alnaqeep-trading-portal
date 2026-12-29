@@ -37,7 +37,7 @@ import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from 
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
-import { runSandbox, type SandboxResult } from "./sandbox";
+import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
 import { buildAutoTemplate, detectTemplate, templatesRepo, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
@@ -239,7 +239,7 @@ export interface ApplyResult {
  */
 export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
-  if (!dryRun && !sandbox.canApply && !(opts.humanApproved && sandbox.dqs.requiresHumanReview && sandbox.blockers.length === 1)) {
+  if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
   }
 
