@@ -2,7 +2,7 @@ name: Pull Request CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, security/supabase-definer-execution]
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
