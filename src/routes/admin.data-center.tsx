@@ -23,7 +23,7 @@ import { DQS_LABELS } from "@/lib/platform/dqs";
 import type { DuplicateAction } from "@/lib/platform/import-gate.functions";
 import { useSystemConfig, DUPLICATE_POLICY_LABELS, duplicatePolicyFor, type DuplicatePolicy } from "@/lib/config/system-config";
 import {
-  parseImportFile, validateImport, applyImport, loadTemplates, buildMappingPlan, learnedFor,
+  parseImportFile, validateImport, applyImport, canProceedWithImport, loadTemplates, buildMappingPlan, learnedFor,
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
@@ -138,11 +138,12 @@ function ImportTab() {
   useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
 
   const reset = () => {
-    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read");
+    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read"); setHumanApproved(false);
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const onPick = async (f: File) => {
+    setHumanApproved(false);
     setBusy(true);
     setPhase("read");
     try {
@@ -183,6 +184,7 @@ function ImportTab() {
 
   const validate = async () => {
     if (!parsed) return;
+    setHumanApproved(false);
     setBusy(true);
     setPhase("validate");
     try {
@@ -298,7 +300,7 @@ function ImportTab() {
         <Card title="2) القالب والسياسة" icon={<Layers className="w-4 h-4" />}>
           <label className="text-xs font-bold">القالب</label>
           <select
-            value={templateKey} onChange={(e) => { setTemplateKey(e.target.value); setSandbox(null); }}
+            value={templateKey} onChange={(e) => { setTemplateKey(e.target.value); setSandbox(null); setPreview(null); setHumanApproved(false); }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">كشف تلقائي حسب الأعمدة</option>
@@ -311,7 +313,7 @@ function ImportTab() {
 
           <label className="text-xs font-bold mt-3 block">سياسة التكرار</label>
           <select
-            value={policy} onChange={(e) => { setPolicy(e.target.value as DuplicatePolicy); setSandbox(null); }}
+            value={policy} onChange={(e) => { setPolicy(e.target.value as DuplicatePolicy); setSandbox(null); setPreview(null); setHumanApproved(false); }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">
@@ -324,7 +326,7 @@ function ImportTab() {
 
           <label className="text-xs font-bold mt-3 block">عند اكتشاف ملف مكرر (SHA-256)</label>
           <select
-            value={dupAction} onChange={(e) => setDupAction(e.target.value as DuplicateAction)}
+            value={dupAction} onChange={(e) => { setDupAction(e.target.value as DuplicateAction); setHumanApproved(false); }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="ignore">تجاهل</option>
@@ -365,7 +367,7 @@ function ImportTab() {
             <MappingReview
               plan={plan}
               value={mapping}
-              onChange={setMapping}
+              onChange={(next) => { setMapping(next); setHumanApproved(false); }}
               sampleRow={parsed?.rows[0]}
             />
           </Card>
@@ -419,7 +421,7 @@ function ImportTab() {
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !sandbox.canApply}
+                  disabled={busy || !canProceedWithImport(sandbox, humanApproved)}
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >
