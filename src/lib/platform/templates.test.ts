@@ -11,7 +11,8 @@ describe("unified import template detection", () => {
     expect(detected?.template.key).toBe("products.master");
   });
 
-  it("selects stock balances only when a quantity column is present", () => {
+
+  it("detects stock balances by a quantity header, not a movement template", () => {
     const detected = detectTemplate(
       BUILTIN_TEMPLATES,
       ["رقم الصنف", "الرصيد"],
@@ -19,6 +20,18 @@ describe("unified import template detection", () => {
 
     expect(detected?.template.key).toBe("onyx.stock");
   });
+
+  it("detects a 13-column item master without carrying over a previous stock template", () => {
+    const headers = [
+      "م", "رقم الصنف", "اسم الصنف", "الوحدة", "رقم المجموعة",
+      "الاسم الأجنبي", "رقم الباركود", "العبوه", "وحدة رئيسية",
+      "نوع الصنف", "التكلفة الأولية", "رقم المجموعة (2)", "المجموعات الفرعية",
+    ];
+    const detected = detectTemplate(BUILTIN_TEMPLATES, headers);
+
+    expect(detected?.template.key).toBe("products.master");
+  });
+
 
   it("does not use the stock template as an automatic fallback without quantity", () => {
     const detected = buildAutoTemplate(
