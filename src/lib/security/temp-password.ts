@@ -38,8 +38,8 @@ export function rejectWeakPassword(
   const p = (password || "").trim();
   if (p.length < 8) return "password_short";
 
-  const digits = (phone || "").replace(/\\D/g, "");
-  if (digits && (p.replace(/\\D/g, "") === digits || p.includes(digits) || digits.includes(p))) {
+  const digits = (phone || "").replace(/\D/g, "");
+  if (digits && (p.replace(/\D/g, "") === digits || p.includes(digits) || digits.includes(p))) {
     return "password_is_phone";
   }
 
