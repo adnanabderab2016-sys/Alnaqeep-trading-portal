@@ -57,12 +57,14 @@ jobs:
         id: full-lint
         run: bun run lint
 
-      - name: Focused lint for unified import policy tests
+      - name: Focused lint for import and notification regression tests
         if: ${{ !cancelled() }}
         run: >-
           bunx eslint
           src/lib/platform/quality.test.ts
           src/lib/platform/templates.test.ts
+          src/lib/admin-alerts.test.ts
+          src/lib/admin-order-events.test.ts
           src/lib/admin-alerts.test.ts
 
       - name: Build independently of repository-wide lint
