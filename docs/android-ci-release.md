@@ -10,7 +10,7 @@
 |---|---|
 | `ANDROID_KEYSTORE_BASE64` | محتوى `alnaqeep-release.jks` مُرمَّزًا Base64 |
 | `ANDROID_KEYSTORE_PASSWORD` | كلمة مرور المخزن |
-| `ANDROID_KEY_ALIAS` | `alamri` |
+| `ANDROID_KEY_ALIAS` | `alnaqeep` |
 | `ANDROID_KEY_PASSWORD` | كلمة مرور المفتاح |
 | `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` / `VITE_SUPABASE_PROJECT_ID` | قيم الواجهة العامة (اختيارية إن كانت مضمّنة أصلًا) |
 
@@ -18,7 +18,7 @@
 
 ```powershell
 # Windows PowerShell
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\alamri\app\alnaqeep-release.jks")) | Set-Clipboard
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\alnaqeep\app\alnaqeep-release.jks")) | Set-Clipboard
 ```
 
 ```bash
@@ -47,4 +47,4 @@ base64 -w0 alnaqeep-release.jks
 
 ## 4) التنزيل
 
-بعد نجاح التشغيل، من صفحة الـRun نزّل الـArtifact باسم **`alamri-portal-release-apk`** (يحتوي `app-release.apk`، صالح 30 يومًا).
+لا يوجد حالياً Workflow لإصدار Android داخل المستودع، ولذلك لا يوجد Artifact تنزيل آلي. لا توزّع APK قبل إضافة Workflow فعلي واجتياز التوقيع والتحقق من اسم الحزمة ورقم الإصدار.
