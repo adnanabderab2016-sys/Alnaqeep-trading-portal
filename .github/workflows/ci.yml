@@ -65,7 +65,6 @@ jobs:
           src/lib/platform/templates.test.ts
           src/lib/admin-alerts.test.ts
           src/lib/admin-order-events.test.ts
-          src/lib/admin-alerts.test.ts
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
