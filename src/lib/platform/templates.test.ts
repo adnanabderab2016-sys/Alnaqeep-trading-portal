@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILTIN_TEMPLATES, detectTemplate } from "./templates";
+import { BUILTIN_TEMPLATES, buildAutoTemplate, detectTemplate } from "./templates";
 
 describe("unified import template detection", () => {
   it("selects the product master for a catalog file without a stock quantity column", () => {
@@ -19,4 +19,14 @@ describe("unified import template detection", () => {
 
     expect(detected?.template.key).toBe("onyx.stock");
   });
+
+  it("does not use the stock template as an automatic fallback without quantity", () => {
+    const detected = buildAutoTemplate(
+      BUILTIN_TEMPLATES,
+      ["رقم الصنف"],
+    );
+
+    expect(detected?.key).not.toContain("onyx.stock");
+  });
+
 });
