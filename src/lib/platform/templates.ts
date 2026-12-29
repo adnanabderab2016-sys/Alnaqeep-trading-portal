@@ -77,7 +77,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("description", "الوصف", ["description", "الوصف"]),
       col("unit", "الوحدة", ["unit", "الوحده"]),
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
-      col("barcode", "الباركود", ["barcode", "الباركود"]),
+      col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
       col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], { kind: "number" }),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
@@ -289,6 +289,9 @@ export function detectTemplate(
     if (t.status !== "active" || t.kind !== "import") continue;
     const { map, missingRequired } = mapHeaders(t, headers, learned);
     if (missingRequired.length) continue;
+    // قالب الأرصدة لا يُختار من وجود رقم الصنف/الاسم فقط؛ يلزم عمود كمية
+    // فعلي، وإلا فالأرجح أن الملف سجل أصناف رئيسي وليس كشف أرصدة.
+    if (t.key === "onyx.stock" && !map.stock) continue;
     const score = Object.keys(map).length / Math.max(t.columns.length, 1);
     if (!best || score > best.score) best = { template: t, score };
   }
