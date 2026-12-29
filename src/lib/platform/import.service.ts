@@ -314,6 +314,36 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
 
   if (isProducts) {
+    // قالب الأرصدة تحديثٌ لأصناف موجودة فقط؛ لا يجوز أن يتحول إلى إنشاء أصناف.
+    if (sandbox.template.key === "onyx.stock") {
+      const requestedSkus = [...new Set(rowsToWrite.map((r) => String(r.sku ?? "").trim()).filter(Boolean))];
+      if (!requestedSkus.length || rowsToWrite.some((r) => r.stock == null || r.stock === "")) {
+        throw new ImportPlatformError(
+          "stock_balance_required",
+          "قالب أرصدة المخزون يتطلب رقم الصنف وعمود الرصيد لكل صف — استخدم قالب الأصناف لملف تعريف الأصناف.",
+        );
+      }
+      const { data: existingProducts, error: lookupError } = await supabase
+        .from("products")
+        .select("sku")
+        .in("sku", requestedSkus)
+        .is("deleted_at", null);
+      if (lookupError) {
+        throw new ImportPlatformError(
+          "stock_preflight_failed",
+          "تعذّر التحقق من الأصناف القائمة؛ أُوقف تحديث الأرصدة دون كتابة أي بيانات.",
+        );
+      }
+      const known = new Set((existingProducts ?? []).map((p: { sku: string | null }) => String(p.sku ?? "").trim()));
+      const missing = requestedSkus.filter((sku) => !known.has(sku));
+      if (missing.length) {
+        throw new ImportPlatformError(
+          "stock_new_products_blocked",
+          `قالب أرصدة المخزون لا ينشئ أصنافًا جديدة. ${missing.length} رقم صنف غير موجود؛ استخدم قالب الأصناف أولًا.`,
+        );
+      }
+    }
+
     const names = Array.from(
       new Set(rowsToWrite.map((r) => String(r.category ?? "").trim()).filter(Boolean)),
     );
