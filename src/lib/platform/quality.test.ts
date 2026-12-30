@@ -3,9 +3,7 @@ import { buildQualityReport } from "./quality";
 
 describe("unified import quality report", () => {
   it("checks system keys against mapped fields, not source-language headers", () => {
-    const sourceRows = [
-      { "رقم الصنف": "10101001", "اسم الصنف": "قمح استرالي" },
-    ];
+    const sourceRows = [{ "رقم الصنف": "10101001", "اسم الصنف": "قمح استرالي" }];
     const mappedRows = [{ sku: "10101001", name: "قمح استرالي" }];
 
     const report = buildQualityReport({
