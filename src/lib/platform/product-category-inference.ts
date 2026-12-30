@@ -47,11 +47,20 @@ export interface ProductCategoryAssignment {
   nodeKey: string;
 }
 
+export type ProductCategoryUnassignedReason = "missing_sku" | "invalid_sku" | "short_sku";
+
+export interface ProductCategoryUnassignedProduct {
+  sku: string | null;
+  name: string;
+  reason: ProductCategoryUnassignedReason;
+}
+
 export interface ProductCategoryPlan {
   enabled: boolean;
   settings: ProductCategoryInferenceSettings;
   nodes: ProductCategorySuggestionNode[];
   assignments: ProductCategoryAssignment[];
+  unassignedProducts: ProductCategoryUnassignedProduct[];
   explicitCategoryRows: number;
   rowsWithoutSku: number;
   rowsWithoutMatchingPrefix: number;
@@ -227,6 +236,7 @@ interface TokenStat extends ProductCategoryTermCount {
 interface ProductRecord {
   sku: string;
   digits: string;
+  name: string;
   terms: TokenStat[];
 }
 
@@ -377,10 +387,15 @@ function matchExistingCategory(
   usedExistingIds: ReadonlySet<string>,
 ): ExistingProductCategory | undefined {
   const exactPath = existing.find((category) => category.sku_category_key === node.key);
-  if (exactPath && !usedExistingIds.has(exactPath.id)) return exactPath;
+  if (exactPath) {
+    const parentMatches = node.parentKey
+      ? !!parentExistingId && exactPath.parent_id === parentExistingId
+      : exactPath.parent_id === null;
+    if (!parentMatches || usedExistingIds.has(exactPath.id)) return undefined;
+    return exactPath;
+  }
 
-  // A child cannot reuse a root with the same name when its inferred parent
-  // is new and therefore has no database id yet.
+  // A child cannot reuse a category until its actual parent has been resolved.
   if (node.parentKey && !parentExistingId) return undefined;
 
   return existing.find(
@@ -424,6 +439,7 @@ export function buildProductCategoryPlan(
       settings: { ...settings },
       nodes: [],
       assignments: [],
+      unassignedProducts: [],
       explicitCategoryRows: rows.filter((row) => String(row.category ?? "").trim()).length,
       rowsWithoutSku: 0,
       rowsWithoutMatchingPrefix: 0,
@@ -432,20 +448,41 @@ export function buildProductCategoryPlan(
     };
   }
 
+  const planErrors = [...errors];
   const excluded = parseExcludedWords(settings.excludedWords);
   const synonyms = parseSynonyms(settings.synonyms);
   const candidates = rows.filter((row) => !String(row.category ?? "").trim());
   const uniqueProducts = new Map<string, ProductRecord>();
+  const unassignedProducts: ProductCategoryUnassignedProduct[] = [];
   let rowsWithoutSku = 0;
   for (const row of candidates) {
     const sku = String(row.sku ?? "").trim();
     const digits = skuDigits(sku);
-    if (!sku || !digits) {
+    if (!sku) {
       rowsWithoutSku += 1;
+      unassignedProducts.push({
+        sku: null,
+        name: String(row.name ?? "").trim(),
+        reason: "missing_sku",
+      });
+      continue;
+    }
+    if (!digits) {
+      rowsWithoutSku += 1;
+      unassignedProducts.push({
+        sku,
+        name: String(row.name ?? "").trim(),
+        reason: "invalid_sku",
+      });
       continue;
     }
     if (uniqueProducts.has(sku)) continue;
-    uniqueProducts.set(sku, { sku, digits, terms: termsForName(row.name, excluded, synonyms) });
+    uniqueProducts.set(sku, {
+      sku,
+      digits,
+      name: String(row.name ?? "").trim(),
+      terms: termsForName(row.name, excluded, synonyms),
+    });
   }
 
   const groups = new Map<string, Bucket>();
@@ -492,6 +529,11 @@ export function buildProductCategoryPlan(
       assignments.set(product.sku, groupKey);
     } else {
       rowsWithoutMatchingPrefix += 1;
+      unassignedProducts.push({
+        sku: product.sku,
+        name: product.name,
+        reason: "short_sku",
+      });
     }
   }
 
@@ -523,6 +565,19 @@ export function buildProductCategoryPlan(
       fallbackReason: suggestion.fallback,
       nameEdited: false,
     };
+    const exactPath = existingCategories.find(
+      (category) => category.sku_category_key === provisional.key,
+    );
+    if (exactPath) {
+      const parentMatches = parentKey
+        ? !!parentId && exactPath.parent_id === parentId
+        : exactPath.parent_id === null;
+      if (!parentMatches) {
+        planErrors.push(
+          "التصنيف " + bucket.prefix + " موجود مسبقًا تحت مجموعة أب مختلفة؛ أوقفنا الاعتماد لحماية ربط الأصناف.",
+        );
+      }
+    }
     const matched = matchExistingCategory(
       provisional,
       parentId,
@@ -560,8 +615,9 @@ export function buildProductCategoryPlan(
     explicitCategoryRows,
     rowsWithoutSku,
     rowsWithoutMatchingPrefix,
-    unassignedRows: candidates.length - assignments.size,
-    errors,
+    unassignedRows: unassignedProducts.length,
+    unassignedProducts,
+    errors: planErrors,
   };
 }
 
@@ -603,10 +659,22 @@ export function validateProductCategoryPlan(
     if (!rowsWithoutExplicitCategory.has(assignment.sku)) {
       errors.push(`الصنف ${assignment.sku} لم يعد ضمن صفوف الاستيراد دون تصنيف صريح.`);
     }
-    if (!byKey.has(assignment.nodeKey)) {
-      errors.push(`رمز التصنيف غير موجود للصنف ${assignment.sku}.`);
+    const node = byKey.get(assignment.nodeKey);
+    if (!node) {
+      errors.push("رمز التصنيف غير موجود للصنف " + assignment.sku + ".");
+      continue;
     }
-    if (seen.has(assignment.sku)) errors.push(`الصنف ${assignment.sku} مرتبط بأكثر من تصنيف.`);
+    const digits = skuDigits(assignment.sku);
+    if (!digits || !digits.startsWith(node.skuPrefix)) {
+      errors.push("رمز الصنف " + assignment.sku + " لا يطابق بادئة التصنيف " + node.skuPrefix + ".");
+    }
+    if (node.parentKey) {
+      const parent = byKey.get(node.parentKey);
+      if (!parent || !digits.startsWith(parent.skuPrefix)) {
+        errors.push("التصنيف الأب لا يطابق رقم الصنف " + assignment.sku + ".");
+      }
+    }
+    if (seen.has(assignment.sku)) errors.push("الصنف " + assignment.sku + " مرتبط بأكثر من تصنيف.");
     seen.add(assignment.sku);
   }
   return [...new Set(errors)];
