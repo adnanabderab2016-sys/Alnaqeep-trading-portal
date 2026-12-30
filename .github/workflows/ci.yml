@@ -57,7 +57,7 @@ jobs:
         id: full-lint
         run: bun run lint
 
-      - name: Focused lint for security changes
+      - name: Focused lint for new safety modules
         if: ${{ !cancelled() }}
         run: >-
           bunx eslint
@@ -67,7 +67,6 @@ jobs:
           src/lib/platform/sandbox.ts
           src/lib/platform/templates.ts
           src/lib/__tests__/import-key-matching.test.ts
-          src/lib/platform/import.service.ts
           src/lib/platform/product-import-safety.ts
           src/lib/platform/product-import-safety.test.ts
           src/lib/platform/stock-reconcile.ts
@@ -75,14 +74,13 @@ jobs:
           src/lib/platform/outbox.server.ts
           src/lib/platform/outbox.functions.ts
           src/lib/platform/outbox.ts
+          src/lib/platform/outbox-boundary.test.ts
           src/lib/platform/use-outbox-worker.ts
           src/lib/__tests__/import-upsert-fail-fast.test.ts
           src/lib/__tests__/import-upsert-migration.test.ts
           src/lib/__tests__/product-stock-known-migration.test.ts
           src/routes/admin.ai.stock-sync.tsx
           src/routes/admin.data-center.tsx
-          src/routes/_shop.shop.index.tsx
-          'src/routes/_shop.shop.product.$id.tsx'
           src/lib/stock-status.ts
 
       - name: Build independently of repository-wide lint
