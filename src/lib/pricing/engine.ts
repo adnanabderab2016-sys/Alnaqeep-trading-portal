@@ -68,7 +68,7 @@ export interface PricingTarget {
   sku?: string | null;
   categoryId: string | null;
   unit: string | null;
-  /** السعر الأساسي الداخلي (يُشتق من سعر التجزئة الحالي أو المعتمد داخليًا) */
+  /** السعر الأساسي الداخلي المعتمد؛ لا يُستنتج من أسعار الجملة أو التجزئة. */
   base: number;
   /** التكلفة الداخلية إن توفرت */
   cost?: number | null;
@@ -104,6 +104,11 @@ export function resolveRule(
   return [...candidates].sort(
     (a, b) => SCOPE_PRIORITY[a.scope] - SCOPE_PRIORITY[b.scope],
   )[0]!;
+}
+
+export function canonicalBasePrice(current: Record<Tier, number>): number {
+  const value = Number(current.wholesale_wholesale);
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 export function basisValue(target: PricingTarget, tier: Tier, basis: RuleBasis): number {
@@ -155,7 +160,7 @@ export interface PreviewLine {
   locked: boolean;
   /** هل سيُطبَّق فعليًا عند الاعتماد */
   willApply: boolean;
-  skipReason?: "locked" | "no_rule" | "unchanged";
+  skipReason?: "locked" | "no_rule" | "unchanged" | "missing_base";
 }
 
 export interface PreviewOptions {
@@ -185,15 +190,19 @@ export function previewPricing(
         opts.fallbackToBase && tier !== "wholesale_wholesale" && basePrice > 0
           ? basePrice
           : currentPrice;
-      const nextPrice = rule ? computePrice(rule, t) : fallback;
+      // A base-based rule must never turn a missing base into a zero sale price.
+      const missingBase = !!rule && rule.mode !== "fixed" && rule.basis === "base" && basePrice <= 0;
+      const nextPrice = missingBase ? currentPrice : rule ? computePrice(rule, t) : fallback;
       const changed = Math.abs(nextPrice - currentPrice) >= 0.005;
       const skipReason = locked
         ? "locked"
-        : !rule && nextPrice === currentPrice
-          ? "no_rule"
-          : !changed
-            ? "unchanged"
-            : undefined;
+        : missingBase
+          ? "missing_base"
+          : !rule && nextPrice === currentPrice
+            ? "no_rule"
+            : !changed
+              ? "unchanged"
+              : undefined;
       out.push({
         productId: t.productId,
         name: t.name,
@@ -221,6 +230,7 @@ export interface PreviewSummary {
   locked: number;
   unchanged: number;
   noRule: number;
+  missingBase: number;
   increases: number;
   decreases: number;
 }
@@ -228,7 +238,7 @@ export interface PreviewSummary {
 export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary {
   const s: PreviewSummary = {
     total: lines.length, willApply: 0, locked: 0, unchanged: 0,
-    noRule: 0, increases: 0, decreases: 0,
+    noRule: 0, missingBase: 0, increases: 0, decreases: 0,
   };
   for (const l of lines) {
     if (l.willApply) {
@@ -238,6 +248,7 @@ export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary 
     } else if (l.skipReason === "locked") s.locked++;
     else if (l.skipReason === "unchanged") s.unchanged++;
     else if (l.skipReason === "no_rule") s.noRule++;
+    else if (l.skipReason === "missing_base") s.missingBase++;
   }
   return s;
 }
