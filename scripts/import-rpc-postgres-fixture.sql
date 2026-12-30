@@ -103,12 +103,18 @@ CREATE TABLE public.products (
 
 CREATE TABLE public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sku text NOT NULL UNIQUE,
   name text NOT NULL,
-  organization_id text NOT NULL,
-  parent_id uuid REFERENCES public.categories(id),
-  sort_order integer NOT NULL DEFAULT 0
+  image_url text,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  parent_id uuid,
+  organization_id text NOT NULL DEFAULT 'default',
+  CONSTRAINT categories_parent_id_fkey
+    FOREIGN KEY (parent_id) REFERENCES public.categories(id) ON DELETE SET NULL
 );
+
+-- Match the connected database's global name identity index exactly.
+CREATE UNIQUE INDEX categories_name_key ON public.categories(name);
 
 CREATE TABLE public.product_prices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
