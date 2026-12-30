@@ -11,9 +11,7 @@ const migration = readFileSync(
 
 describe("import upsert SQL parameter binding migration", () => {
   it("binds the JSON rows used by the dynamic upsert query", () => {
-    expect(migration).toMatch(
-      /EXECUTE _sql INTO _inserted,\s*_updated,\s*_skipped USING _rows;/,
-    );
+    expect(migration).toMatch(/EXECUTE _sql INTO _inserted,\s*_updated,\s*_skipped USING _rows;/);
   });
 
   it("preserves the import table allow-list and tenant authorization guards", () => {
