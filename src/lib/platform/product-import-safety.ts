@@ -56,11 +56,14 @@ export function stageUnsafeNewProducts(
     const stockKnown = hasKnownStock(row);
     if (stockKnown) stockKnownCount += 1;
 
-    const withStockKnowledge: ProductImportRow = stockKnown
-      ? { ...row, stock_known: true }
-      : isExisting
-        ? { ...row }
-        : { ...row, stock_known: false };
+    const withStockKnowledge: ProductImportRow = {
+      ...row,
+      // Explicit nulls keep the JSON record shape stable for mixed existing/new
+      // rows while COALESCE preserves the stored value for existing products.
+      stock_known: stockKnown ? true : isExisting ? null : false,
+      is_active: isExisting ? (row.is_active ?? null) : false,
+      is_customer_visible: isExisting ? (row.is_customer_visible ?? null) : false,
+    };
 
     // Never hide or deactivate an existing product because the import omitted
     // fields that were not present in the source workbook.
@@ -72,11 +75,7 @@ export function stageUnsafeNewProducts(
 
     // Every new row is written hidden first. Complete products are published
     // only after a follow-up read verifies all three persisted price rows.
-    return {
-      ...withStockKnowledge,
-      is_active: false,
-      is_customer_visible: false,
-    };
+    return withStockKnowledge;
   });
 
   return { rows: result, stagedSkus, readyToPublishSkus, stockKnownCount };
