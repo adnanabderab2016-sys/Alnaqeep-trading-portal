@@ -2,14 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 const clientFacade = readFileSync(new URL("./outbox.ts", import.meta.url), "utf8");
-const serverFunctions = readFileSync(
-  new URL("./outbox.functions.ts", import.meta.url),
-  "utf8",
-);
-const serverWorker = readFileSync(
-  new URL("./outbox.server.ts", import.meta.url),
-  "utf8",
-);
+const serverFunctions = readFileSync(new URL("./outbox.functions.ts", import.meta.url), "utf8");
+const serverWorker = readFileSync(new URL("./outbox.server.ts", import.meta.url), "utf8");
 
 describe("transactional outbox privilege boundary", () => {
   it("does not invoke service-role queue RPCs from the browser facade", () => {
@@ -24,7 +18,9 @@ describe("transactional outbox privilege boundary", () => {
   });
 
   it("keeps every privileged queue RPC behind the server-only service client", () => {
-    expect(serverWorker).toContain('import { supabaseAdmin } from "@/integrations/supabase/client.server"');
+    expect(serverWorker).toContain(
+      'import { supabaseAdmin } from "@/integrations/supabase/client.server"',
+    );
     for (const rpc of [
       "outbox_claim",
       "outbox_ack",
