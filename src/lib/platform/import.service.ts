@@ -50,7 +50,7 @@ import {
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
 import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
+import { buildAutoTemplate, detectTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
   readonly code: string;
@@ -278,7 +278,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
   }
-  if (sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock" && opts.productCategoryPlan) {
+  if (sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && opts.productCategoryPlan) {
     const categoryErrors = validateProductCategoryPlan(opts.productCategoryPlan, sandbox.rows);
     if (categoryErrors.length) {
       throw new ImportPlatformError("product_category_review_required", categoryErrors[0]!);
@@ -409,7 +409,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
     }
 
-    if (sandbox.template.key === "onyx.stock") {
+    if (isStockBalanceTemplate(sandbox.template)) {
       const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
       if (stockCheck.invalidRows > 0) {
         throw new ImportPlatformError(
@@ -463,7 +463,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       sku_category_key: category.sku_category_key,
     }));
     const categoryIdsByName = new Map(categories.map((category) => [String(category.name).trim(), category.id]));
-    const inferredPlan = sandbox.template.key !== "onyx.stock" && opts.productCategoryPlan?.enabled
+    const inferredPlan = !isStockBalanceTemplate(sandbox.template) && opts.productCategoryPlan?.enabled
       ? opts.productCategoryPlan
       : null;
     const inferredCategoryIds = new Map<string, string>();
