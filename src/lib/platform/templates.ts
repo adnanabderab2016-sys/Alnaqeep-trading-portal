@@ -442,19 +442,46 @@ function hasAnyHeader(headers: readonly string[], aliases: readonly string[]): b
   return headers.some((header) => accepted.has(normalizeHeader(header)));
 }
 const STOCK_BALANCE_HEADERS = [
-  "الرصيد", "الكمية", "الكميه", "كمية المخزون", "رصيد المخزون",
-  "الرصيد الحالي", "الرصيد المتوفر", "الكمية المتوفرة", "الكمية المتاحة",
-  "quantity", "qty", "stock", "balance",
+  "الرصيد",
+  "الكمية",
+  "الكميه",
+  "كمية المخزون",
+  "رصيد المخزون",
+  "الرصيد الحالي",
+  "الرصيد المتوفر",
+  "الكمية المتوفرة",
+  "الكمية المتاحة",
+  "quantity",
+  "qty",
+  "stock",
+  "balance",
 ];
 const MOVEMENT_DATE_HEADERS = ["تاريخ الحركة", "تاريخالحركة", "movement date", "movementdate"];
-const MOVEMENT_TYPE_HEADERS = ["نوع الحركة", "نوعالحركة", "نوعالحركه", "movement type", "movementtype"];
+const MOVEMENT_TYPE_HEADERS = [
+  "نوع الحركة",
+  "نوعالحركة",
+  "نوعالحركه",
+  "movement type",
+  "movementtype",
+];
 const WAREHOUSE_HEADERS = ["المخزن", "المستودع", "warehouse", "storehouse"];
-function isSemanticallyCompatibleImportTemplate(template: TemplateDef, headers: readonly string[]): boolean {
-  if (template.key === "onyx.stock") return hasAnyHeader(headers, STOCK_BALANCE_HEADERS);
-  if (template.key === "onyx.movements") {
-    return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
+
+function isSemanticallyCompatibleImportTemplate(
+  template: TemplateDef,
+  headers: readonly string[],
+): boolean {
+  if (template.key === "onyx.stock") {
+    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS);
   }
-  if (template.key === "onyx.stock.warehouse") return hasAnyHeader(headers, WAREHOUSE_HEADERS);
+  if (template.key === "onyx.movements") {
+    return (
+      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) &&
+      hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
+    );
+  }
+  if (template.key === "onyx.stock.warehouse") {
+    return hasAnyHeader(headers, WAREHOUSE_HEADERS);
+  }
   return true;
 }
 
