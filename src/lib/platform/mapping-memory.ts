@@ -66,6 +66,12 @@ export async function rememberMapping(
 ): Promise<void> {
   const key = normalizeKey(header);
   if (!key || !field) return;
+  // A generic "price" header is ambiguous: do not learn a tier assignment
+  // across unrelated files, where the same column name may mean another tier.
+  const genericPriceHeaders = new Set(
+    ["السعر", "سعر", "price", "selling price", "sale price", "unit price"].map(normalizeKey),
+  );
+  if (targetTable === "products" && field.startsWith("price_") && genericPriceHeaders.has(key)) return;
   const all = localAll();
   all[targetTable] = { ...(all[targetTable] ?? {}), [key]: field };
   localSave(all);

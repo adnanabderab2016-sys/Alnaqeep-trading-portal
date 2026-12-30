@@ -93,7 +93,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     version: 4,
     name: "قالب أرصدة المخزون والتسعيرات",
     description:
-      "إضافة الأصناف الجديدة أو تحديث القائمة بمفتاح رقم الصنف، مع إلزام الاسم والوحدة والرصيد.",
+      "إضافة الأصناف أو تحديث أرصدتها، مع ربط اختياري لسعر الفئة الأساسية أو الجملة أو التجزئة.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",

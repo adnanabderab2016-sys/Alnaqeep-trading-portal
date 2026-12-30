@@ -501,7 +501,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           }
         }
 
-        let priceRows;
+        let priceRows: ReturnType<typeof resolveProductPriceInputs>;
         try {
           priceRows = resolveProductPriceInputs(productPriceInputs, skuToId);
         } catch (error) {
