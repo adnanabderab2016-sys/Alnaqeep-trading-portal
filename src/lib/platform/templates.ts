@@ -86,9 +86,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
       col("description", "الوصف", ["description", "الوصف"]),
-      col("unit", "الوحدة", ["unit", "الوحده"]),
-      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
-      col("barcode", "الباركود", ["barcode", "الباركود"]),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
+      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
+      col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
       col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], {
         kind: "number",
@@ -113,11 +113,29 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
-      col("unit", "الوحدة", ["unit", "الوحده"], { required: true }),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"], { required: true }),
       col(
         "stock",
         "الرصيد",
-        ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"],
+        [
+          "stock",
+          "الرصيد",
+          "الكميه",
+          "quantity",
+          "الكميهالمتاحه",
+          "رصيدالمخزون",
+          "كمية المخزون",
+          "رصيد المخزون",
+          "الرصيد الحالي",
+          "الرصيد المتوفر",
+          "الكمية المتوفرة",
+          "الكمية المتاحة",
+          "المخزون",
+          "المتوفر",
+          "المتاح",
+          "qty",
+          "balance",
+        ],
         {
           required: true,
           kind: "number",
@@ -461,6 +479,9 @@ const STOCK_BALANCE_HEADERS = [
   "الرصيد المتوفر",
   "الكمية المتوفرة",
   "الكمية المتاحة",
+  "المخزون",
+  "المتوفر",
+  "المتاح",
   "quantity",
   "qty",
   "stock",
@@ -479,9 +500,11 @@ const WAREHOUSE_HEADERS = ["المخزن", "المستودع", "warehouse", "sto
 function isSemanticallyCompatibleImportTemplate(
   template: TemplateDef,
   headers: readonly string[],
+  learned?: Readonly<Record<string, string>>,
 ): boolean {
   if (template.key === "onyx.stock") {
-    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS);
+    const mapping = mapHeaders(template, headers, learned).map;
+    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && !!mapping.stock;
   }
   if (template.key === "onyx.movements") {
     return (
@@ -504,7 +527,7 @@ export function detectTemplate(
   let best: { template: TemplateDef; score: number } | null = null;
   for (const t of templates) {
     if (t.status !== "active" || t.kind !== "import") continue;
-    if (!isSemanticallyCompatibleImportTemplate(t, headers)) continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers, learned)) continue;
     const { map, missingRequired } = mapHeaders(t, headers, learned);
     if (missingRequired.length) continue;
     const score = Object.keys(map).length / Math.max(t.columns.length, 1);
@@ -525,7 +548,7 @@ export function buildAutoTemplate(
   let best: { template: TemplateDef; matched: number } | null = null;
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
-    if (!isSemanticallyCompatibleImportTemplate(t, headers)) continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers, learned)) continue;
     const { map } = mapHeaders(t, headers, learned);
     const matched = new Set(Object.values(map)).size;
     if (matched === 0) continue;
