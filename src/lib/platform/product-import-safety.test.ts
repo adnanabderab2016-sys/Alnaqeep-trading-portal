@@ -36,7 +36,12 @@ describe("product import publication safety", () => {
     const result = stageUnsafeNewProducts([row], new Set(["EXIST-1"]));
 
     expect(result.stagedSkus).toEqual([]);
-    expect(result.rows[0]).toEqual(row);
+    expect(result.rows[0]).toMatchObject({
+      ...row,
+      stock_known: null,
+      is_active: true,
+      is_customer_visible: true,
+    });
   });
 
   it("marks stock as known when a non-negative quantity is explicitly supplied", () => {
