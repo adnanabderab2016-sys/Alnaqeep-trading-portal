@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migrationRoot = new URL("../../../supabase/migrations/", import.meta.url);
+const stockMigration = readFileSync(
+  new URL("20261230011200_add_product_stock_known.sql", migrationRoot),
+  "utf8",
+);
+const orderMigration = readFileSync(
+  new URL("20261230011300_require_known_stock_for_orders.sql", migrationRoot),
+  "utf8",
+);
+
+describe("known-stock database safeguards", () => {
+  it("adds a default-false stock_known marker without assuming old balances are verified", () => {
+    expect(stockMigration).toMatch(
+      /ADD COLUMN IF NOT EXISTS stock_known boolean NOT NULL DEFAULT false/i,
+    );
+    expect(stockMigration).toContain("False means unknown, not zero");
+    expect(stockMigration).not.toMatch(/UPDATE\s+public\.products/i);
+  });
+
+  it("requires explicitly known stock and positive customer-tier price at order creation", () => {
+    expect(orderMigration).toContain("AND p.stock_known IS TRUE");
+    expect(orderMigration).toContain("IF _price IS NULL OR _price <= 0");
+    expect(orderMigration).toContain("REVOKE EXECUTE ON FUNCTION public.create_order(jsonb, text) FROM PUBLIC, anon");
+    expect(orderMigration).toContain(
+      "GRANT EXECUTE ON FUNCTION public.create_order(jsonb, text) TO authenticated, service_role",
+    );
+  });
+
+  it("requires known stock at the atomic stock-deduction boundary", () => {
+    expect(orderMigration).toContain("AND p.stock_known IS TRUE");
+    expect(orderMigration).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.apply_order_stock() FROM PUBLIC, anon, authenticated",
+    );
+    expect(orderMigration).toContain("apply_order_stock_must_require_known_stock");
+  });
+});
