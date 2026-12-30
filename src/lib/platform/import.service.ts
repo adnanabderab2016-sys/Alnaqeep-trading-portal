@@ -475,17 +475,19 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         };
         let categoryId: string;
         if (existing) {
-          const { error } = await supabase
+          const { data: updated, error } = await supabase
             .from("categories")
             .update(payload)
-            .eq("id", existing.id);
-          if (error) {
+            .eq("id", existing.id)
+            .select("id")
+            .single();
+          if (error || !updated?.id) {
             throw new ImportPlatformError(
               "category_update_failed",
-              `تعذر تحديث التصنيف ${node.skuPrefix}: ${error.message}`,
+              `تعذر التحقق من تحديث التصنيف ${node.skuPrefix}: ${error?.message ?? "لم تُرجع قاعدة البيانات الصف المحدّث"}`,
             );
           }
-          categoryId = existing.id;
+          categoryId = updated.id;
           existing.name = payload.name;
           existing.parent_id = payload.parent_id;
           existing.sort_order = payload.sort_order;
