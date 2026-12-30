@@ -631,3 +631,12 @@ No Production deployment, PR merge, production database write, invented price/st
 - Remediation commits on the same PR branch: `ff72128637a0964fc13a37f861fdde0051c32eda`, `520f368b7185d545634a98c8ed6421e4529e6f2f`, `a11440f6d451f4e544026b2618644420937090c2`, `fd78298e9a1b14ac1019ffab1d32590edd016685`, `8bd11a3c0d3e37e91085112467c2f6b9e6f41d80`, `c0bf7c6173542c0bcedf0320fec3af73e1d4441b`, and `8195ae375ca5269d6a49d925b15f27879e45d7b0`.
 - The two intermediate workflow attempts were cancelled by subsequent pushes. Latest branch head before this checkpoint append: `8195ae375ca5269d6a49d925b15f27879e45d7b0`. Awaiting a new exact-SHA run; prior failures remain recorded and are not marked passed until a replacement run completes.
 - PR #9 remains OPEN and unmerged to integration; `main` remains unchanged. No Supabase DDL/DML, import, Vercel deployment, or production promotion was performed.
+
+
+## 2026-12-31 — PR #9 fallback-template stock guard
+
+- Final source review found one bypass shape: `buildAutoTemplate()` can return `onyx.stock.auto` when a file contains stock-specific headers but lacks the full set needed for the named template. The first guard recognized only the base key `onyx.stock`.
+- Added exported `isStockBalanceTemplate()`, which recognizes both `onyx.stock` and `onyx.stock.auto` when the target table is `products`. Server-side stock preflight, category inference exclusion, UI category preview exclusion, and the preview-comparison block all use this shared predicate.
+- Added a regression test using the distinctive `رصيد المخزون` header to ensure the partial auto-template is still classified as update-only. This supplements the existing full-template and 13-column catalog detection tests.
+- The fix is on PR #9's working branch. The preceding workflow for SHA `b2a39593ee8ac88b7508b7b8da2768d21bed383a` had entered TypeScript/unit checks but has been superseded by these new commits; its results must not be used to approve the new head.
+- No database migration, Supabase DDL/DML, stock write, category write, production deployment, or production promotion was performed.
