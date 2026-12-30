@@ -236,7 +236,6 @@ interface TokenStat extends ProductCategoryTermCount {
 interface ProductRecord {
   sku: string;
   digits: string;
-  name: string;
   terms: TokenStat[];
 }
 
@@ -455,6 +454,10 @@ export function buildProductCategoryPlan(
   const uniqueProducts = new Map<string, ProductRecord>();
   const unassignedProducts: ProductCategoryUnassignedProduct[] = [];
   let rowsWithoutSku = 0;
+  let rowsWithoutMatchingPrefix = 0;
+  const minimumPrefixLength = settings.groupEnabled
+    ? settings.groupPrefixLength
+    : settings.subcategoryPrefixLength;
   for (const row of candidates) {
     const sku = String(row.sku ?? "").trim();
     const digits = skuDigits(sku);
@@ -476,11 +479,19 @@ export function buildProductCategoryPlan(
       });
       continue;
     }
+    if (digits.length < minimumPrefixLength) {
+      rowsWithoutMatchingPrefix += 1;
+      unassignedProducts.push({
+        sku,
+        name: String(row.name ?? "").trim(),
+        reason: "short_sku",
+      });
+      continue;
+    }
     if (uniqueProducts.has(sku)) continue;
     uniqueProducts.set(sku, {
       sku,
       digits,
-      name: String(row.name ?? "").trim(),
       terms: termsForName(row.name, excluded, synonyms),
     });
   }
@@ -488,7 +499,6 @@ export function buildProductCategoryPlan(
   const groups = new Map<string, Bucket>();
   const subcategories = new Map<string, Bucket>();
   const assignments = new Map<string, string>();
-  let rowsWithoutMatchingPrefix = 0;
 
   for (const product of uniqueProducts.values()) {
     const groupPrefix = settings.groupEnabled
@@ -531,7 +541,7 @@ export function buildProductCategoryPlan(
       rowsWithoutMatchingPrefix += 1;
       unassignedProducts.push({
         sku: product.sku,
-        name: product.name,
+        name: "",
         reason: "short_sku",
       });
     }
