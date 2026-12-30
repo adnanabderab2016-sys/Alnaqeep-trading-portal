@@ -14,9 +14,7 @@ describe("stock reconciliation integrity", () => {
     expect(result.analyticalSkus).toBe(1);
     expect(result.matched).toBe(0);
     expect(result.willUpdate).toBe(0);
-    expect(result.unmatched).toEqual([
-      { sku: "SKU-1", qty: null, reason: "quantity_missing" },
-    ]);
+    expect(result.unmatched).toEqual([{ sku: "SKU-1", qty: null, reason: "quantity_missing" }]);
   });
 
   it("marks equal numeric stock as an update when the stored stock was not verified", () => {
