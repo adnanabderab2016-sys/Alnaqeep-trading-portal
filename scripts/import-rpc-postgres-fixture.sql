@@ -76,6 +76,13 @@ CREATE TABLE public.products (
   stock integer NOT NULL DEFAULT 0
 );
 
+CREATE TABLE public.categories (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sku text NOT NULL UNIQUE,
+  name text NOT NULL,
+  organization_id text NOT NULL
+);
+
 CREATE TABLE public.test_import_trigger_control (
   id integer PRIMARY KEY,
   sleep_seconds numeric NOT NULL
