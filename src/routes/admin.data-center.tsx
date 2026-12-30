@@ -234,10 +234,13 @@ function ImportTab() {
         setBusy(false); setProgress(null);
         return;
       }
+      const stagedNotice = res.stagedProducts
+        ? ` — ${formatInt(res.stagedProducts)} صنف جديد سيبقى مسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث`
+        : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}`,
+          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
