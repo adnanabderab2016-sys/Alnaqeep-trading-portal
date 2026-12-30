@@ -83,6 +83,27 @@ describe("قالب أرصدة المخزون", () => {
     expect(sandbox.canApply).toBe(true);
   });
 
+  it("يرفض صفوف الأصناف الجديدة التي تفتقد الاسم أو الوحدة أو الرصيد", () => {
+    const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
+    const rawRows = [
+      { "رقم الصنف": 10101003, "اسم الصنف": "قمح", "الوحدة": "", "الرصيد": "" },
+    ];
+    const headers = Object.keys(rawRows[0]!);
+    const sandbox = runSandbox({
+      template,
+      headers,
+      rawRows,
+      policy: "update",
+      security: DEFAULT_SYSTEM_CONFIG.import.security,
+      qualityMinScore: 0,
+      maxRows: 1000,
+    });
+
+    expect(sandbox.rejected).toHaveLength(1);
+    expect(sandbox.rejected[0]?.reason).toContain("missing:unit,stock");
+    expect(sandbox.canApply).toBe(false);
+  });
+
   it("وجود عمود المخزن يوجّه الملف إلى اللقطة التحليلية", () => {
     const hit = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "المخزن", "الكمية"]);
     expect(hit?.template.targetTable).toBe("ai_stock_snapshot");
