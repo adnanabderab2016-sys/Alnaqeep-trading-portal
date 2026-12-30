@@ -30,13 +30,13 @@ BEGIN
     id, organization_id, table_name, status, mode, updated_at, started_at
   ) VALUES (
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-    'default', 'categories', 'running', 'apply',
+    'default', 'product_prices', 'running', 'apply',
     now() - interval '2 hours', now() - interval '2 hours'
   );
 
   INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
   VALUES (
-    'default', 'categories',
+    'default', 'product_prices',
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     '11111111-1111-4111-8111-111111111111'
   );
@@ -80,7 +80,7 @@ BEGIN
 
   BEGIN
     PERFORM public.import_upsert_chunk(
-      'categories',
+      'product_prices',
       '[{"sku":"AFTER-CANCEL","name":"Must not write"}]'::jsonb,
       'sku'
     );
@@ -89,6 +89,64 @@ BEGIN
     WHEN SQLSTATE 'P0002' THEN
       IF SQLERRM <> 'import_lock_not_found' THEN RAISE; END IF;
   END;
+
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, updated_at, started_at
+  ) VALUES (
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    'default', 'categories', 'running', 'apply',
+    now() - interval '2 hours', now() - interval '2 hours'
+  );
+
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'default', 'categories',
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
+  INSERT INTO public.categories(sku, name, organization_id)
+  VALUES ('LEGACY-WRITTEN', 'Previously committed', 'default');
+
+  INSERT INTO public.import_snapshots(
+    job_id, table_name, rows_backed_up, payload, organization_id
+  ) VALUES (
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+    'categories',
+    0,
+    jsonb_build_object(
+      'key_cols', jsonb_build_array('sku'),
+      'keys', jsonb_build_array(jsonb_build_object('sku', 'LEGACY-WRITTEN')),
+      'existing', '[]'::jsonb
+    ),
+    'default'
+  );
+
+  BEGIN
+    PERFORM public.import_cancel_stale_empty_job(
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    );
+    RAISE EXCEPTION 'legacy_committed_chunk_was_cancelled';
+  EXCEPTION
+    WHEN SQLSTATE '23514' THEN
+      IF SQLERRM <> 'import_job_may_have_committed_rows' THEN RAISE; END IF;
+  END;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.import_jobs
+    WHERE id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      AND status = 'running'
+  ) THEN
+    RAISE EXCEPTION 'legacy_committed_job_was_marked_cancelled';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.import_locks
+    WHERE job_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+      AND table_name = 'categories'
+  ) THEN
+    RAISE EXCEPTION 'legacy_committed_job_lock_was_released';
+  END IF;
 
   PERFORM set_config('app.test_org', 'other-org', true);
   BEGIN
