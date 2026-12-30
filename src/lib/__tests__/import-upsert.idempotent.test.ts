@@ -16,10 +16,13 @@ import {
  * Minimal in-memory Supabase-shaped fake that records every RPC + write so the
  * test can assert idempotency independently of the real database.
  */
-function makeFakeClient() {
+function makeFakeClient(
+  organizationId = "test-org",
+  sharedTables?: Map<string, Map<string, any>>,
+) {
   const state = {
     // Simulated tables keyed by their unique key.
-    tables: new Map<string, Map<string, any>>(),
+    tables: sharedTables ?? new Map<string, Map<string, any>>(),
     jobs: [] as any[],
     jobRows: [] as any[],
     rpcCalls: [] as Array<{ fn: string; args: any }>,
@@ -74,7 +77,10 @@ function makeFakeClient() {
         const tbl = state.tables.get(_table) ?? new Map<string, any>();
         let inserted = 0;
         let updated = 0;
-        for (const r of _rows as any[]) {
+        const rows = (_rows as any[]).map((row) =>
+          _table === "categories" ? { ...row, organization_id: organizationId } : row,
+        );
+        for (const r of rows) {
           const k = keys.map((c) => String(r[c] ?? "")).join("\u0001");
           if (tbl.has(k)) {
             // Partial update semantics — merge, mimicking COALESCE.
@@ -118,9 +124,19 @@ describe("Unified Import Engine — pure helpers", () => {
     expect(unique.find((r: any) => r.sku === "A")!.quantity).toBe(5);
   });
 
-  it("prepareUpsertBatch exposes the correct onConflict for products", () => {
-    const p = prepareUpsertBatch("products", [{ sku: "X", name: "n1" }]);
-    expect(p.onConflict).toBe("sku");
+  it("prepareUpsertBatch exposes the correct conflict targets", () => {
+    const products = prepareUpsertBatch("products", [{ sku: "X", name: "n1" }]);
+    const categories = prepareUpsertBatch("categories", [
+      { name: "القمح" },
+      { name: "القمح" },
+      { name: "الدقيق" },
+    ]);
+
+    expect(products.onConflict).toBe("sku");
+    expect(categories.onConflict).toBe("organization_id,name");
+    expect(categories.rows).toHaveLength(2);
+    expect(categories.deduped).toBe(1);
+    expect(onConflictOf("categories")).toBe("organization_id,name");
     expect(onConflictOf("product_prices")).toBe("product_id,tier");
   });
 });
@@ -153,6 +169,42 @@ describe("Unified Import Engine — idempotent re-import (products / prices / st
     const sizeAfterSecond = state.tables.get(table)!.size;
     return { first, second, sizeAfterFirst, sizeAfterSecond, state };
   }
+
+  it("categories: identical names remain separate per tenant and idempotent within a tenant", async () => {
+    const sharedTables = new Map<string, Map<string, any>>();
+    const tenantA = makeFakeClient("org-a", sharedTables);
+    const tenantB = makeFakeClient("org-b", sharedTables);
+    const rows = [{ name: "اسم تصنيف مشترك" }];
+
+    const firstA = await runImportJob({
+      client: tenantA.client,
+      table: "categories",
+      rows,
+      source: "test",
+    });
+    const retryA = await runImportJob({
+      client: tenantA.client,
+      table: "categories",
+      rows,
+      source: "test",
+    });
+    const firstB = await runImportJob({
+      client: tenantB.client,
+      table: "categories",
+      rows,
+      source: "test",
+    });
+
+    expect(firstA.inserted).toBe(1);
+    expect(retryA.inserted).toBe(0);
+    expect(retryA.updated).toBe(1);
+    expect(firstB.inserted).toBe(1);
+    expect(sharedTables.get("categories")?.size).toBe(2);
+
+    const upsertCall = tenantA.state.rpcCalls.find((call) => call.fn === "import_upsert_chunk");
+    expect(upsertCall?.args._on_conflict).toBe("organization_id,name");
+    expect(upsertCall?.args._rows).toEqual(rows);
+  });
 
   it("products: second import updates existing rows, inserts zero new ones", async () => {
     const { first, second, sizeAfterFirst, sizeAfterSecond } = await runTwice("products", PRODUCTS);
