@@ -91,6 +91,9 @@ BEGIN
       RAISE EXCEPTION 'product_unavailable_or_stock_unknown';
     END IF;
 
+    -- Reset source for this order line; a previous item may have used fallback.
+    _price_source := 'product_prices';
+
     -- An explicit customer-tier override always takes priority.
     SELECT pp.price
       INTO _price
