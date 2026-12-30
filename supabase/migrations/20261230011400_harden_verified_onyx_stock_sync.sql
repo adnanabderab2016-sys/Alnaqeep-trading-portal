@@ -362,14 +362,17 @@ BEGIN
     (SELECT count(*)::integer FROM valid_matches)
   INTO _updated, _unchanged, _unmatched, _ambiguous, _matched;
 
-  SELECT count(*)::integer
-  INTO _incomplete
-  FROM (
-    SELECT DISTINCT s.sku
+  WITH latest AS (
+    SELECT DISTINCT ON (s.sku, s.warehouse)
+      s.sku, s.warehouse, s.quantity, s.created_at
     FROM public.ai_stock_snapshot s
     WHERE s.organization_id = _org
-      AND s.quantity IS NULL
-  ) incomplete_skus;
+    ORDER BY s.sku, s.warehouse, s.created_at DESC
+  )
+  SELECT count(DISTINCT sku)::integer
+  INTO _incomplete
+  FROM latest
+  WHERE quantity IS NULL;
 
   INSERT INTO public.stock_sync_snapshots(created_by, summary, changes, organization_id)
   VALUES(
