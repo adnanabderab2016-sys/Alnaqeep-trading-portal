@@ -31,8 +31,8 @@ describe("قاموس الحقول الرسمي", () => {
 
     const mapped = applyTemplate(
       stock,
-      { "رقم الصنف": "A-114", "السعر": "١١٤٠٠" },
-      { "رقم الصنف": "sku", "السعر": "price_wholesale" },
+      { "رقم الصنف": "A-114", السعر: "١١٤٠٠" },
+      { "رقم الصنف": "sku", السعر: "price_wholesale" },
     );
     expect(mapped.price_wholesale).toBe(11400);
   });
