@@ -30,13 +30,13 @@ BEGIN
     id, organization_id, table_name, status, mode, updated_at, started_at
   ) VALUES (
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-    'default', 'products-2', 'running', 'apply',
+    'default', 'categories', 'running', 'apply',
     now() - interval '2 hours', now() - interval '2 hours'
   );
 
   INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
   VALUES (
-    'default', 'products-2',
+    'default', 'categories',
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
     '11111111-1111-4111-8111-111111111111'
   );
@@ -66,7 +66,7 @@ BEGIN
 
   BEGIN
     PERFORM public.import_upsert_chunk(
-      'products',
+      'categories',
       '[{"sku":"AFTER-CANCEL","name":"Must not write"}]'::jsonb,
       'sku'
     );
