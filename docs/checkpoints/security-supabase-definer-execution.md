@@ -433,3 +433,14 @@ No Production deployment, PR merge, production database write, invented price/st
 2. Continue full lint backlog remediation without disabling repository-wide lint.
 3. Obtain authoritative Safe Browsing status for the exact free hostname; remediate and request Google review if Google lists an issue. Do not use real credentials before the warning is cleared.
 4. Keep the stable alias and Production untouched until the current tested build, authenticated browser journeys, tenant A/B evidence, recovery drill, security review, and real price/stock data gates are complete.
+
+
+## Current post-rerun state — 2026-12-30 (update)
+
+- Current application code SHA under review: `ce555fe9b03de29edc5eec978cf408ccbec4041d`; PR #2 still open/unmerged to `main` (`a24c3cc40fad3294493e8d7d8748d45c500ee3a4`). Subsequent branch commits are checkpoint-only documentation; no code differences were added after this application SHA.
+- PostgreSQL 17.12 Import RPC workflow run `52663786702` on `ce555fe...`: **SUCCESS**.
+- Pull Request CI run `52663786681` on `ce555fe...` was cancelled during the checkpoint-only push and was explicitly re-run. Latest job read: `162978619826` **IN_PROGRESS**, TypeScript step in progress; unit/integration, full lint, focused lint and build had not yet run to completion. No PASS is claimed for this run.
+- Vercel Preview `dpl_F8vjkchffNaCGTssuNedFF5P5wKu`: **READY**, exact source SHA `ce555fe...`, URL `https://alnaqeep-trading-portal-k3nk9xje3-aghbari-technologies1.vercel.app`, target=null (Preview). It has only its generated branch alias; no stable-domain reassignment.
+- The free verified alias `alnaqeep-trading-portal.vercel.app` still resolves to an older Preview, not `dpl_F8vjk...`. Project remains `live=false`; no Production release.
+- Google Chrome Help describes a red “Dangerous site” warning as a Safe Browsing warning for phishing, malware, unwanted software, or social engineering. Google Search Console directs site owners to verify the detection, inspect Security Issues, fix actual issues, then request review; reviews/propagation may take days. Exact live Safe Browsing status of the Vercel hostname was not verifiable through this session. Keep the owner password/OTP out of Preview until Google/Chrome no longer warns. No user credentials were touched.
+- No paid service, custom domain, production promotion, or new business-data write was performed.
