@@ -221,8 +221,8 @@ export function ProductCategoryPreview({
             >
               <strong>صفوف لم نتمكن من تصنيفها آليًا ({plan.unassignedProducts.length})</strong>
               <p className="mt-1 text-muted-foreground">
-                لن نخمن لها مجموعة. صحّح رقم الصنف أو غيّر طول البادئة أو عيّن تصنيفًا صريحًا
-                في الملف.
+                لن نخمن لها مجموعة. صحّح رقم الصنف أو غيّر طول البادئة أو عيّن تصنيفًا صريحًا في
+                الملف.
               </p>
               <ul className="mt-2 space-y-1">
                 {plan.unassignedProducts.slice(0, 10).map((item, index) => (
