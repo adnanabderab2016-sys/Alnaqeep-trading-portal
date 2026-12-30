@@ -1,0 +1,79 @@
+/**
+ * Product import safety policy.
+ *
+ * Unknown stock is not zero, and a product must not become customer-visible
+ * until stock and all customer price tiers are explicitly available.
+ */
+export const REQUIRED_CUSTOMER_PRICE_FIELDS = [
+  "price_wholesale_wholesale",
+  "price_wholesale",
+  "price_retail",
+] as const;
+
+export type ProductImportRow = Record<string, unknown>;
+
+export interface ProductImportSafetyResult {
+  rows: ProductImportRow[];
+  stagedSkus: string[];
+  stockKnownCount: number;
+}
+
+function hasKnownStock(row: ProductImportRow): boolean {
+  if (!Object.prototype.hasOwnProperty.call(row, "stock")) return false;
+  const value = row.stock;
+  if (value === null || value === undefined || value === "") return false;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0;
+}
+
+function hasCompleteCustomerPricing(row: ProductImportRow): boolean {
+  return REQUIRED_CUSTOMER_PRICE_FIELDS.every((field) => {
+    const value = row[field];
+    if (value === null || value === undefined || value === "") return false;
+    const amount = Number(value);
+    return Number.isFinite(amount) && amount > 0;
+  });
+}
+
+/**
+ * Existing catalog products retain their current active/visibility flags.
+ * New products lacking stock or any sale tier are inserted as hidden drafts.
+ * stock_known is explicit for new products and becomes true for any existing
+ * product whose stock is actually present in this import.
+ */
+export function stageUnsafeNewProducts(
+  rows: readonly ProductImportRow[],
+  existingSkus: ReadonlySet<string>,
+): ProductImportSafetyResult {
+  const stagedSkus: string[] = [];
+  let stockKnownCount = 0;
+
+  const result = rows.map((row) => {
+    const sku = String(row.sku ?? "").trim();
+    const isExisting = sku.length > 0 && existingSkus.has(sku);
+    const stockKnown = hasKnownStock(row);
+    if (stockKnown) stockKnownCount += 1;
+
+    const withStockKnowledge: ProductImportRow = stockKnown
+      ? { ...row, stock_known: true }
+      : isExisting
+        ? { ...row }
+        : { ...row, stock_known: false };
+
+    // Never hide or deactivate an existing product because the import omitted
+    // fields that were not present in the source workbook.
+    if (isExisting) return withStockKnowledge;
+
+    const commerciallyComplete = stockKnown && hasCompleteCustomerPricing(row);
+    if (commerciallyComplete) return withStockKnowledge;
+
+    if (sku) stagedSkus.push(sku);
+    return {
+      ...withStockKnowledge,
+      is_active: false,
+      is_customer_visible: false,
+    };
+  });
+
+  return { rows: result, stagedSkus, stockKnownCount };
+}
