@@ -39,7 +39,8 @@ export function ProductCategoryPreview({
         sku_category_key: category.sku_category_key,
       }));
     },
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnMount: "always",
     retry: 1,
   });
 
@@ -52,16 +53,16 @@ export function ProductCategoryPreview({
     if (!basePlan) return null;
     return {
       ...basePlan,
-      nodes: basePlan.nodes.map((node) => (
+      nodes: basePlan.nodes.map((node) =>
         Object.prototype.hasOwnProperty.call(nameOverrides, node.key)
           ? { ...node, name: nameOverrides[node.key] ?? "", nameEdited: true }
-          : node
-      )),
+          : node,
+      ),
     };
   }, [basePlan, nameOverrides]);
 
   const planErrors = useMemo(
-    () => plan ? validateProductCategoryPlan(plan, rows) : [],
+    () => (plan ? validateProductCategoryPlan(plan, rows) : []),
     [plan, rows],
   );
 
@@ -83,8 +84,12 @@ export function ProductCategoryPreview({
 
   if (categoriesQuery.isError || !categoriesQuery.data) {
     return (
-      <section className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive" role="alert">
-        تعذّر قراءة التصنيفات الحالية. أوقفنا اعتماد الأصناف حتى لا ننشئ تصنيفات مكررة أو نربطها بمؤسسة أخرى. تحقق من تحديث قاعدة البيانات والصلاحيات.
+      <section
+        className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
+        role="alert"
+      >
+        تعذّر قراءة التصنيفات الحالية. أوقفنا اعتماد الأصناف حتى لا ننشئ تصنيفات مكررة أو نربطها بمؤسسة
+        أخرى. تحقق من تحديث قاعدة البيانات والصلاحيات.
         <button
           type="button"
           onClick={() => void categoriesQuery.refetch()}
@@ -152,7 +157,9 @@ export function ProductCategoryPreview({
             max={9}
             value={settings.subcategoryPrefixLength}
             disabled={!settings.enabled || !settings.subcategoryEnabled}
-            onChange={(event) => updateSettings({ subcategoryPrefixLength: Number(event.target.value) })}
+            onChange={(event) =>
+              updateSettings({ subcategoryPrefixLength: Number(event.target.value) })
+            }
             className="h-8 w-16 rounded border bg-background px-2"
             aria-label="طول بادئة التصنيف الفرعي"
           />
@@ -161,7 +168,9 @@ export function ProductCategoryPreview({
       </div>
 
       <details className="rounded-lg bg-muted/40 p-3">
-        <summary className="cursor-pointer text-xs font-semibold">الكلمات المستبعدة والمرادفات</summary>
+        <summary className="cursor-pointer text-xs font-semibold">
+          الكلمات المستبعدة والمرادفات
+        </summary>
         <div className="mt-3 grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-xs">
             <strong>كلمات ووحدات تُستبعد من التحليل</strong>
@@ -191,18 +200,30 @@ export function ProductCategoryPreview({
       ) : (
         <>
           <div className="flex flex-wrap gap-2 text-xs">
-            <span className="rounded bg-muted px-2 py-1">التصنيفات المقترحة: {plan.nodes.length}</span>
-            <span className="rounded bg-muted px-2 py-1">أصناف مرتبطة: {plan.assignments.length}</span>
-            <span className="rounded bg-muted px-2 py-1">لها تصنيف صريح: {plan.explicitCategoryRows}</span>
-            <span className="rounded bg-muted px-2 py-1">بلا رقم صالح: {plan.rowsWithoutSku + plan.rowsWithoutMatchingPrefix}</span>
+            <span className="rounded bg-muted px-2 py-1">
+              التصنيفات المقترحة: {plan.nodes.length}
+            </span>
+            <span className="rounded bg-muted px-2 py-1">
+              أصناف مرتبطة: {plan.assignments.length}
+            </span>
+            <span className="rounded bg-muted px-2 py-1">
+              لها تصنيف صريح: {plan.explicitCategoryRows}
+            </span>
+            <span className="rounded bg-muted px-2 py-1">
+              بلا رقم صالح: {plan.rowsWithoutSku + plan.rowsWithoutMatchingPrefix}
+            </span>
           </div>
 
           {!plan.enabled && (
-            <p className="text-xs text-muted-foreground">التصنيف التلقائي متوقف؛ سيُحافظ الاستيراد على التصنيفات الصريحة فقط.</p>
+            <p className="text-xs text-muted-foreground">
+              التصنيف التلقائي متوقف؛ سيُحافظ الاستيراد على التصنيفات الصريحة فقط.
+            </p>
           )}
 
           {plan.errors.map((error) => (
-            <p key={error} className="text-xs text-destructive">{error}</p>
+            <p key={error} className="text-xs text-destructive">
+              {error}
+            </p>
           ))}
 
           {plan.nodes.map((node) => (
@@ -215,40 +236,57 @@ export function ProductCategoryPreview({
                   {node.level === "group" ? "مجموعة" : "فرعي"} · {node.skuPrefix}
                 </span>
                 <span className="text-xs text-muted-foreground">{node.productCount} صنف</span>
-                {node.existingId && <span className="text-xs text-emerald-700">تصنيف موجود — سيُعاد استخدامه</span>}
-                {node.fallbackReason === "single_item" && <span className="text-xs text-amber-700">صنف واحد — راجع الاسم</span>}
-                {node.fallbackReason === "tie" && <span className="text-xs text-amber-700">تعادل — اختير أول مسمى</span>}
-                {node.fallbackReason === "no_signal" && <span className="text-xs text-destructive">لا كلمات دالة — يلزم إدخال اسم</span>}
+                {node.existingId && (
+                  <span className="text-xs text-emerald-700">تصنيف موجود — سيُعاد استخدامه</span>
+                )}
+                {node.fallbackReason === "single_item" && (
+                  <span className="text-xs text-amber-700">صنف واحد — راجع الاسم</span>
+                )}
+                {node.fallbackReason === "tie" && (
+                  <span className="text-xs text-amber-700">تعادل — اختير أول مسمى</span>
+                )}
+                {node.fallbackReason === "no_signal" && (
+                  <span className="text-xs text-destructive">لا كلمات دالة — يلزم إدخال اسم</span>
+                )}
               </div>
               <label className="grid gap-1 text-xs sm:grid-cols-[110px_1fr] sm:items-center">
                 <strong>اسم التصنيف بعد المراجعة</strong>
                 <input
                   value={node.name}
-                  onChange={(event) => setNameOverrides((current) => ({
-                    ...current,
-                    [node.key]: event.target.value,
-                  }))}
+                  onChange={(event) =>
+                    setNameOverrides((current) => ({
+                      ...current,
+                      [node.key]: event.target.value,
+                    }))
+                  }
                   className="h-9 rounded border bg-background px-2 text-sm"
                 />
               </label>
               <div className="flex flex-wrap gap-1 text-xs text-muted-foreground">
                 الأكثر تكراراً:
-                {node.topTerms.length
-                  ? node.topTerms.map((term) => (
-                      <span key={term.term} className="rounded bg-muted px-2 py-1">
-                        {term.term} ({term.count})
-                      </span>
-                    ))
-                  : <span>لا توجد كلمات دالّة</span>}
+                {node.topTerms.length ? (
+                  node.topTerms.map((term) => (
+                    <span key={term.term} className="rounded bg-muted px-2 py-1">
+                      {term.term} ({term.count})
+                    </span>
+                  ))
+                ) : (
+                  <span>لا توجد كلمات دالّة</span>
+                )}
               </div>
               {node.existingName && node.existingName !== node.suggestedName && (
-                <p className="text-[11px] text-muted-foreground">المسمى المحفوظ: {node.existingName} · الاقتراح: {node.suggestedName}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  المسمى المحفوظ: {node.existingName} · الاقتراح: {node.suggestedName}
+                </p>
               )}
             </div>
           ))}
 
           {planErrors.length > 0 && (
-            <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive" role="alert">
+            <div
+              className="rounded-lg border border-destructive/40 bg-destructive/5 p-2 text-xs text-destructive"
+              role="alert"
+            >
               لا يمكن اعتماد التصنيفات قبل معالجة المراجعة: {planErrors[0]}
             </div>
           )}

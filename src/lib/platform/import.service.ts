@@ -494,26 +494,40 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           existing.sku_prefix = payload.sku_prefix;
           existing.sku_category_key = payload.sku_category_key;
         } else {
-          const { data: created, error } = await supabase
-            .from("categories")
-            .upsert(payload, { onConflict: "organization_id,sku_category_key" })
-            .select("id")
-            .single();
-          if (error || !created) {
+          const creationResult = await runImportJob({
+            client: supabase,
+            table: "categories",
+            rows: [payload],
+            userId: userId ?? null,
+            source,
+            notes: `إنشاء تصنيف مستخرج من رقم الصنف — ${node.skuPrefix}`,
+            strict: true,
+          });
+          if (
+            creationResult.status !== "completed" ||
+            creationResult.read !== 1 ||
+            creationResult.failed !== 0 ||
+            creationResult.written !== 1
+          ) {
             throw new ImportPlatformError(
               "category_create_failed",
-              `تعذر إنشاء التصنيف ${node.skuPrefix}: ${error?.message ?? "لم يُرجع النظام معرّف التصنيف"}`,
+              `لم يكتمل إنشاء التصنيف ${node.skuPrefix} عبر محرك الاستيراد الموحد.`,
+            );
+          }
+          const { data: createdRows, error: createdLookupError } = await supabase
+            .from("categories")
+            .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key")
+            .eq("sku_category_key", categoryIdentityKey(node))
+            .limit(2);
+          const created = createdRows?.length === 1 ? createdRows[0] : null;
+          if (createdLookupError || !created) {
+            throw new ImportPlatformError(
+              "category_create_verification_failed",
+              `لم يتم التحقق من حفظ التصنيف ${node.skuPrefix} في قاعدة البيانات.`,
             );
           }
           categoryId = created.id;
-          categories.push({
-            id: created.id,
-            name: payload.name,
-            parent_id: payload.parent_id,
-            sort_order: payload.sort_order,
-            sku_prefix: payload.sku_prefix,
-            sku_category_key: payload.sku_category_key,
-          });
+          categories.push(created);
         }
         inferredCategoryIds.set(node.key, categoryId);
       }

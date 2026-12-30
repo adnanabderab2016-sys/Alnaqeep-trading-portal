@@ -60,19 +60,60 @@ export interface ProductCategoryPlan {
 }
 
 const DEFAULT_EXCLUDED_WORDS = [
-  "ك", "كجم", "كغ", "كيلو", "كيلوجرام", "جم", "جرام", "غرام",
-  "حبة", "حبات", "قطعة", "قطع", "عبوة", "عبوات", "كرتون", "صندوق",
-  "كيس", "اكياس", "أكياس", "لتر", "مل", "ملي", "وزن", "عدد",
-  "صنف", "منتج", "مواد", "مادة", "من", "في", "على", "مع", "و",
-  "او", "أو", "×", "x", "pcs", "pc", "kg", "g", "gm", "gram",
-  "grams", "pack", "packs", "box", "case", "liter", "litre", "ml",
+  "ك",
+  "كجم",
+  "كغ",
+  "كيلو",
+  "كيلوجرام",
+  "جم",
+  "جرام",
+  "غرام",
+  "حبة",
+  "حبات",
+  "قطعة",
+  "قطع",
+  "عبوة",
+  "عبوات",
+  "كرتون",
+  "صندوق",
+  "كيس",
+  "اكياس",
+  "أكياس",
+  "لتر",
+  "مل",
+  "ملي",
+  "وزن",
+  "عدد",
+  "صنف",
+  "منتج",
+  "مواد",
+  "مادة",
+  "من",
+  "في",
+  "على",
+  "مع",
+  "و",
+  "او",
+  "أو",
+  "×",
+  "x",
+  "pcs",
+  "pc",
+  "kg",
+  "g",
+  "gm",
+  "gram",
+  "grams",
+  "pack",
+  "packs",
+  "box",
+  "case",
+  "liter",
+  "litre",
+  "ml",
 ].join("\n");
 
-const DEFAULT_SYNONYMS = [
-  "القمح=قمح،بر،جشوش",
-  "الدقيق=دقيق،طحين",
-  "السكر=سكر",
-].join("\n");
+const DEFAULT_SYNONYMS = ["القمح=قمح،بر،جشوش", "الدقيق=دقيق،طحين", "السكر=سكر"].join("\n");
 
 export const DEFAULT_PRODUCT_CATEGORY_SETTINGS: ProductCategoryInferenceSettings = {
   enabled: true,
@@ -85,10 +126,26 @@ export const DEFAULT_PRODUCT_CATEGORY_SETTINGS: ProductCategoryInferenceSettings
 };
 
 const ARABIC_DIGITS: Record<string, string> = {
-  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
-  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
-  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
-  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0",
+  "١": "1",
+  "٢": "2",
+  "٣": "3",
+  "٤": "4",
+  "٥": "5",
+  "٦": "6",
+  "٧": "7",
+  "٨": "8",
+  "٩": "9",
+  "۰": "0",
+  "۱": "1",
+  "۲": "2",
+  "۳": "3",
+  "۴": "4",
+  "۵": "5",
+  "۶": "6",
+  "۷": "7",
+  "۸": "8",
+  "۹": "9",
 };
 
 interface SynonymEntry {
@@ -114,7 +171,10 @@ interface Bucket {
 }
 
 function splitWords(value: string): string[] {
-  return value.split(/[\n\r،,;؛|]+/).map((part) => part.trim()).filter(Boolean);
+  return value
+    .split(/[\n\r،,;؛|]+/)
+    .map((part) => part.trim())
+    .filter(Boolean);
 }
 
 function parseExcludedWords(value: string): Set<string> {
@@ -201,7 +261,11 @@ function buildTopTerms(products: Iterable<ProductRecord>): TokenStat[] {
 
 function suggestedName(
   products: Iterable<ProductRecord>,
-): { name: string; topTerms: ProductCategoryTermCount[]; fallback: ProductCategoryFallbackReason } {
+): {
+  name: string;
+  topTerms: ProductCategoryTermCount[];
+  fallback: ProductCategoryFallbackReason;
+} {
   const list = [...products];
   const terms = buildTopTerms(list);
   const topTerms = terms.slice(0, 5).map(({ term, count }) => ({ term, count }));
@@ -219,10 +283,12 @@ function suggestedName(
   return { name: terms[0]!.term, topTerms, fallback: null };
 }
 
-function categoryKey(level: ProductCategoryLevel, prefix: string, parentKey: string | null): string {
-  return parentKey
-    ? `${parentKey}/subcategory:${prefix}`
-    : `${level}:${prefix}`;
+function categoryKey(
+  level: ProductCategoryLevel,
+  prefix: string,
+  parentKey: string | null,
+): string {
+  return parentKey ? `${parentKey}/subcategory:${prefix}` : `${level}:${prefix}`;
 }
 
 function safeUniqueName(name: string, prefix: string, reserved: Set<string>): string {
@@ -244,12 +310,21 @@ function matchExistingCategory(
   node: ProductCategorySuggestionNode,
   parentExistingId: string | null,
   existing: readonly ExistingProductCategory[],
+  usedExistingIds: ReadonlySet<string>,
 ): ExistingProductCategory | undefined {
-  return existing.find((category) => category.sku_category_key === node.key)
-    ?? existing.find((category) =>
-      (category.parent_id ?? null) === parentExistingId
-      && normalizeKey(category.name) === normalizeKey(node.suggestedName),
-    );
+  const exactPath = existing.find((category) => category.sku_category_key === node.key);
+  if (exactPath && !usedExistingIds.has(exactPath.id)) return exactPath;
+
+  // A child cannot reuse a root with the same name when its inferred parent
+  // is new and therefore has no database id yet.
+  if (node.parentKey && !parentExistingId) return undefined;
+
+  return existing.find(
+    (category) =>
+      !usedExistingIds.has(category.id) &&
+      (category.parent_id ?? null) === parentExistingId &&
+      normalizeKey(category.name) === normalizeKey(node.suggestedName),
+  );
 }
 
 function settingsErrors(settings: ProductCategoryInferenceSettings): string[] {
@@ -263,8 +338,9 @@ function settingsErrors(settings: ProductCategoryInferenceSettings): string[] {
     errors.push("طول بادئة التصنيف الفرعي يجب أن يكون بين 1 و9 أرقام.");
   }
   if (
-    settings.groupEnabled && settings.subcategoryEnabled
-    && settings.subcategoryPrefixLength <= settings.groupPrefixLength
+    settings.groupEnabled &&
+    settings.subcategoryEnabled &&
+    settings.subcategoryPrefixLength <= settings.groupPrefixLength
   ) {
     errors.push("يجب أن تكون بادئة التصنيف الفرعي أطول من بادئة المجموعة.");
   }
@@ -339,7 +415,11 @@ export function buildProductCategoryPlan(
       const key = categoryKey("subcategory", subPrefix, parentKey);
       let bucket = subcategories.get(key);
       if (!bucket) {
-        bucket = { prefix: subPrefix, parentPrefix: parentKey ? groupPrefix : null, products: new Map() };
+        bucket = {
+          prefix: subPrefix,
+          parentPrefix: parentKey ? groupPrefix : null,
+          products: new Map(),
+        };
         subcategories.set(key, bucket);
       }
       bucket.products.set(product.sku, product);
@@ -354,6 +434,7 @@ export function buildProductCategoryPlan(
   const nodes: ProductCategorySuggestionNode[] = [];
   const nodeByKey = new Map<string, ProductCategorySuggestionNode>();
   const reservedNames = new Set(existingCategories.map((category) => normalizeKey(category.name)));
+  const usedExistingIds = new Set<string>();
   for (const row of rows) {
     const explicitName = String(row.category ?? "").trim();
     if (explicitName) reservedNames.add(normalizeKey(explicitName));
@@ -365,7 +446,7 @@ export function buildProductCategoryPlan(
   ): ProductCategorySuggestionNode => {
     const key = categoryKey(level, bucket.prefix, parentKey);
     const suggestion = suggestedName(bucket.products.values());
-    const parentId = parentKey ? nodeByKey.get(parentKey)?.existingId ?? null : null;
+    const parentId = parentKey ? (nodeByKey.get(parentKey)?.existingId ?? null) : null;
     const provisional: ProductCategorySuggestionNode = {
       key,
       skuPrefix: bucket.prefix,
@@ -378,8 +459,9 @@ export function buildProductCategoryPlan(
       fallbackReason: suggestion.fallback,
       nameEdited: false,
     };
-    const matched = matchExistingCategory(provisional, parentId, existingCategories);
+    const matched = matchExistingCategory(provisional, parentId, existingCategories, usedExistingIds);
     if (matched) {
+      usedExistingIds.add(matched.id);
       provisional.existingId = matched.id;
       provisional.existingName = matched.name;
       provisional.name = matched.name;
@@ -396,9 +478,7 @@ export function buildProductCategoryPlan(
     for (const bucket of groups.values()) addNode("group", bucket, null);
   }
   for (const bucket of subcategories.values()) {
-    const parentKey = bucket.parentPrefix
-      ? categoryKey("group", bucket.parentPrefix, null)
-      : null;
+    const parentKey = bucket.parentPrefix ? categoryKey("group", bucket.parentPrefix, null) : null;
     addNode("subcategory", bucket, parentKey);
   }
 
@@ -424,12 +504,22 @@ export function validateProductCategoryPlan(
   if (!plan.enabled) return errors;
   const byKey = new Map(plan.nodes.map((node) => [node.key, node]));
   if (byKey.size !== plan.nodes.length) errors.push("توجد رموز تصنيف مكررة في المعاينة.");
+  const usedNames = new Set<string>();
   for (const node of plan.nodes) {
     if (!node.name.trim()) errors.push(`اسم التصنيف ${node.skuPrefix} فارغ.`);
+    const normalizedName = normalizeKey(node.name);
+    if (normalizedName && usedNames.has(normalizedName)) {
+      errors.push(`اسم التصنيف «${node.name}» مستخدم أكثر من مرة؛ أضف رمز المجموعة أو عدّل الاسم.`);
+    }
+    if (normalizedName) usedNames.add(normalizedName);
     if (node.parentKey && !byKey.has(node.parentKey)) {
       errors.push(`المجموعة الأب غير موجودة للتصنيف ${node.skuPrefix}.`);
     }
-    if (node.fallbackReason === "no_signal" && !node.existingId && !node.nameEdited) {
+    if (
+      node.fallbackReason === "no_signal" &&
+      !node.existingId &&
+      (!node.nameEdited || normalizeKey(node.name) === normalizeKey("غير مصنف"))
+    ) {
       errors.push(`راجع اسم التصنيف ${node.skuPrefix}؛ لم تُستخرج كلمة دالّة.`);
     }
   }
