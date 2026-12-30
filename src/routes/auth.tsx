@@ -13,7 +13,7 @@ import { classifyAppError } from "@/lib/errors/app-error";
 import { logError } from "@/lib/error-logger";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "تسجيل الدخول | بوابة النقيب" }] }),
+  head: () => ({ meta: [{ title: "تسجيل الدخول | بوابة النقيب" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: AuthPage,
 });
 
