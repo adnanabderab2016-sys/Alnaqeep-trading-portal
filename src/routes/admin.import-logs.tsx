@@ -74,7 +74,7 @@ function ImportLogs() {
     const list = data ?? [];
     const csv = buildCsv(
       ["row_index", "kind", "reason", "raw"],
-      list.map((r: any) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
+      list.map((r) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
     );
     downloadCsv(`import-${jobId}.csv`, csv);
   };
@@ -87,8 +87,8 @@ function ImportLogs() {
     try {
       const res = await undoImportJob(supabase, jobId);
       toast.success(`تم التراجع: استُرجع ${res.restored} صفًا وحُذف ${res.deleted}`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "تعذّر التراجع");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "تعذّر التراجع");
     } finally {
       setUndoing(null);
     }
@@ -129,7 +129,7 @@ function ImportLogs() {
   };
 
 
-  const uniqueTables = Array.from(new Set((jobs ?? []).map((j: any) => j.table_name)));
+  const uniqueTables = Array.from(new Set((jobs ?? []).map((job) => job.table_name)));
 
   return (
     <div className="space-y-4">
@@ -171,7 +171,7 @@ function ImportLogs() {
               </tr>
             </thead>
             <tbody>
-              {(jobs ?? []).map((j: any) => (
+              {(jobs ?? []).map((j) => (
                 <tr key={j.id} className="border-t hover:bg-muted/30">
                   <td className="p-2 whitespace-nowrap">
                     {new Date(j.created_at).toLocaleString("ar-EG")}
@@ -272,7 +272,7 @@ function ImportLogs() {
                 </tr>
               </thead>
               <tbody>
-                {(rows ?? []).map((r: any) => (
+                {(rows ?? []).map((r) => (
                   <tr key={r.id} className="border-t">
                     <td className="p-2 text-center">{r.row_index}</td>
                     <td className="p-2 text-center">{r.kind}</td>
