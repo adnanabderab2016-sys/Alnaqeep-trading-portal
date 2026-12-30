@@ -549,3 +549,28 @@ No Production deployment, PR merge, production database write, invented price/st
   - `create_order(jsonb,text)` contains `base_price_fallback`: false.
 - This confirms the category identity and customer order base-price fallback are not active in the connected DB. No DDL/DML, migration, row update, import, or lock change was performed.
 - The source and disposable PG17 tests remain valid evidence only for the branch code/migration behavior. Do not describe these features as live-enabled or permit customers to rely on the base fallback until a separately authorized migration path is completed and verified.
+
+## 2026-12-30 — P1 category inference hardening and integration merge
+
+- **Implementation PR:** [#6 — Harden SKU-based hierarchical product category inference](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/pull/6).
+- **Tested PR head SHA:** `22b47ddbb7145bd9ba06b99800c14403a6e20495`.
+- **Integration merge SHA:** `eee618cebb8b5a8fd19891cf80cd6a35c8724841`, merged into `security/supabase-definer-execution` only. PR #2 remains OPEN / NOT MERGED to main; main remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Hardened the existing SKU hierarchy inference rather than creating a second import path:
+  - Expanded Arabic/English stopwords for packaging, units, transport descriptions and generic labels so quantity/unit words do not dominate category naming. Existing synonyms and the sample grouping (`101` wheat, `102` flour, `103` sugar) are retained.
+  - Counts keyword frequency and products using distinct SKU values, so duplicate workbook rows do not inflate a product's naming weight; each problematic source row is still reported separately for review.
+  - Preview now lists products that could not be classified because their SKU is missing, mixed/non-numeric, or shorter than the selected prefix; it explains the reason and shows the count instead of silently omitting them.
+  - Existing category identity reuse now verifies the expected parent path. Conflicting parents block approval; assignment validation confirms the normalized numeric SKU matches both child and parent prefixes.
+  - Apply-time guards reject stale category previews if an existing category disappeared/changed name, and reject a parent mismatch before updating category records.
+  - Added regression tests for package/transport stopwords, duplicate SKU rows, unassigned rows, wrong-parent identities, and mismatched SKU-to-node assignments.
+- **Exact-SHA CI run #210:** [52676248048](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52676248048), source SHA `22b47dd...`:
+  - configuration/independence **PASS**
+  - recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - unit/integration tests **PASS**
+  - focused lint for new safety modules **PASS**
+  - Vite/Nitro build **PASS**
+  - repository-wide lint **FAIL**: 8,222 findings (8,193 errors / 29 warnings), legacy repository debt retained and not suppressed.
+- Push CI for merge SHA `eee618ce...` was queued as run `52676427263` at checkpoint time; do not treat it as completed until read back.
+- **Database status:** Migration `20261230011800_add_sku_category_identity.sql` is source + disposable-PG-tested but remains NOT applied to connected Supabase `imrxuwvmgnzbavpdwaty`. Direct read-only verification in this session still shows `categories.sku_prefix` and `categories.sku_category_key` absent. The category feature cannot be treated as live-enabled until this migration is applied through an approved test/backup procedure and verified. No Supabase DDL/DML or business-data write occurred.
+- **Release:** No Vercel deployment, Production promotion, stable alias change, paid upgrade or domain change. PR #2 remains open; main was not changed.
+- Next: verify push CI on merge SHA `eee618ce...`; arrange the authorized migration 118 validation path before using the new category engine with live imports; keep the repository-wide lint debt as an explicit release gate.
