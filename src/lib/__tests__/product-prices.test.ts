@@ -28,9 +28,7 @@ const prices: ProductPriceRow[] = [
 
 describe("product price persistence guards", () => {
   it("turns a mapped 11,400 source value into one explicit wholesale tier", () => {
-    const inputs = buildProductPriceInputs([
-      { sku: "A-114", price_wholesale: 11400 },
-    ]);
+    const inputs = buildProductPriceInputs([{ sku: "A-114", price_wholesale: 11400 }]);
     expect(inputs).toEqual([{ sku: "A-114", tier: "wholesale", price: 11400 }]);
     expect(resolveProductPriceInputs(inputs, new Map([["A-114", "product-114"]]))).toEqual([
       { product_id: "product-114", tier: "wholesale", price: 11400 },
@@ -38,26 +36,22 @@ describe("product price persistence guards", () => {
   });
 
   it("does not duplicate one generic price across other customer tiers", () => {
-    const inputs = buildProductPriceInputs([
-      { sku: "A-114", price_wholesale_wholesale: 11400 },
-    ]);
+    const inputs = buildProductPriceInputs([{ sku: "A-114", price_wholesale_wholesale: 11400 }]);
     expect(inputs).toHaveLength(1);
     expect(inputs[0]?.tier).toBe("wholesale_wholesale");
   });
 
   it("rejects invalid prices before the catalog write can begin", () => {
-    expect(() => buildProductPriceInputs([
-      { sku: "A-114", price_wholesale: 0 },
-    ])).toThrow(/أكبر من صفر/);
-    expect(() => buildProductPriceInputs([
-      { sku: "A-114", price_retail: "غير رقمي" },
-    ])).toThrow(/أكبر من صفر/);
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_wholesale: 0 }])).toThrow(
+      /أكبر من صفر/,
+    );
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }])).toThrow(
+      /أكبر من صفر/,
+    );
   });
 
   it("rejects a price row whose saved product id cannot be resolved", () => {
-    const inputs = buildProductPriceInputs([
-      { sku: "MISSING", price_retail: 12000 },
-    ]);
+    const inputs = buildProductPriceInputs([{ sku: "MISSING", price_retail: 12000 }]);
     expect(() => resolveProductPriceInputs(inputs, new Map())).toThrow(/لم يُعثر على الصنف/);
   });
   it("accepts a complete import result", () => {
@@ -86,11 +80,7 @@ describe("product price persistence guards", () => {
 
   it("accounts for rows deduplicated by the import engine", () => {
     expect(() =>
-      assertImportJobFullyWritten(
-        { ...baseResult, read: 4, deduped: 1 },
-        4,
-        "حفظ الأسعار",
-      ),
+      assertImportJobFullyWritten({ ...baseResult, read: 4, deduped: 1 }, 4, "حفظ الأسعار"),
     ).not.toThrow();
   });
 
@@ -112,11 +102,7 @@ describe("product price persistence guards", () => {
 
   it("rejects a persisted price that differs from the submitted value", () => {
     expect(() =>
-      assertProductPricesPersisted(prices, [
-        prices[0],
-        prices[1],
-        { ...prices[2], price: 4600 },
-      ]),
+      assertProductPricesPersisted(prices, [prices[0], prices[1], { ...prices[2], price: 4600 }]),
     ).toThrow(/القيمة المختلفة/);
   });
 });
