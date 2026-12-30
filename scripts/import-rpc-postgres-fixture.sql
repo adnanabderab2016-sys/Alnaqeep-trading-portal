@@ -1,0 +1,118 @@
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN;
+
+CREATE SCHEMA auth;
+CREATE FUNCTION auth.uid()
+RETURNS uuid LANGUAGE sql STABLE
+AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+CREATE FUNCTION auth.role()
+RETURNS text LANGUAGE sql STABLE
+AS $$ SELECT current_setting('request.jwt.claim.role', true) $$;
+
+CREATE FUNCTION public.current_org_id()
+RETURNS text LANGUAGE sql STABLE
+AS $$ SELECT COALESCE(NULLIF(current_setting('app.test_org', true), ''), 'default') $$;
+
+CREATE FUNCTION public.can_run_import(_uid uuid)
+RETURNS boolean LANGUAGE sql STABLE
+AS $$ SELECT _uid = '11111111-1111-4111-8111-111111111111'::uuid $$;
+
+CREATE TABLE public.import_jobs (
+  id uuid PRIMARY KEY,
+  organization_id text NOT NULL,
+  table_name text NOT NULL,
+  status text NOT NULL,
+  mode text NOT NULL DEFAULT 'apply',
+  source text NOT NULL DEFAULT 'test',
+  strict boolean NOT NULL DEFAULT false,
+  rows_read integer NOT NULL DEFAULT 0,
+  rows_inserted integer NOT NULL DEFAULT 0,
+  rows_updated integer NOT NULL DEFAULT 0,
+  rows_failed integer NOT NULL DEFAULT 0,
+  rows_skipped integer NOT NULL DEFAULT 0,
+  rows_duplicated integer NOT NULL DEFAULT 0,
+  resume_cursor integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  started_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  finished_at timestamptz,
+  cancelled_at timestamptz,
+  duration_ms integer,
+  error_summary text,
+  file_name text,
+  file_hash text,
+  file_size bigint,
+  chunk_size integer,
+  user_id uuid,
+  delete_missing boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE public.import_locks (
+  organization_id text NOT NULL,
+  table_name text NOT NULL,
+  job_id uuid NOT NULL REFERENCES public.import_jobs(id),
+  locked_by uuid NOT NULL,
+  locked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (organization_id, table_name)
+);
+
+CREATE TABLE public.audit_logs (
+  id bigserial PRIMARY KEY,
+  actor_id uuid NOT NULL,
+  action text NOT NULL,
+  entity text NOT NULL,
+  entity_id text NOT NULL,
+  meta jsonb NOT NULL DEFAULT '{}'::jsonb,
+  organization_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.products (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sku text NOT NULL UNIQUE,
+  name text NOT NULL,
+  organization_id text NOT NULL,
+  stock integer NOT NULL DEFAULT 0
+);
+
+CREATE TABLE public.test_import_trigger_control (
+  id integer PRIMARY KEY,
+  sleep_seconds numeric NOT NULL
+);
+INSERT INTO public.test_import_trigger_control(id, sleep_seconds) VALUES (1, 2);
+
+CREATE FUNCTION public.test_delay_product_insert()
+RETURNS trigger LANGUAGE plpgsql
+AS $$
+BEGIN
+  PERFORM pg_sleep(
+    (SELECT sleep_seconds::double precision
+     FROM public.test_import_trigger_control WHERE id = 1)
+  );
+  RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER test_delay_product_insert
+BEFORE INSERT ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
+
+\i supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql
+\i supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql
+\i supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql
+
+INSERT INTO public.import_jobs(
+  id, organization_id, table_name, status, mode, rows_read, updated_at, started_at
+) VALUES (
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  'default', 'products', 'running', 'apply', 1,
+  now() - interval '2 hours', now() - interval '2 hours'
+);
+
+INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+VALUES (
+  'default', 'products',
+  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+  '11111111-1111-4111-8111-111111111111'
+);
