@@ -210,9 +210,38 @@ export function ProductCategoryPreview({
               لها تصنيف صريح: {plan.explicitCategoryRows}
             </span>
             <span className="rounded bg-muted px-2 py-1">
-              بلا رقم صالح: {plan.rowsWithoutSku + plan.rowsWithoutMatchingPrefix}
+              صفوف تحتاج مراجعة: {plan.unassignedRows}
             </span>
           </div>
+
+          {plan.unassignedProducts.length > 0 && (
+            <div className="rounded-lg border border-amber-300/60 bg-amber-50/40 p-3 text-xs" role="status">
+              <strong>صفوف لم نتمكن من تصنيفها آليًا ({plan.unassignedProducts.length})</strong>
+              <p className="mt-1 text-muted-foreground">
+                لن نخمن لها مجموعة. صحّح رقم الصنف أو غيّر طول البادئة أو عيّن تصنيفًا صريحًا في الملف.
+              </p>
+              <ul className="mt-2 space-y-1">
+                {plan.unassignedProducts.slice(0, 10).map((item, index) => (
+                  <li key={String(item.sku ?? "بدون") + "-" + index} className="flex flex-wrap gap-2">
+                    <span className="font-semibold">{item.sku || "بدون رقم"}</span>
+                    <span>{item.name || "اسم غير متوفر"}</span>
+                    <span className="text-amber-700">
+                      {item.reason === "missing_sku"
+                        ? "رقم الصنف مفقود"
+                        : item.reason === "invalid_sku"
+                          ? "الرقم مختلط أو غير رقمي"
+                          : "الرقم أقصر من البادئة المحددة"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {plan.unassignedProducts.length > 10 && (
+                <p className="mt-1 text-muted-foreground">
+                  وهناك {plan.unassignedProducts.length - 10} صفوف أخرى في الملف.
+                </p>
+              )}
+            </div>
+          )}
 
           {!plan.enabled && (
             <p className="text-xs text-muted-foreground">
