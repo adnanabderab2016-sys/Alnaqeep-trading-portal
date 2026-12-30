@@ -10,6 +10,7 @@ import { logAudit } from "@/lib/audit";
 import type { Tier } from "@/hooks/use-auth";
 import {
   previewPricing,
+  previewPricingCascade,
   SCOPE_LABEL,
   type PreviewLine,
   type PricingRule,
@@ -28,6 +29,9 @@ export async function applyPricingLines(
   opts: { source?: string; reason?: string } = {},
 ): Promise<ApplyPricingResult> {
   const toApply = lines.filter((l) => l.willApply);
+  if (toApply.some((line) => !Number.isFinite(line.nextPrice) || line.nextPrice <= 0)) {
+    throw new Error("رُفض تطبيق التسعير: يجب أن يكون كل سعر بيع موجبًا وصالحًا.");
+  }
   const batchId = crypto.randomUUID();
   if (!toApply.length) return { applied: 0, batchId, lines: [] };
 
@@ -77,45 +81,14 @@ export async function applyPricingRules(
   return applyPricingLines(previewPricing(rules, targets, tiers), opts);
 }
 
-/** ترتيب الاحتساب: السعر الأساسي أولًا ثم الجملة ثم التجزئة. */
-const CASCADE_ORDER: Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
-
 /**
- * تطبيق متسلسل لكل القواعد الفعّالة على المستويات الثلاثة دفعةً واحدة.
- * يبدأ بالسعر الأساسي، ثم يمرّر الناتج الجديد كأساس لاحتساب الجملة والتجزئة،
- * فتتحدّث الأعمدة الثلاثة في «إدارة الأصناف» طرديًا بمجرد اعتماد أي قاعدة.
- *
- * وعند عدم وجود قاعدة فعّالة لمستوى (أو بعد حذف القاعدة) يعود عمود الجملة
- * أو التجزئة تلقائيًا إلى قيمة «السعر الأساسي».
+ * Apply the exact same deterministic cascade shown by Pricing Engine preview.
  */
 export async function applyPricingCascade(
   rules: readonly PricingRule[],
   targets: readonly PricingTarget[],
   opts: { source?: string; reason?: string } = {},
 ): Promise<ApplyPricingResult> {
-  const active = rules.filter((r) => r.is_active);
-  // نسخة قابلة للتحديث حتى يرى كل مستوى الناتج المحدَّث لما قبله.
-  const state: PricingTarget[] = targets.map((t) => ({
-    ...t,
-    current: { ...t.current },
-    locked: { ...t.locked },
-  }));
-
-  const all: PreviewLine[] = [];
-  for (const tier of CASCADE_ORDER) {
-    const lines = previewPricing(active, state, [tier], { fallbackToBase: true })
-      .filter((l) => l.willApply);
-    if (!lines.length) continue;
-    const byId = new Map(state.map((t) => [t.productId, t]));
-    for (const l of lines) {
-      const t = byId.get(l.productId);
-      if (!t) continue;
-      t.current[tier] = l.nextPrice;
-      if (tier === "wholesale_wholesale") t.base = l.nextPrice;
-    }
-    all.push(...lines);
-  }
-
-  return applyPricingLines(all, { source: opts.source ?? "cascade", ...opts });
+  const lines = previewPricingCascade(rules, targets);
+  return applyPricingLines(lines, { source: opts.source ?? "cascade", ...opts });
 }
-

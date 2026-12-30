@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  computePrice, previewPricing, resolveRule, roundTo, summarizePreview,
+  canonicalBasePrice, computePrice, previewPricing, previewPricingCascade, resolveRule, roundTo, summarizePreview,
   type PricingRule, type PricingTarget,
 } from "@/lib/pricing/engine";
 import { EMPLOYEE_ROLES, ROLES, ROLE_PERMISSIONS, employeePermissionMatrix } from "@/lib/registry/permissions";
@@ -73,6 +73,58 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
     locked: {},
   };
 
+  it("does not infer the base price from a customer-tier price", () => {
+    expect(canonicalBasePrice({ wholesale_wholesale: 0, wholesale: 120, retail: 150 })).toBe(0);
+    expect(canonicalBasePrice({ wholesale_wholesale: 100, wholesale: 120, retail: 150 })).toBe(100);
+  });
+
+  it("does not apply a base-based rule when the canonical base price is missing", () => {
+    const missingBaseTarget = {
+      ...baseOnlyTarget,
+      base: 0,
+      current: { wholesale_wholesale: 0, wholesale: 105, retail: 130 },
+    };
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "base", value: 10 })],
+      [missingBaseTarget],
+      ["wholesale"],
+      { fallbackToBase: true },
+    );
+    expect(line).toMatchObject({ nextPrice: 105, willApply: false, skipReason: "missing_basis" });
+  });
+
+  it("blocks rules when the selected cost basis is unavailable", () => {
+    const targetWithoutCost = {
+      ...baseOnlyTarget,
+      cost: null,
+      current: { wholesale_wholesale: 11400, wholesale: 10500, retail: 13000 },
+    };
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "cost", value: 15 })],
+      [targetWithoutCost],
+      ["wholesale"],
+    );
+    expect(line).toMatchObject({
+      nextPrice: 10500,
+      willApply: false,
+      skipReason: "missing_basis",
+    });
+  });
+
+  it("blocks zero-price results instead of writing an unusable sale price", () => {
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "base", mode: "markup_percent", value: -100 })],
+      [baseOnlyTarget],
+      ["wholesale"],
+      { fallbackToBase: true },
+    );
+    expect(line).toMatchObject({
+      nextPrice: 0,
+      willApply: false,
+      skipReason: "invalid_result",
+    });
+  });
+
   it("uses the imported base price as the fallback for wholesale and retail", () => {
     const lines = previewPricing(
       [],
@@ -83,6 +135,21 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
     expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
       ["wholesale", 11400, true],
       ["retail", 11400, true],
+    ]);
+  });
+
+  it("cascades a changed base price into wholesale and retail rules", () => {
+    const rules = [
+      rule({ id: "base-fixed", tier: "wholesale_wholesale", mode: "fixed", value: 120 }),
+      rule({ id: "wholesale-10", tier: "wholesale", basis: "base", value: 10 }),
+      rule({ id: "retail-20", tier: "retail", basis: "base", value: 20 }),
+    ];
+    const lines = previewPricingCascade(rules, [baseOnlyTarget]);
+
+    expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
+      ["wholesale_wholesale", 120, true],
+      ["wholesale", 132, true],
+      ["retail", 144, true],
     ]);
   });
 

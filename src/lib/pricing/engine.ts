@@ -68,7 +68,7 @@ export interface PricingTarget {
   sku?: string | null;
   categoryId: string | null;
   unit: string | null;
-  /** السعر الأساسي الداخلي (يُشتق من سعر التجزئة الحالي أو المعتمد داخليًا) */
+  /** السعر الأساسي الداخلي المعتمد؛ لا يُستنتج من أسعار الجملة أو التجزئة. */
   base: number;
   /** التكلفة الداخلية إن توفرت */
   cost?: number | null;
@@ -104,6 +104,11 @@ export function resolveRule(
   return [...candidates].sort(
     (a, b) => SCOPE_PRIORITY[a.scope] - SCOPE_PRIORITY[b.scope],
   )[0]!;
+}
+
+export function canonicalBasePrice(current: Record<Tier, number>): number {
+  const value = Number(current.wholesale_wholesale);
+  return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
 export function basisValue(target: PricingTarget, tier: Tier, basis: RuleBasis): number {
@@ -155,7 +160,7 @@ export interface PreviewLine {
   locked: boolean;
   /** هل سيُطبَّق فعليًا عند الاعتماد */
   willApply: boolean;
-  skipReason?: "locked" | "no_rule" | "unchanged";
+  skipReason?: "locked" | "no_rule" | "unchanged" | "missing_basis" | "invalid_result";
 }
 
 export interface PreviewOptions {
@@ -185,15 +190,24 @@ export function previewPricing(
         opts.fallbackToBase && tier !== "wholesale_wholesale" && basePrice > 0
           ? basePrice
           : currentPrice;
-      const nextPrice = rule ? computePrice(rule, t) : fallback;
+      // Never apply a calculated rule if its selected basis is unavailable.
+      const missingBasis = !!rule && rule.mode !== "fixed" && basisValue(t, tier, rule.basis) <= 0;
+      const calculated = rule ? computePrice(rule, t) : fallback;
+      // Zero/negative sale prices are invalid, even when a fixed/delta rule produced them.
+      const invalidResult = !!rule && !missingBasis && (!Number.isFinite(calculated) || calculated <= 0);
+      const nextPrice = missingBasis || invalidResult ? currentPrice : calculated;
       const changed = Math.abs(nextPrice - currentPrice) >= 0.005;
       const skipReason = locked
         ? "locked"
-        : !rule && nextPrice === currentPrice
-          ? "no_rule"
-          : !changed
-            ? "unchanged"
-            : undefined;
+        : missingBasis
+          ? "missing_basis"
+          : invalidResult
+            ? "invalid_result"
+            : !rule && nextPrice === currentPrice
+              ? "no_rule"
+              : !changed
+                ? "unchanged"
+                : undefined;
       out.push({
         productId: t.productId,
         name: t.name,
@@ -215,12 +229,52 @@ export function previewPricing(
 }
 
 
+/**
+ * Pure cascade preview shared by the admin UI and the persistence path.
+ * Base is evaluated first; the resulting canonical base feeds wholesale,
+ * then retail. Only changed, unlocked values advance the cascade.
+ */
+const PRICING_CASCADE_ORDER: readonly Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
+
+export function previewPricingCascade(
+  rules: readonly PricingRule[],
+  targets: readonly PricingTarget[],
+  tiers: readonly Tier[] = PRICING_CASCADE_ORDER,
+): PreviewLine[] {
+  const active = rules.filter((rule) => rule.is_active);
+  const state: PricingTarget[] = targets.map((target) => ({
+    ...target,
+    current: { ...target.current },
+    locked: { ...target.locked },
+  }));
+  const orderedTiers = PRICING_CASCADE_ORDER.filter((tier) => tiers.includes(tier));
+  const all: PreviewLine[] = [];
+
+  for (const tier of orderedTiers) {
+    const lines = previewPricing(active, state, [tier], { fallbackToBase: true });
+    const byId = new Map(state.map((target) => [target.productId, target]));
+
+    for (const line of lines) {
+      all.push(line);
+      if (!line.willApply) continue;
+      const target = byId.get(line.productId);
+      if (!target) continue;
+      target.current[tier] = line.nextPrice;
+      if (tier === "wholesale_wholesale") target.base = line.nextPrice;
+    }
+  }
+
+  return all;
+}
+
 export interface PreviewSummary {
   total: number;
   willApply: number;
   locked: number;
   unchanged: number;
   noRule: number;
+  missingBasis: number;
+  invalidResults: number;
   increases: number;
   decreases: number;
 }
@@ -228,7 +282,7 @@ export interface PreviewSummary {
 export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary {
   const s: PreviewSummary = {
     total: lines.length, willApply: 0, locked: 0, unchanged: 0,
-    noRule: 0, increases: 0, decreases: 0,
+    noRule: 0, missingBasis: 0, invalidResults: 0, increases: 0, decreases: 0,
   };
   for (const l of lines) {
     if (l.willApply) {
@@ -238,6 +292,8 @@ export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary 
     } else if (l.skipReason === "locked") s.locked++;
     else if (l.skipReason === "unchanged") s.unchanged++;
     else if (l.skipReason === "no_rule") s.noRule++;
+    else if (l.skipReason === "missing_basis") s.missingBasis++;
+    else if (l.skipReason === "invalid_result") s.invalidResults++;
   }
   return s;
 }
