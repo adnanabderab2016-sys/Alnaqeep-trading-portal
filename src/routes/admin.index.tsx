@@ -54,7 +54,7 @@ function AdminDash() {
     queryFn: async () => {
       const [pending, lowStock, unread] = await Promise.all([
         supabase.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "reviewing"]),
-        supabase.from("products").select("id", { count: "exact", head: true }).lte("stock", 5),
+        supabase.from("products").select("id", { count: "exact", head: true }).eq("stock_known", true).lte("stock", 5),
         supabase.from("notifications").select("id", { count: "exact", head: true }).eq("audience", "admin").is("read_at", null),
       ]);
       return {
