@@ -53,6 +53,44 @@ describe("product category hierarchy inference", () => {
     expect(group?.topTerms[0]).toEqual({ term: "الدقيق", count: 3 });
   });
 
+  it("excludes Arabic package and transport descriptors from category naming", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "21101001", name: "سكر 50 كجم كرتونة 10 حبات" },
+      { sku: "21101002", name: "سكر 25 ك كرتون 20 حبة" },
+      { sku: "21101003", name: "سكر 10 كجم عبوة 12 قطعة" },
+    ]);
+    const group = plan.nodes.find((node) => node.level === "group" && node.skuPrefix === "211");
+    expect(group?.name).toBe("السكر");
+    expect(group?.topTerms).toEqual([{ term: "السكر", count: 3 }]);
+  });
+
+  it("does not inflate product counts or term frequency for repeated rows with the same SKU", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "22101001", name: "سكر 50 كجم" },
+      { sku: "22101001", name: "سكر 50 كجم" },
+      { sku: "22101002", name: "سكر 25 كجم" },
+    ]);
+    const group = plan.nodes.find((node) => node.level === "group" && node.skuPrefix === "221");
+    expect(group?.productCount).toBe(2);
+    expect(group?.topTerms[0]).toEqual({ term: "السكر", count: 2 });
+  });
+
+  it("reports missing, non-numeric, and too-short SKUs instead of silently leaving them uncategorized", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "", name: "صنف بلا رقم" },
+      { sku: "A-10101010", name: "صنف برمز مختلط" },
+      { sku: "10", name: "صنف برقم قصير" },
+    ]);
+    expect(plan.unassignedRows).toBe(3);
+    expect(plan.unassignedProducts.map((row) => row.reason)).toEqual([
+      "missing_sku",
+      "invalid_sku",
+      "short_sku",
+    ]);
+    expect(plan.rowsWithoutSku).toBe(2);
+    expect(plan.rowsWithoutMatchingPrefix).toBe(1);
+  });
+
   it("uses the first meaningful term for a single product and flags it for review", () => {
     const plan = buildProductCategoryPlan([{ sku: "40101001", name: "زيت نباتي 1 لتر" }]);
     const node = plan.nodes.find((entry) => entry.level === "group");
@@ -150,6 +188,43 @@ describe("product category hierarchy inference", () => {
     const group = plan.nodes.find((node) => node.key === "group:101");
     expect(group?.existingId).toBe("group-101");
     expect(group?.name).toBe("القمح");
+  });
+
+  it("blocks a persisted category identity when its parent path conflicts with the inferred hierarchy", () => {
+    const existing: ExistingProductCategory[] = [
+      {
+        id: "group-101",
+        name: "القمح",
+        parent_id: null,
+        sort_order: 101,
+        sku_category_key: "group:101",
+      },
+      {
+        id: "wrong-child",
+        name: "القمح",
+        parent_id: "different-parent",
+        sort_order: 10101,
+        sku_category_key: "group:101/subcategory:10101",
+      },
+    ];
+    const plan = buildProductCategoryPlan(rows, DEFAULT_PRODUCT_CATEGORY_SETTINGS, existing);
+    expect(plan.errors.some((error) => error.includes("مجموعة أب مختلفة"))).toBe(true);
+    expect(validateProductCategoryPlan(plan, rows)).not.toEqual([]);
+  });
+
+  it("rejects an assignment whose SKU prefix does not match the selected category node", () => {
+    const plan = buildProductCategoryPlan(rows);
+    const tampered = {
+      ...plan,
+      assignments: plan.assignments.map((assignment) =>
+        assignment.sku === "10101010" ? { ...assignment, nodeKey: "group:102" } : assignment,
+      ),
+    };
+    expect(
+      validateProductCategoryPlan(tampered, rows).some((error) =>
+        error.includes("لا يطابق بادئة التصنيف"),
+      ),
+    ).toBe(true);
   });
 
   it("does not reuse an unrelated root category as a new subgroup", () => {

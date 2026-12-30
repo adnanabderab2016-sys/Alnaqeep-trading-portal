@@ -460,12 +460,38 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           );
         }
 
-        const existing = categories.find((category) => category.id === node.existingId)
+        const previewExisting = node.existingId
+          ? categories.find((category) => category.id === node.existingId)
+          : undefined;
+        if (node.existingId && !previewExisting) {
+          throw new ImportPlatformError(
+            "category_preview_stale",
+            "تغيّر التصنيف " + node.skuPrefix + " منذ المعاينة؛ حدّث المعاينة قبل الاعتماد.",
+          );
+        }
+        const existing = previewExisting
           ?? categories.find((category) => category.sku_category_key === categoryIdentityKey(node))
           ?? categories.find((category) =>
             (category.parent_id ?? null) === parentId
             && normalizeMatchKey(category.name) === normalizeMatchKey(node.name),
           );
+        if (existing && (existing.parent_id ?? null) !== parentId) {
+          throw new ImportPlatformError(
+            "category_parent_conflict",
+            "التصنيف " + node.skuPrefix + " محفوظ تحت مجموعة أب مختلفة؛ أوقفنا الاستيراد لحماية تسلسل التصنيفات.",
+          );
+        }
+        if (
+          node.existingId &&
+          existing?.id === node.existingId &&
+          node.existingName &&
+          existing.name !== node.existingName
+        ) {
+          throw new ImportPlatformError(
+            "category_preview_stale",
+            "تغيّر اسم التصنيف " + node.skuPrefix + " منذ المعاينة؛ حدّث المعاينة قبل الاعتماد.",
+          );
+        }
         const duplicateName = categories.find((category) =>
           normalizeMatchKey(category.name) === normalizeMatchKey(node.name)
           && category.id !== existing?.id,
