@@ -44,7 +44,7 @@ describe("semantic import template detection", () => {
   });
 
   it("keeps an auto-detected partial stock template under the update-only guard", () => {
-    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "الرصيد"]);
+    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "رصيد المخزون"]);
     expect(automatic?.key).toBe("onyx.stock.auto");
     expect(isStockBalanceTemplate(automatic!)).toBe(true);
   });
