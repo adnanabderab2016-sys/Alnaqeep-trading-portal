@@ -45,7 +45,7 @@ BEGIN
     job_id, table_name, rows_backed_up, payload, organization_id
   ) VALUES (
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
-    'categories',
+    'product_prices',
     0,
     jsonb_build_object(
       'key_cols', jsonb_build_array('sku'),
