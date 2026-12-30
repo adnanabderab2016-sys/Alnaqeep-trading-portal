@@ -229,7 +229,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     builtIn: true,
     duplicatePolicy: "update",
     columns: [
-      col("customer_code", "رقم العميل", ["customercode", "رقمالعميل", "كودالعميل"], { required: true }),
+      col("customer_code", "رقم العميل", ["customercode", "رقمالعميل", "كودالعميل"], {
+        required: true,
+      }),
       col("full_name", "اسم العميل", ["customername", "اسمالعميل", "name"], {
         required: true,
       }),
