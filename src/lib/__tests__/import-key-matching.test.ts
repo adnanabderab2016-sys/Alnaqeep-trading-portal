@@ -60,6 +60,26 @@ describe("قالب أرصدة المخزون", () => {
     expect(hit?.template.targetTable).toBe("products");
   });
 
+  it("يوجه ملف دليل الأصناف بلا أرصدة أو أسعار بيع إلى قالب الأصناف العام", () => {
+    const headers = [
+      "م",
+      "رقم المجموعة",
+      "رقم الصنف",
+      "اسم الصنف",
+      "الوحدة",
+      "العبوه",
+      "وحدة رئيسية",
+      "التكلفة الأولية",
+      "رقم المجموعة (2)",
+      "المجموعات الفرعية",
+      "نوع الصنف",
+      "الاسم الأجنبي",
+      "رقم الباركود",
+    ];
+    const hit = detectTemplate(BUILTIN_TEMPLATES, headers);
+    expect(hit?.template.key).toBe("products.master");
+  });
+
   it("يحسب مفتاح الصنف بعد ربط عنوان Excel الرسمي ولا يوقف ملف الأصناف الجديدة خطأً", () => {
     const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
     const rawRows = [
