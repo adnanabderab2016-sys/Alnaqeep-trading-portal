@@ -18,11 +18,7 @@ export function readAdminOrderInsert(payload: unknown): AdminOrderInsert | null 
   if (!payload || typeof payload !== "object") return null;
 
   const event = payload as Record<string, unknown>;
-  if (
-    event.schema !== "public" ||
-    event.table !== "orders" ||
-    event.eventType !== "INSERT"
-  ) {
+  if (event.schema !== "public" || event.table !== "orders" || event.eventType !== "INSERT") {
     return null;
   }
 
@@ -41,10 +37,7 @@ export function readAdminOrderInsert(payload: unknown): AdminOrderInsert | null 
 }
 
 /** تخفيف تكرار الطلب داخل التبويب وعبر التبويبات؛ لا يضمن exactly-once موزعًا. */
-export function claimAdminOrderNotification(
-  orderId: string,
-  now = Date.now(),
-): boolean {
+export function claimAdminOrderNotification(orderId: string, now = Date.now()): boolean {
   const id = readText(orderId);
   if (!id || !Number.isFinite(now)) return false;
 
