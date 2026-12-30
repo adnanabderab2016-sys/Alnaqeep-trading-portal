@@ -74,11 +74,7 @@ describe("قاموس الحقول الرسمي", () => {
     const headers = ["رقم الصنف", "السعر"];
     const mapping = mapHeaders(normalized, headers).map;
     expect(mapping["السعر"]).toBe("price_wholesale_wholesale");
-    const mapped = applyTemplate(
-      normalized,
-      { "رقم الصنف": "10101010", السعر: "١١٤٠٠" },
-      mapping,
-    );
+    const mapped = applyTemplate(normalized, { "رقم الصنف": "10101010", السعر: "١١٤٠٠" }, mapping);
     expect(mapped.sku).toBe("10101010");
     expect(mapped.price_wholesale_wholesale).toBe(11400);
     expect(mapped.price_wholesale).toBeUndefined();
