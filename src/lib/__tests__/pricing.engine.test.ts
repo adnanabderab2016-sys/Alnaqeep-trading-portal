@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  computePrice, previewPricing, resolveRule, roundTo, summarizePreview,
+  canonicalBasePrice, computePrice, previewPricing, resolveRule, roundTo, summarizePreview,
   type PricingRule, type PricingTarget,
 } from "@/lib/pricing/engine";
 import { EMPLOYEE_ROLES, ROLES, ROLE_PERMISSIONS, employeePermissionMatrix } from "@/lib/registry/permissions";
@@ -72,6 +72,26 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
     current: { wholesale_wholesale: 11400, wholesale: 0, retail: 0 },
     locked: {},
   };
+
+  it("does not infer the base price from a customer-tier price", () => {
+    expect(canonicalBasePrice({ wholesale_wholesale: 0, wholesale: 120, retail: 150 })).toBe(0);
+    expect(canonicalBasePrice({ wholesale_wholesale: 100, wholesale: 120, retail: 150 })).toBe(100);
+  });
+
+  it("does not apply a base-based rule when the canonical base price is missing", () => {
+    const missingBaseTarget = {
+      ...baseOnlyTarget,
+      base: 0,
+      current: { wholesale_wholesale: 0, wholesale: 105, retail: 130 },
+    };
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "base", value: 10 })],
+      [missingBaseTarget],
+      ["wholesale"],
+      { fallbackToBase: true },
+    );
+    expect(line).toMatchObject({ nextPrice: 105, willApply: false, skipReason: "missing_base" });
+  });
 
   it("uses the imported base price as the fallback for wholesale and retail", () => {
     const lines = previewPricing(
