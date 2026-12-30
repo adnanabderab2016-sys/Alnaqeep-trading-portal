@@ -249,3 +249,41 @@ No Production deployment, PR merge, production database write, invented price/st
 - The latest application/test deployment `dpl_H8Te98zNoMVTa73efLGP6UhaCMrF` for SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8` was queued at the last observation; no production alias was assigned.
 - CI run `52650605292` targets SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8`; configuration/independence and recovery/admin checks passed, while TypeScript was still running at the last observation. Do not infer later results from this checkpoint.
 - This confirms the deployment distinction: current preview link is not Production, and the current code has not been promoted.
+
+
+---
+
+## Release gate update — import incident and stock-known safeguards (2026-12-30)
+
+### Source of truth and Git state
+- Repository: `adnanabderab2016-sys/Alnaqeep-trading-portal`.
+- PR #2 remains OPEN and NOT MERGED.
+- `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Application/code changes before the handoff-doc commits reached `3898d3323b8cb945f682fe3ba558b8a847bde612`; CI run `52655205751` was pending for that SHA at the last check. The handoff and this checkpoint update create newer documentation commits; re-check CI on the final branch head.
+- Added `docs/execution/ACTIVE_HANDOFF.md` as the current operational handoff. The expected acceptance matrix path `docs/bolt-source-reconciliation/REMAINING_SCREEN_ACCEPTANCE_MATRIX_2026-10-22.csv` is absent; no screen-acceptance result is inferred from its absence.
+
+### Confirmed import incident
+- Workbook SHA-256: `4cebb42d5cbd08cf2f9df8009a81dc75bcf0f5645861930a441a266591af9ef6`; 639 source rows, 534 distinct SKUs, 105 duplicates inside the file.
+- Failed attempt `5a5fad4e-6a3b-41ed-baa6-9e660aa90de3`: completed with 534 rows failed, 0 inserted, 0 updated. The recorded database error was `there is no parameter $1`.
+- Second attempt `03efc447-c86b-4ee3-b0b9-f72ff00d36e1`: still `running`, rows_read=534, inserted=0, updated=0, failed=0, cursor=0, and still owns the `products` import lock. It has not been treated as a success; do not launch a new import over this lock.
+- Corrected source migration `20261230011100_fix_import_upsert_parameter_binding.sql` passes row JSON via `EXECUTE ... USING _rows`. A fail-fast error classifier prevents a global SQL binding error from being recursively retried as hundreds of row failures.
+
+### Product, order, and stock safeguards added to source (not applied to the database)
+- `20261230011200_add_product_stock_known.sql`: adds `products.stock_known boolean NOT NULL DEFAULT false`; false means unknown, not zero. No historical stock is backfilled or assumed.
+- `20261230011300_require_known_stock_for_orders.sql`: order creation requires stock_known=true, a visible/active same-organization product, and a positive price for the customer's tier. Stock deduction also refuses unknown stock.
+- `20261230011400_harden_verified_onyx_stock_sync.sql`: latest warehouse snapshots with any missing quantity are not reconciled; complete snapshots can update the stock value and mark it known even if the numeric balance was unchanged. The latest-by-SKU view preserves NULL instead of coalescing missing quantity to zero.
+- The built-in warehouse stock template now requires quantity, and the import service rejects missing/non-numeric quantity for `ai_stock_snapshot`, including stored-template overrides.
+- New products from the catalog-only workbook are written hidden. The importer only publishes a new SKU after verifying all three persisted positive customer price tiers and a known stock value. Existing products retain their current publication flags when optional stock/price fields are absent.
+- Product admin filters/status, customer listing/detail, order RPC source, and the dashboard low-stock count now distinguish unknown stock from confirmed zero.
+
+### Outbox and security boundary
+- Browser-side transactional outbox calls are proxied through authenticated staff-only Server Functions. The `service_role` client is contained in the server-only module; no direct browser grants were added to queue RPCs.
+- Security Advisor still reports 44 authenticated-executable SECURITY DEFINER functions and leaked-password protection disabled. Review each function by intent; no blanket revocation was performed.
+- Direct read-only database verification confirms counts remain products=1, categories=0, product_prices=0, orders=0, profiles=1. No migration was applied, no business-data write was made, and no fabricated stock/prices/orders were inserted.
+
+### Build, deployment, and remaining gates
+- Prior exact-SHA CI `52654292095` on `7bb647942ff6c1e907042c02f40bec04f4204b6c` passed TypeScript, tests, focused lint, and build; full repository lint failed with 8,139 findings (8,110 errors / 29 warnings).
+- CI on `789d2a6334521fb1fccf0c68f78ac72b25a2a8b5` passed TypeScript, focused lint, and build but had one test-fixture failure in the mixed-row test (35 files / 286 tests passed, 1 test failed). The fixture was corrected and further stock-sync tests were added; require a new completed CI result on the final SHA.
+- Vercel project still reports `live=false`; latest READY deployments are Preview (`target=null`). A free-tier `build-rate-limit` failure was observed; no paid upgrade or Production promotion was done.
+- Remaining launch blockers: cancel/close the stale import safely and release its lock; apply/test all migrations on a disposable non-production database; restore real inventory and customer-tier pricing; tenant A/B allow/deny evidence; recovery drill to a separate database; individual SECURITY DEFINER review; enable leaked-password protection; authenticated browser acceptance after the Safe Browsing warning is resolved.
+- No Production deployment, PR merge, database migration application, live Onyx integration, paid service, custom-domain purchase, or real-owner login to Preview was performed.
