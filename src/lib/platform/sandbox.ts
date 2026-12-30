@@ -57,7 +57,12 @@ export function applyDuplicatePolicy(
   rows: readonly Record<string, unknown>[],
   keyCols: readonly string[],
   policy: DuplicatePolicy,
-): { rows: Record<string, unknown>[]; duplicates: number; pending: Record<string, unknown>[]; rejected: SandboxRejection[] } {
+): {
+    rows: Record<string, unknown>[];
+    duplicates: number;
+    pending: Record<string, unknown>[];
+    rejected: SandboxRejection[];
+  } {
   if (!keyCols.length) return { rows: [...rows], duplicates: 0, pending: [], rejected: [] };
   const map = new Map<string, { row: Record<string, unknown>; index: number }>();
   const pending: Record<string, unknown>[] = [];
@@ -152,11 +157,13 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
     blockers.push(`أعمدة إلزامية مفقودة: ${missingRequired.map(officialLabel).join("، ")}`);
   if (!dedup.rows.length) blockers.push("لا توجد صفوف صالحة للاستيراد.");
   if (rawRows.length > maxRows) blockers.push(`عدد الصفوف يتجاوز الحد (${maxRows}).`);
-  if (quality.score < qualityMinScore) blockers.push(`درجة الجودة ${quality.score} أقل من الحد المطلوب ${qualityMinScore}.`);
+  if (quality.score < qualityMinScore)
+    blockers.push(`درجة الجودة ${quality.score} أقل من الحد المطلوب ${qualityMinScore}.`);
   // بوابات DQS الرسمية (تُطبَّق أيضًا على الخادم قبل أي كتابة).
   const dqs = evaluateDqs(quality.score);
   if (!dqs.allowed) blockers.push(dqs.message);
-  if (policy === "ask" && dedup.pending.length) blockers.push(`${dedup.pending.length} صف مكرر بانتظار قرارك.`);
+  if (policy === "ask" && dedup.pending.length)
+    blockers.push(`${dedup.pending.length} صف مكرر بانتظار قرارك.`);
 
   return {
     template,
