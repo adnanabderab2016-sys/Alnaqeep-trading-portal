@@ -396,12 +396,16 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
     setBusy(true);
     try {
       let id = product.id;
+      const completePriceSet = ALL_TIERS.every(
+        (tier) => Number.isFinite(Number(prices[tier])) && Number(prices[tier]) > 0,
+      );
+      const publishable = stockKnown && completePriceSet;
       const payload = {
         name: name.trim(), description: description || null, image_url: image, stock: Number(stock),
         unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured,
         stock_known: stockKnown,
-        is_active: stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0),
-        is_customer_visible: stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0),
+        is_active: publishable ? (product.is_active ?? true) : false,
+        is_customer_visible: publishable ? (product.is_customer_visible ?? true) : false,
         sku: sku.trim() || null, barcode: barcode.trim() || null,
         low_stock_threshold: Number(lowStock) || 5,
       };
