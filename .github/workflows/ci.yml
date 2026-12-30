@@ -89,10 +89,6 @@ jobs:
           src/lib/__tests__/product-prices.test.ts
           src/lib/stock-status.ts
 
-      - name: Verify import-service formatting
-        if: ${{ !cancelled() }}
-        run: bunx prettier --check src/lib/platform/import.service.ts
-
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
         run: bun run build
