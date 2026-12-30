@@ -109,6 +109,7 @@ DECLARE
   _created record;
   _price numeric(12,2);
   _snapshot jsonb;
+  _second_snapshot jsonb;
   _rejected boolean;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000001', true);
@@ -126,34 +127,30 @@ BEGIN
     RAISE EXCEPTION 'retail_base_fallback_failed: price %, snapshot %', _price, _snapshot;
   END IF;
 
+  -- One request contains a base-fallback line followed by an explicit tier
+  -- override. The source marker must be reset for each order line.
   PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000002', true);
   SELECT * INTO _created
   FROM public.create_order(
-    '[{"product_id":"30000000-0000-4000-8000-000000000002","quantity":1}]'::jsonb,
-    'base fallback wholesale'
+    '[
+      {"product_id":"30000000-0000-4000-8000-000000000002","quantity":1},
+      {"product_id":"30000000-0000-4000-8000-000000000003","quantity":1}
+    ]'::jsonb,
+    'mixed base fallback and explicit tier override'
   );
-  SELECT oi.unit_price INTO _price
-  FROM public.order_items oi WHERE oi.order_id = _created.order_id;
-  SELECT o.price_snapshot->'lines'->0 INTO _snapshot
+  SELECT o.price_snapshot->'lines'->0, o.price_snapshot->'lines'->1
+    INTO _snapshot, _second_snapshot
   FROM public.orders o WHERE o.id = _created.order_id;
-  IF _price <> 11400 OR _snapshot->>'source' <> 'base_price_fallback'
-     OR _snapshot->>'source_tier' <> 'wholesale_wholesale' THEN
-    RAISE EXCEPTION 'wholesale_base_fallback_failed: price %, snapshot %', _price, _snapshot;
+  IF _snapshot->>'source' <> 'base_price_fallback'
+     OR _snapshot->>'source_tier' <> 'wholesale_wholesale'
+     OR _second_snapshot->>'source' <> 'product_prices'
+     OR _second_snapshot->>'source_tier' <> 'wholesale' THEN
+    RAISE EXCEPTION 'mixed_order_price_sources_invalid: first %, second %', _snapshot, _second_snapshot;
   END IF;
-
-  PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000003', true);
-  SELECT * INTO _created
-  FROM public.create_order(
-    '[{"product_id":"30000000-0000-4000-8000-000000000003","quantity":1}]'::jsonb,
-    'explicit wholesale override'
-  );
-  SELECT oi.unit_price INTO _price
+  SELECT SUM(oi.unit_price) INTO _price
   FROM public.order_items oi WHERE oi.order_id = _created.order_id;
-  SELECT o.price_snapshot->'lines'->0 INTO _snapshot
-  FROM public.orders o WHERE o.id = _created.order_id;
-  IF _price <> 12540 OR _snapshot->>'source' <> 'product_prices'
-     OR _snapshot->>'source_tier' <> 'wholesale' THEN
-    RAISE EXCEPTION 'tier_override_did_not_win: price %, snapshot %', _price, _snapshot;
+  IF _price <> 23940 THEN
+    RAISE EXCEPTION 'mixed_order_price_total_invalid: %', _price;
   END IF;
 
   PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000004', true);
