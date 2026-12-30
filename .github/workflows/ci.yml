@@ -70,7 +70,7 @@ jobs:
           src/lib/__tests__/temp-password.test.ts
           src/lib/platform/sandbox.ts
           src/lib/platform/templates.ts
-          src/lib/__tests__/import-upsert.idempotent.test.ts
+          src/lib/__tests__/category-tenant-import-key.test.ts
           src/lib/__tests__/category-tenant-name-migration.test.ts
           src/lib/__tests__/import-key-matching.test.ts
           src/lib/platform/product-import-safety.ts
