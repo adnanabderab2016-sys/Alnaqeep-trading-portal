@@ -5,7 +5,7 @@
 فرع التنفيذ: `security/supabase-definer-execution`  
 طلب الدمج: [PR #2](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/pull/2) — OPEN / NOT MERGED  
 `main`: `a24c3cc40fad3294493e8d7d8748d45c500ee3a4` — لا تغييرات عليه.  
-آخر رأس كود قبل تحديث هذه المذكرة: `22838701234b382c57db6c5cac3dc8c837abf70e`. اقرأ رأس الفرع الحالي من GitHub قبل أي اختبار أو تعديل جديد.
+آخر رأس كود قبل تحديث هذه المذكرة: `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3`. اقرأ رأس الفرع الحالي من GitHub قبل أي اختبار أو تعديل جديد.
 
 ## قواعد التنفيذ
 
