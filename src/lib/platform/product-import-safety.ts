@@ -61,8 +61,13 @@ export function stageUnsafeNewProducts(
     };
 
     // Never hide or deactivate an existing product because the import omitted
-    // fields that were not present in the source workbook.
-    if (isExisting) return withStockKnowledge;
+    // fields that were not present in the source workbook. However, a previously
+    // hidden draft becomes eligible for publication once this import supplies
+    // both verified stock and a positive base price.
+    if (isExisting) {
+      if (stockKnown && hasValidBasePrice(row) && sku) readyToPublishSkus.push(sku);
+      return withStockKnowledge;
+    }
 
     const commerciallyComplete = stockKnown && hasValidBasePrice(row);
     if (commerciallyComplete && sku) readyToPublishSkus.push(sku);

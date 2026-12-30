@@ -83,6 +83,21 @@ describe("product import publication safety", () => {
     );
   });
 
+  it("releases a previously hidden existing draft when known stock and base price arrive", () => {
+    const result = stageUnsafeNewProducts(
+      [{ sku: "OLD-DRAFT", stock: 12, price_wholesale_wholesale: 11400 }],
+      new Set(["OLD-DRAFT"]),
+    );
+
+    expect(result.readyToPublishSkus).toEqual(["OLD-DRAFT"]);
+    expect(result.stagedSkus).toEqual([]);
+    expect(result.rows[0]).toMatchObject({
+      stock_known: true,
+      is_active: null,
+      is_customer_visible: null,
+    });
+  });
+
   it("publishes a candidate with known stock and a positive base price only", () => {
     const result = stageUnsafeNewProducts([completeBasePriceRow], new Set());
 
