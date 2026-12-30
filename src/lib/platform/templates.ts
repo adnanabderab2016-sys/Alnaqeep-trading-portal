@@ -9,6 +9,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { DuplicatePolicy, ErpSource } from "@/lib/config/system-config";
 import { coerceValue, matchHeaders, normalizeKey, officialLabel } from "./fields";
 
+type Json = string | number | boolean | null | Json[] | { [key: string]: Json | undefined };
+
 export type TemplateStatus = "draft" | "active" | "disabled" | "archived";
 export type TemplateKind = "import" | "export";
 
@@ -78,12 +80,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
-      col(
-        "price_wholesale_wholesale",
-        "السعر الأساسي",
-        ["pricewholesalewholesale", "جملهالجمله"],
-        { kind: "number" },
-      ),
+      col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], { kind: "number" }),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
       col("price_retail", "سعر التجزئة", ["priceretail", "التجزئه", "قطاعي"], { kind: "number" }),
     ],
@@ -231,12 +228,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("customer_code", "رقم العميل", ["customercode", "رقمالعميل", "كودالعميل"], { required: true }),
-      col(
-        "full_name",
-        "اسم العميل",
-        ["customername", "اسمالعميل", "name"],
-        { required: true },
-      ),
+      col("full_name", "اسم العميل", ["customername", "اسمالعميل", "name"], { required: true }),
       col("account_no", "رقم الحساب", ["accountno", "رقمالحساب"]),
       col("customer_group", "المجموعة", ["group", "المجموعه"]),
       col("city", "المدينة", ["city", "المدينه"]),
@@ -354,10 +346,31 @@ export function buildAutoTemplate(
 // مستودع القوالب المخزّنة (إصدارات)
 // ---------------------------------------------------------------------------
 
-type Row = Record<string, any>;
+type TemplateDbRow = {
+  id?: string | null;
+  template_key: string;
+  version: number;
+  name: string;
+  description?: string | null;
+  erp_source?: string | null;
+  kind?: string | null;
+  target_table: string;
+  status?: string | null;
+  columns?: unknown;
+  options?: unknown;
+  changelog?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+};
 
-const fromRow = (r: Row): TemplateDef => ({
-  id: r.id,
+function asRecord(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+
+const fromRow = (r: TemplateDbRow): TemplateDef => ({
+  id: r.id ?? undefined,
   key: r.template_key,
   version: r.version,
   name: r.name,
@@ -366,8 +379,8 @@ const fromRow = (r: Row): TemplateDef => ({
   kind: (r.kind ?? "import") as TemplateKind,
   targetTable: r.target_table,
   status: (r.status ?? "draft") as TemplateStatus,
-  columns: Array.isArray(r.columns) ? (r.columns as TemplateColumn[]) : [],
-  duplicatePolicy: (r.options?.duplicatePolicy ?? undefined) as DuplicatePolicy | undefined,
+  columns: Array.isArray(r.columns) ? (r.columns as unknown as TemplateColumn[]) : [],
+  duplicatePolicy: (asRecord(r.options).duplicatePolicy ?? undefined) as DuplicatePolicy | undefined,
   changelog: r.changelog ?? undefined,
   createdAt: r.created_at,
   updatedAt: r.updated_at,
@@ -423,8 +436,8 @@ export const templatesRepo = {
       kind: t.kind,
       target_table: t.targetTable,
       status: t.status ?? "draft",
-      columns: t.columns as unknown as any,
-      options: { duplicatePolicy: t.duplicatePolicy ?? null } as unknown as any,
+      columns: t.columns as unknown as Json,
+      options: { duplicatePolicy: t.duplicatePolicy ?? null } as unknown as Json,
       changelog: t.changelog ?? null,
       created_by: userId ?? null,
     });
