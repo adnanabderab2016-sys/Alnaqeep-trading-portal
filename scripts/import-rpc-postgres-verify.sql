@@ -163,6 +163,7 @@ BEGIN
   EXCEPTION
     WHEN SQLSTATE 'P0002' THEN NULL;
   END;
+  PERFORM set_config('app.test_org', 'default', true);
 
   IF has_function_privilege('anon', 'public.import_cancel_stale_empty_job(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon_can_execute_cancel_rpc';
@@ -266,8 +267,113 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'category_parent_delete_did_not_preserve_child_tenant';
   END IF;
+
+  -- Global name uniqueness must be replaced by organization + name.
+  IF EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'categories'
+      AND indexname = 'categories_name_key'
+  ) THEN
+    RAISE EXCEPTION 'global_category_name_index_still_exists';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'categories'
+      AND indexname = 'categories_organization_name_uidx'
+  ) THEN
+    RAISE EXCEPTION 'organization_category_name_index_missing';
+  END IF;
+
+  -- The previous legacy-cancellation assertion intentionally leaves its
+  -- category lock in place; remove that verified fixture lock before creating
+  -- a fresh running category-import job for the name-scope assertions.
+  DELETE FROM public.import_locks
+  WHERE job_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, user_id
+  ) VALUES (
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'default',
+    'categories',
+    'running',
+    'apply',
+    '11111111-1111-4111-8111-111111111111'
+  );
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'default',
+    'categories',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
+  -- The import RPC supplies organization_id from the authenticated context.
+  -- The same category name must coexist in two organizations and stay
+  -- idempotent when re-imported inside either organization.
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 1 OR (_result->>'updated')::integer <> 0 THEN
+    RAISE EXCEPTION 'tenant_category_name_first_insert_failed: %', _result;
+  END IF;
+
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 0 OR (_result->>'updated')::integer <> 1 THEN
+    RAISE EXCEPTION 'tenant_category_name_retry_not_idempotent: %', _result;
+  END IF;
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, user_id
+  ) VALUES (
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'other-org',
+    'categories',
+    'running',
+    'apply',
+    '11111111-1111-4111-8111-111111111111'
+  );
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'other-org',
+    'categories',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
+  PERFORM set_config('app.test_org', 'other-org', true);
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 1 OR (_result->>'updated')::integer <> 0 THEN
+    RAISE EXCEPTION 'same_category_name_cross_tenant_insert_failed: %', _result;
+  END IF;
+
+  IF (
+    SELECT count(*) FROM public.categories
+    WHERE name = 'اسم واحد في أكثر من مؤسسة'
+      AND organization_id IN ('default', 'other-org')
+  ) <> 2 THEN
+    RAISE EXCEPTION 'same_name_not_persisted_once_per_organization';
+  END IF;
+  PERFORM set_config('app.test_org', 'default', true);
+  DELETE FROM public.import_locks
+  WHERE job_id IN (
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+  );
 END;
 $$;
 
 SELECT
-  'PASS: PostgreSQL 17 import RPC, category identity idempotency, tenant-scoped parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
+  'PASS: PostgreSQL 17 import RPC, tenant-scoped category identity and names, parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
