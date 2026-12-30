@@ -71,8 +71,8 @@ describe("semantic import template detection", () => {
   });
 
   it("requires an explicit warehouse identity for warehouse snapshots", () => {
-    expect(
-      detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "المخزن", "الكمية"])?.template.key,
-    ).toBe("onyx.stock.warehouse");
+    expect(detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "المخزن", "الكمية"])?.template.key).toBe(
+      "onyx.stock.warehouse",
+    );
   });
 });
