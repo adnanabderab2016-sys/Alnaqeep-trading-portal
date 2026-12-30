@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
-import {
-  dedupeRows,
-  normalizeRow,
-  onConflictOf,
-  prepareUpsertBatch,
-} from "../import-upsert";
+import { dedupeRows, normalizeRow, onConflictOf, prepareUpsertBatch } from "../import-upsert";
 
 describe("tenant-scoped category import key", () => {
   it("deduplicates workbook rows by name but writes with the organization-scoped index", () => {
-    const rows = [
-      { name: "القمح" },
-      { name: "القمح" },
-      { name: "الدقيق" },
-    ].map((row) => normalizeRow("categories", row));
+    const rows = [{ name: "القمح" }, { name: "القمح" }, { name: "الدقيق" }].map((row) =>
+      normalizeRow("categories", row),
+    );
 
     const result = dedupeRows("categories", rows);
     const prepared = prepareUpsertBatch("categories", [
