@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  claimAdminOrderNotification,
-  readAdminOrderInsert,
-} from "./admin-order-events";
+import { claimAdminOrderNotification, readAdminOrderInsert } from "./admin-order-events";
 
 describe("admin order notification eligibility", () => {
   it("accepts only a public.orders INSERT with a real order id", () => {
@@ -62,9 +59,7 @@ describe("admin order notification eligibility", () => {
     const now = 2_100_000_100_000;
     expect(claimAdminOrderNotification("alert-order-b", now)).toBe(true);
     expect(claimAdminOrderNotification("alert-order-c", now + 1_000)).toBe(true);
-    expect(
-      claimAdminOrderNotification("alert-order-b", now + 5 * 60 * 1000),
-    ).toBe(true);
+    expect(claimAdminOrderNotification("alert-order-b", now + 5 * 60 * 1000)).toBe(true);
   });
 
   it("rejects blank ids", () => {
