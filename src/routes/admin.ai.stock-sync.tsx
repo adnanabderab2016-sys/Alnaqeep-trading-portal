@@ -186,7 +186,7 @@ function StockSyncPage() {
             <Stat label="مطابقة فريدة" value={preview.matched} tone="indigo" />
             <Stat label="سيتم تحديثها" value={preview.will_update} tone="emerald" />
             <Stat label="بدون تغيير" value={preview.unchanged} tone="slate" />
-            <Stat label="غير مطابقة" value={preview.unmatched} tone="amber" />
+            <Stat label="غير مطابقة أو كمية ناقصة" value={preview.unmatched} tone="amber" />
             <Stat label="غير فريدة (مُتخطاة)" value={preview.ambiguous} tone="red" />
           </div>
 
@@ -211,9 +211,13 @@ function StockSyncPage() {
           )}
 
           {preview.sample_unmatched?.length > 0 && (
-            <SampleTable title={`الأصناف غير المطابقة (${preview.sample_unmatched.length})`}
-              headers={["رقم الصنف", "الكمية"]}
-              rows={preview.sample_unmatched.map((r) => [r.sku, nfInt.format(r.qty)])} />
+            <SampleTable title={`الأصناف غير المطابقة أو ذات الكمية الناقصة (${preview.sample_unmatched.length})`}
+              headers={["رقم الصنف", "الكمية", "السبب"]}
+              rows={preview.sample_unmatched.map((r) => [
+                r.sku,
+                r.qty == null ? "غير محدد" : nfInt.format(r.qty),
+                r.reason === "quantity_missing" ? "كمية مفقودة من لقطة مستودع" : "لا يوجد صنف مطابق",
+              ])} />
           )}
         </div>
       )}
@@ -227,7 +231,7 @@ function StockSyncPage() {
             <Stat label="تم تحديثها" value={result.updated} tone="emerald" />
             <Stat label="مطابقة" value={result.matched} tone="indigo" />
             <Stat label="بدون تغيير" value={result.unchanged} tone="slate" />
-            <Stat label="غير مطابقة" value={result.unmatched} tone="amber" />
+            <Stat label="غير مطابقة أو كمية ناقصة" value={result.unmatched} tone="amber" />
             <Stat label="غير فريدة (مُتخطاة)" value={result.ambiguous} tone="red" />
           </div>
           <div className="flex gap-2 flex-wrap">
