@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { logAudit } from "@/lib/audit";
 import {
   BASIS_LABEL, MODE_LABEL, RULE_BASES, RULE_MODES, RULE_SCOPES, SCOPE_LABEL,
-  canonicalBasePrice, previewPricing, summarizePreview,
+  canonicalBasePrice, previewPricingCascade, summarizePreview,
   type PricingRule, type PricingTarget, type RuleBasis, type RuleMode, type RuleScope,
 } from "@/lib/pricing/engine";
 import {
@@ -398,7 +398,7 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
   const [busy, setBusy] = useState(false);
 
   const lines = useMemo(
-    () => (ran ? previewPricing(rules, targets, tiers, { fallbackToBase: true }) : []),
+    () => (ran ? previewPricingCascade(rules, targets, tiers) : []),
     [ran, rules, targets, tiers],
   );
   const summary = useMemo(() => summarizePreview(lines), [lines]);
