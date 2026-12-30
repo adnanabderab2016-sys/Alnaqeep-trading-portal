@@ -49,8 +49,19 @@ describe("محرك الاستيراد — المفاتيح نصية دائمًا
 });
 
 describe("قالب أرصدة المخزون", () => {
-  it("ملف (رقم الصنف + الرصيد) يُوجَّه إلى جدول الأصناف لا إلى لقطة الذكاء", () => {
+  it("لا يختار قالب الأصناف عند غياب الاسم والوحدة الإلزاميين", () => {
     const hit = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "الرصيد"]);
+    expect(hit).toBeNull();
+  });
+
+  it("يوجه ملف الصنف المكتمل إلى قالب أرصدة المخزون", () => {
+    const hit = detectTemplate(BUILTIN_TEMPLATES, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "الوحدة",
+      "الرصيد",
+    ]);
+    expect(hit?.template.key).toBe("onyx.stock");
     expect(hit?.template.targetTable).toBe("products");
   });
 
