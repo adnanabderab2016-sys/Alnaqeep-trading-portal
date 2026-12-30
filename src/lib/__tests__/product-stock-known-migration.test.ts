@@ -14,10 +14,7 @@ const onyxStockMigration = readFileSync(
   new URL("20261230011400_harden_verified_onyx_stock_sync.sql", migrationRoot),
   "utf8",
 );
-const stockTemplate = readFileSync(
-  new URL("../platform/templates.ts", import.meta.url),
-  "utf8",
-);
+const stockTemplate = readFileSync(new URL("../platform/templates.ts", import.meta.url), "utf8");
 
 describe("known-stock database safeguards", () => {
   it("adds a default-false stock_known marker without assuming old balances are verified", () => {
@@ -36,7 +33,9 @@ describe("known-stock database safeguards", () => {
     const warehouseTemplateStart = stockTemplate.indexOf('key: "onyx.stock.warehouse"');
     const movementsTemplateStart = stockTemplate.indexOf('key: "onyx.movements"');
     const warehouseTemplate = stockTemplate.slice(warehouseTemplateStart, movementsTemplateStart);
-    expect(warehouseTemplate).toContain('col("quantity", "الكمية", ["quantity", "الكميه", "الرصيد"], {');
+    expect(warehouseTemplate).toContain(
+      'col("quantity", "الكمية", ["quantity", "الكميه", "الرصيد"], {',
+    );
     expect(warehouseTemplate).toContain("required: true");
     expect(onyxStockMigration).toContain("old_stock_known");
     expect(onyxStockMigration).toContain(
@@ -47,7 +46,9 @@ describe("known-stock database safeguards", () => {
   it("requires explicitly known stock and positive customer-tier price at order creation", () => {
     expect(orderMigration).toContain("AND p.stock_known IS TRUE");
     expect(orderMigration).toContain("IF _price IS NULL OR _price <= 0");
-    expect(orderMigration).toContain("REVOKE EXECUTE ON FUNCTION public.create_order(jsonb, text) FROM PUBLIC, anon");
+    expect(orderMigration).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.create_order(jsonb, text) FROM PUBLIC, anon",
+    );
     expect(orderMigration).toContain(
       "GRANT EXECUTE ON FUNCTION public.create_order(jsonb, text) TO authenticated, service_role",
     );
