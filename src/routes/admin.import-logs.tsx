@@ -177,7 +177,7 @@ function ImportLogs() {
                     {new Date(j.created_at).toLocaleString("ar-EG")}
                   </td>
                   <td className="p-2 font-mono text-[10px]">{j.table_name}</td>
-                  <td className="p-2 truncate max-w-[160px]" title={j.file_name}>
+                  <td className="p-2 truncate max-w-[160px]" title={j.file_name ?? undefined}>
                     {j.file_name || <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="p-2">
