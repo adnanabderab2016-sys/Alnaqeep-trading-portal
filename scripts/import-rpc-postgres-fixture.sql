@@ -90,7 +90,9 @@ CREATE TABLE public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   sku text NOT NULL UNIQUE,
   name text NOT NULL,
-  organization_id text NOT NULL
+  organization_id text NOT NULL,
+  parent_id uuid REFERENCES public.categories(id),
+  sort_order integer NOT NULL DEFAULT 0
 );
 
 CREATE TABLE public.product_prices (
@@ -139,6 +141,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql
 \i supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql
 \i supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql
+\i supabase/migrations/20261230011800_add_sku_category_identity.sql
 
 INSERT INTO public.import_jobs(
   id, organization_id, table_name, status, mode, rows_read, updated_at, started_at

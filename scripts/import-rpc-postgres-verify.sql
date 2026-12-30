@@ -6,6 +6,10 @@ DO $$
 DECLARE
   _job public.import_jobs%ROWTYPE;
   _result jsonb;
+  _root_id uuid;
+  _root_retry_id uuid;
+  _child_id uuid;
+  _other_org_root_id uuid;
 BEGIN
   SELECT * INTO _job
   FROM public.import_jobs
@@ -163,6 +167,45 @@ BEGIN
   END IF;
   IF NOT has_function_privilege('authenticated', 'public.import_cancel_stale_empty_job(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'authenticated_cancel_grant_missing';
+  END IF;
+
+  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('AUTO-GROUP-101', 'القمح', 'default', 101, '101', 'group:101')
+  ON CONFLICT (organization_id, sku_category_key) DO UPDATE
+    SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order, sku_prefix = EXCLUDED.sku_prefix
+  RETURNING id INTO _root_id;
+
+  INSERT INTO public.categories(sku, name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('AUTO-SUB-10101', 'قمح فاخر', 'default', _root_id, 10101, '10101', 'group:101/subcategory:10101')
+  ON CONFLICT (organization_id, sku_category_key) DO UPDATE
+    SET parent_id = EXCLUDED.parent_id, name = EXCLUDED.name, sort_order = EXCLUDED.sort_order
+  RETURNING id INTO _child_id;
+
+  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('AUTO-GROUP-101-RETRY', 'القمح المحدّث', 'default', 101, '101', 'group:101')
+  ON CONFLICT (organization_id, sku_category_key) DO UPDATE
+    SET name = EXCLUDED.name
+  RETURNING id INTO _root_retry_id;
+
+  IF _root_id IS DISTINCT FROM _root_retry_id THEN
+    RAISE EXCEPTION 'category_import_not_idempotent';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.categories
+    WHERE id = _child_id AND parent_id = _root_id
+      AND sku_category_key = 'group:101/subcategory:10101'
+  ) THEN
+    RAISE EXCEPTION 'category_parent_child_link_missing';
+  END IF;
+
+  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('OTHER-ORG-GROUP-101', 'القمح', 'other-org', 101, '101', 'group:101')
+  ON CONFLICT (organization_id, sku_category_key) DO UPDATE
+    SET name = EXCLUDED.name
+  RETURNING id INTO _other_org_root_id;
+
+  IF _other_org_root_id IS NULL OR _other_org_root_id = _root_id THEN
+    RAISE EXCEPTION 'category_identity_not_scoped_to_organization';
   END IF;
 END;
 $$;
