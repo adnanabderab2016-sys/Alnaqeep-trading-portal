@@ -1,0 +1,99 @@
+SET request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+SET request.jwt.claim.role = 'authenticated';
+SET app.test_org = 'default';
+
+DO $$
+DECLARE
+  _job public.import_jobs%ROWTYPE;
+  _result jsonb;
+BEGIN
+  SELECT * INTO _job
+  FROM public.import_jobs
+  WHERE id = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
+  IF _job.rows_inserted <> 1 OR _job.rows_updated <> 0 OR _job.resume_cursor = 0 THEN
+    RAISE EXCEPTION 'chunk_progress_not_committed_atomically: %', row_to_json(_job);
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku = 'RACE-001' AND organization_id = 'default'
+  ) THEN
+    RAISE EXCEPTION 'chunk_write_missing';
+  END IF;
+
+  IF _job.status <> 'running' THEN
+    RAISE EXCEPTION 'unexpected_job_status_after_race: %', _job.status;
+  END IF;
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, updated_at, started_at
+  ) VALUES (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'default', 'products-2', 'running', 'apply',
+    now() - interval '2 hours', now() - interval '2 hours'
+  );
+
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'default', 'products-2',
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
+  _result := public.import_cancel_stale_empty_job(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  );
+
+  IF _result->>'status' <> 'cancelled' OR (_result->>'locks_released')::integer <> 1 THEN
+    RAISE EXCEPTION 'safe_cancel_result_unexpected: %', _result;
+  END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM public.import_locks
+    WHERE job_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+  ) THEN
+    RAISE EXCEPTION 'stale_job_lock_not_released';
+  END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.audit_logs
+    WHERE entity_id = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+      AND action = 'import_cancelled_stale_empty'
+  ) THEN
+    RAISE EXCEPTION 'safe_cancel_audit_missing';
+  END IF;
+
+  BEGIN
+    PERFORM public.import_upsert_chunk(
+      'products',
+      '[{"sku":"AFTER-CANCEL","name":"Must not write"}]'::jsonb,
+      'sku'
+    );
+    RAISE EXCEPTION 'write_after_cancel_was_allowed';
+  EXCEPTION
+    WHEN SQLSTATE 'P0002' THEN
+      IF SQLERRM <> 'import_lock_not_found' THEN RAISE; END IF;
+  END;
+
+  PERFORM set_config('app.test_org', 'other-org', true);
+  BEGIN
+    PERFORM public.import_cancel_stale_empty_job(
+      'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
+    );
+    RAISE EXCEPTION 'cross_org_cancel_was_allowed';
+  EXCEPTION
+    WHEN SQLSTATE 'P0002' THEN NULL;
+  END;
+
+  IF has_function_privilege('anon', 'public.import_cancel_stale_empty_job(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon_can_execute_cancel_rpc';
+  END IF;
+  IF NOT has_function_privilege('authenticated', 'public.import_cancel_stale_empty_job(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'authenticated_cancel_grant_missing';
+  END IF;
+END;
+$$;
+
+SELECT
+  'PASS: PostgreSQL 17 upsert binding, serialized cancellation, zero-write cancel, audit, lock release, post-cancel deny, and tenant boundary' AS verification;
