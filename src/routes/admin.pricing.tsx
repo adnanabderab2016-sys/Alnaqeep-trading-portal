@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { logAudit } from "@/lib/audit";
 import {
   BASIS_LABEL, MODE_LABEL, RULE_BASES, RULE_MODES, RULE_SCOPES, SCOPE_LABEL,
-  previewPricing, summarizePreview,
+  canonicalBasePrice, previewPricing, summarizePreview,
   type PricingRule, type PricingTarget, type RuleBasis, type RuleMode, type RuleScope,
 } from "@/lib/pricing/engine";
 import {
@@ -76,7 +76,7 @@ function PricingPage() {
           productId: p.id, name: p.name, sku: p.sku, categoryId: p.category_id ?? null,
           unit: p.unit ?? null,
           // «السعر الأساسي» هو المرجع الوحيد لكل الاحتسابات.
-          base: current.wholesale_wholesale || current.wholesale || current.retail || 0,
+          base: canonicalBasePrice(current),
           cost: null, current, locked,
         };
       });
@@ -404,7 +404,7 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
   const summary = useMemo(() => summarizePreview(lines), [lines]);
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = lines.filter((l) => l.willApply || l.locked);
+    const base = lines.filter((l) => l.willApply || l.locked || l.skipReason === "missing_base");
     return s ? base.filter((l) => l.name.toLowerCase().includes(s) || (l.sku ?? "").toLowerCase().includes(s)) : base;
   }, [lines, q]);
 
@@ -446,12 +446,13 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
           </button>
         </div>
         {ran && (
-          <div className="grid grid-cols-2 md:grid-cols-6 gap-2 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-7 gap-2 text-center">
             <Kpi label="سيُطبَّق" value={summary.willApply} tone="ok" />
             <Kpi label="ارتفاع" value={summary.increases} />
             <Kpi label="انخفاض" value={summary.decreases} />
             <Kpi label="مقفول" value={summary.locked} tone="warn" />
             <Kpi label="بدون تغيير" value={summary.unchanged} />
+            <Kpi label="سعر أساسي مفقود" value={summary.missingBase} tone="warn" />
             <Kpi label="بدون قاعدة" value={summary.noRule} />
           </div>
         )}
@@ -490,7 +491,7 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
                       {l.delta === 0 ? "-" : `${l.delta > 0 ? "+" : ""}${l.delta.toFixed(2)} (${l.deltaPct.toFixed(1)}%)`}
                     </Td>
                     <Td>{l.scope ? SCOPE_LABEL[l.scope] : "-"}</Td>
-                    <Td>{l.locked ? <span className="text-amber-700 font-semibold flex items-center gap-1"><Lock className="w-3 h-3" /> مقفول</span> : "سيُطبَّق"}</Td>
+                    <Td>{l.locked ? <span className="text-amber-700 font-semibold flex items-center gap-1"><Lock className="w-3 h-3" /> مقفول</span> : l.skipReason === "missing_base" ? <span className="text-amber-700 font-semibold">يتطلب سعرًا أساسيًا</span> : l.willApply ? "سيُطبَّق" : "بدون تغيير"}</Td>
                   </tr>
                 ))}
                 {!visible.length && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">لا نتائج للمعاينة</td></tr>}
