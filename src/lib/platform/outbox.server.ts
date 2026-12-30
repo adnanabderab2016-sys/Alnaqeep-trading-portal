@@ -61,12 +61,7 @@ async function acknowledge(
 }
 
 async function recordFailure(eventId: string, error: unknown): Promise<"dead" | "retry"> {
-  const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : "unknown_error";
+  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "unknown_error";
   const { data, error: rpcError } = await supabaseAdmin.rpc("outbox_fail", {
     _id: eventId,
     _error: message.slice(0, 500),
@@ -75,10 +70,7 @@ async function recordFailure(eventId: string, error: unknown): Promise<"dead" | 
   return String(data ?? "retry") === "dead" ? "dead" : "retry";
 }
 
-async function runConsumer(
-  event: OutboxEvent,
-  consumer: string,
-): Promise<Record<string, unknown>> {
+async function runConsumer(event: OutboxEvent, consumer: string): Promise<Record<string, unknown>> {
   if (consumer === "analytics.snapshots") {
     const { error } = await supabaseAdmin.rpc("ai_refresh_snapshots_if_dirty", {
       _force: false,
@@ -97,9 +89,7 @@ async function runConsumer(
         _batch: 500,
       } as never);
       if (error) throw new Error("search_reindex_failed");
-      const row = (Array.isArray(data) ? data[0] : data) as
-        | { remaining?: number }
-        | null;
+      const row = (Array.isArray(data) ? data[0] : data) as { remaining?: number } | null;
       remaining = Number(row?.remaining ?? 0);
       if (remaining <= 0) break;
     }
@@ -179,9 +169,7 @@ export async function recoverStuckEventsWithServiceRole(): Promise<{
 }> {
   const { data, error } = await supabaseAdmin.rpc("outbox_recover_stuck" as never);
   if (error) throw new Error("outbox_recovery_failed");
-  const row = (Array.isArray(data) ? data[0] : data) as
-    | { recovered?: number; dead?: number }
-    | null;
+  const row = (Array.isArray(data) ? data[0] : data) as { recovered?: number; dead?: number } | null;
   return {
     recovered: Number(row?.recovered ?? 0),
     dead: Number(row?.dead ?? 0),
