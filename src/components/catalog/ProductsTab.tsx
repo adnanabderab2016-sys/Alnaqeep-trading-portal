@@ -209,8 +209,10 @@ export function ProductsTab() {
               : { stock: 0, stock_known: false }),
           ...(!id
             ? {
-                is_active: commerciallyReady && Number(r["نشط"] ?? 1) === 1,
-                is_customer_visible: commerciallyReady,
+                // New products remain hidden until a separate publish action
+                // verifies that the stock and all tier prices are committed.
+                is_active: false,
+                is_customer_visible: false,
               }
             : {}),
         };
@@ -404,8 +406,10 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
         name: name.trim(), description: description || null, image_url: image, stock: Number(stock),
         unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured,
         stock_known: stockKnown,
-        is_active: publishable ? (product.is_active ?? true) : false,
-        is_customer_visible: publishable ? (product.is_customer_visible ?? true) : false,
+        // Newly created products stay hidden until the price transaction is complete
+        // and an explicit publish action re-checks stock and every customer tier.
+        is_active: publishable ? (product.is_active ?? false) : false,
+        is_customer_visible: publishable ? (product.is_customer_visible ?? false) : false,
         sku: sku.trim() || null, barcode: barcode.trim() || null,
         low_stock_threshold: Number(lowStock) || 5,
       };
