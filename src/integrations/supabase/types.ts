@@ -2754,6 +2754,7 @@ export type Database = {
           search_norm: string | null
           sku: string | null
           stock: number
+          stock_known: boolean
           stock_baseline: number
           unit: string | null
           updated_at: string
@@ -2777,6 +2778,7 @@ export type Database = {
           search_norm?: string | null
           sku?: string | null
           stock?: number
+          stock_known?: boolean
           stock_baseline?: number
           unit?: string | null
           updated_at?: string
