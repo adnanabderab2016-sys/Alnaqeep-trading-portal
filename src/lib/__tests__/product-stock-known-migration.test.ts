@@ -10,6 +10,14 @@ const orderMigration = readFileSync(
   new URL("20261230011300_require_known_stock_for_orders.sql", migrationRoot),
   "utf8",
 );
+const onyxStockMigration = readFileSync(
+  new URL("20261230011400_harden_verified_onyx_stock_sync.sql", migrationRoot),
+  "utf8",
+);
+const stockTemplate = readFileSync(
+  new URL("../../platform/templates.ts", import.meta.url),
+  "utf8",
+);
 
 describe("known-stock database safeguards", () => {
   it("adds a default-false stock_known marker without assuming old balances are verified", () => {
@@ -18,6 +26,16 @@ describe("known-stock database safeguards", () => {
     );
     expect(stockMigration).toContain("False means unknown, not zero");
     expect(stockMigration).not.toMatch(/UPDATE\s+public\.products/i);
+  });
+
+  it("only marks stock known from complete, explicit warehouse snapshot quantities", () => {
+    expect(onyxStockMigration).toContain("missing_quantity_rows = 0");
+    expect(onyxStockMigration).toContain("stock_known = true");
+    expect(onyxStockMigration).toContain("quantity IS NULL");
+    expect(onyxStockMigration).not.toMatch(/COALESCE\(quantity,\s*0\)/i);
+    expect(stockTemplate).toMatch(
+      /col\("quantity",\s*"الكمية",\s*\["quantity",\s*"الكميه",\s*"الرصيد"\],\s*\{\s*kind:\s*"number",\s*required:\s*true\s*\}\s*\)/,
+    );
   });
 
   it("requires explicitly known stock and positive customer-tier price at order creation", () => {
