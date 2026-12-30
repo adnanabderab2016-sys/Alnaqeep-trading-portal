@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
-  canonicalBasePrice, computePrice, previewPricing, resolveRule, roundTo, summarizePreview,
+  canonicalBasePrice, computePrice, previewPricing, previewPricingCascade, resolveRule, roundTo, summarizePreview,
   type PricingRule, type PricingTarget,
 } from "@/lib/pricing/engine";
 import { EMPLOYEE_ROLES, ROLES, ROLE_PERMISSIONS, employeePermissionMatrix } from "@/lib/registry/permissions";
@@ -103,6 +103,21 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
     expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
       ["wholesale", 11400, true],
       ["retail", 11400, true],
+    ]);
+  });
+
+  it("cascades a changed base price into wholesale and retail rules", () => {
+    const rules = [
+      rule({ id: "base-fixed", tier: "wholesale_wholesale", mode: "fixed", value: 120 }),
+      rule({ id: "wholesale-10", tier: "wholesale", basis: "base", value: 10 }),
+      rule({ id: "retail-20", tier: "retail", basis: "base", value: 20 }),
+    ];
+    const lines = previewPricingCascade(rules, [baseOnlyTarget]);
+
+    expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
+      ["wholesale_wholesale", 120, true],
+      ["wholesale", 132, true],
+      ["retail", 144, true],
     ]);
   });
 
