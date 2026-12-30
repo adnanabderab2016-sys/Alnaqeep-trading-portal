@@ -159,11 +159,12 @@ describe("existing-product stock import guard", () => {
       [
         { sku: "", stock: 10 },
         { sku: "KNOWN-1" },
-        { sku: "KNOWN-2", stock: "غير رقمي" },
-        { sku: "KNOWN-3", stock: -1 },
+        { sku: "KNOWN-2", stock: "   " },
+        { sku: "KNOWN-3", stock: "غير رقمي" },
+        { sku: "KNOWN-4", stock: -1 },
       ],
-      new Set(["KNOWN-1", "KNOWN-2", "KNOWN-3"]),
+      new Set(["KNOWN-1", "KNOWN-2", "KNOWN-3", "KNOWN-4"]),
     );
-    expect(result).toEqual({ invalidRows: 4, unknownSkus: [] });
+    expect(result).toEqual({ invalidRows: 5, unknownSkus: [] });
   });
 });
