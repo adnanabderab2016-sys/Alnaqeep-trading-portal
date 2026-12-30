@@ -11,6 +11,10 @@ DECLARE
   _uid uuid := auth.uid();
   _org text := public.current_org_id();
   _job_row public.import_jobs%ROWTYPE;
+  _snapshot record;
+  _snapshot_condition text;
+  _snapshot_sql text;
+  _snapshot_has_rows boolean;
   _locks_released integer := 0;
 BEGIN
   IF _uid IS NULL OR NOT public.can_run_import(_uid) THEN
@@ -41,6 +45,63 @@ BEGIN
      OR COALESCE(_job_row.resume_cursor, 0) <> 0 THEN
     RAISE EXCEPTION 'import_job_has_committed_progress' USING ERRCODE = '23514';
   END IF;
+
+  -- Older clients updated job counters after the UPSERT in a separate request.
+  -- Snapshot keys are checked against current rows so an old committed chunk
+  -- cannot be cancelled just because its progress update was lost.
+  FOR _snapshot IN
+    SELECT table_name, payload
+    FROM public.import_snapshots
+    WHERE job_id = _job
+      AND organization_id = _org
+  LOOP
+    IF _snapshot.table_name IS DISTINCT FROM _job_row.table_name
+       OR _snapshot.table_name NOT IN (
+         'products', 'categories', 'product_prices',
+         'ai_products_snapshot', 'ai_customers_snapshot',
+         'ai_stock_snapshot', 'ai_sales_snapshot', 'ai_purchases_snapshot',
+         'ai_stock_movements_snapshot', 'ai_supplier_obligations_snapshot',
+         'ai_customer_receivables_snapshot', 'ai_cashiers_snapshot'
+       ) THEN
+      RAISE EXCEPTION 'import_snapshot_table_mismatch' USING ERRCODE = '22023';
+    END IF;
+
+    IF jsonb_typeof(_snapshot.payload->'keys') IS DISTINCT FROM 'array'
+       OR jsonb_typeof(_snapshot.payload->'key_cols') IS DISTINCT FROM 'array' THEN
+      RAISE EXCEPTION 'import_snapshot_keys_invalid' USING ERRCODE = '22023';
+    END IF;
+
+    SELECT string_agg(
+      format('t.%I::text IS NOT DISTINCT FROM (k.value->>%L)', column_name, column_name),
+      ' AND '
+    )
+      INTO _snapshot_condition
+    FROM jsonb_array_elements_text(_snapshot.payload->'key_cols') AS keys(column_name);
+
+    IF _snapshot_condition IS NULL OR _snapshot_condition = '' THEN
+      RAISE EXCEPTION 'import_snapshot_key_missing' USING ERRCODE = '22023';
+    END IF;
+
+    _snapshot_sql := format(
+      'SELECT EXISTS (
+         SELECT 1 FROM public.%I t
+         WHERE t.organization_id = $2
+           AND EXISTS (
+             SELECT 1 FROM jsonb_array_elements($1) k
+             WHERE %s
+           )
+       )',
+      _snapshot.table_name,
+      _snapshot_condition
+    );
+    EXECUTE _snapshot_sql
+      INTO _snapshot_has_rows
+      USING _snapshot.payload->'keys', _org;
+
+    IF _snapshot_has_rows THEN
+      RAISE EXCEPTION 'import_job_may_have_committed_rows' USING ERRCODE = '23514';
+    END IF;
+  END LOOP;
 
   UPDATE public.import_jobs
      SET status = 'cancelled',
