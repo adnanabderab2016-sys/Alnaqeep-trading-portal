@@ -217,13 +217,13 @@ describe("product category hierarchy inference", () => {
     const tampered = {
       ...plan,
       assignments: plan.assignments.map((assignment) =>
-        assignment.sku === "10101010"
-          ? { ...assignment, nodeKey: "group:102" }
-          : assignment,
+        assignment.sku === "10101010" ? { ...assignment, nodeKey: "group:102" } : assignment,
       ),
     };
     expect(
-      validateProductCategoryPlan(tampered, rows).some((error) => error.includes("لا يطابق بادئة التصنيف")),
+      validateProductCategoryPlan(tampered, rows).some((error) =>
+        error.includes("لا يطابق بادئة التصنيف"),
+      ),
     ).toBe(true);
   });
 
