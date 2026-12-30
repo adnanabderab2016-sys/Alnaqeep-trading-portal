@@ -529,6 +529,19 @@ export function detectTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): { template: TemplateDef; score: number } | null {
+  const stockTemplate = templates.find(
+    (template) => template.key === "onyx.stock" && template.status === "active" && template.kind === "import",
+  );
+  if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
+    const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
+    if (stockMapping.sku && stockMapping.stock) {
+      return {
+        template: stockTemplate,
+        score: Object.keys(stockMapping).length / Math.max(stockTemplate.columns.length, 1),
+      };
+    }
+  }
+
   let best: { template: TemplateDef; score: number } | null = null;
   for (const t of templates) {
     if (t.status !== "active" || t.kind !== "import") continue;
@@ -550,6 +563,27 @@ export function buildAutoTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): TemplateDef | null {
+  const stockTemplate = templates.find(
+    (template) => template.key === "onyx.stock" && template.status !== "archived" && template.kind === "import",
+  );
+  if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
+    const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
+    if (stockMapping.sku && stockMapping.stock) {
+      const used = new Set(Object.values(stockMapping));
+      const keyCols = new Set(stockTemplate.columns.filter((column) => column.required).map((column) => column.field));
+      return {
+        ...stockTemplate,
+        key: `${stockTemplate.key}.auto`,
+        name: `كشف تلقائي حسب الأعمدة — ${stockTemplate.name}`,
+        builtIn: false,
+        columns: stockTemplate.columns.map((column) => ({
+          ...column,
+          required: !!column.required && (used.has(column.field) || keyCols.has(column.field)),
+        })),
+      };
+    }
+  }
+
   let best: { template: TemplateDef; matched: number } | null = null;
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
