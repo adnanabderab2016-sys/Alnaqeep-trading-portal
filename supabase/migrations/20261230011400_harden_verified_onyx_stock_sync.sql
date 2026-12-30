@@ -427,6 +427,75 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.rollback_ai_stock_sync(_snapshot_id uuid)
+RETURNS TABLE(restored integer)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  _uid uuid := auth.uid();
+  _org text := public.current_org_id();
+  _changes jsonb;
+  _already timestamptz;
+  _restored integer := 0;
+BEGIN
+  IF _uid IS NULL OR NOT public.is_admin_any(_uid) THEN
+    RAISE EXCEPTION 'unauthorized' USING ERRCODE = '42501';
+  END IF;
+  IF _org IS NULL THEN
+    RAISE EXCEPTION 'organization_not_assigned' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT changes, rolled_back_at
+    INTO _changes, _already
+  FROM public.stock_sync_snapshots
+  WHERE id = _snapshot_id
+    AND organization_id = _org
+  FOR UPDATE;
+
+  IF NOT FOUND OR _changes IS NULL THEN
+    RAISE EXCEPTION 'snapshot_not_found' USING ERRCODE = 'P0002';
+  END IF;
+  IF _already IS NOT NULL THEN
+    RAISE EXCEPTION 'snapshot_already_rolled_back' USING ERRCODE = '23514';
+  END IF;
+
+  UPDATE public.products p
+  SET
+    stock = (c->>'old')::integer,
+    -- Older snapshots predate stock_known. Restore them conservatively as unknown.
+    stock_known = coalesce((c->>'old_stock_known')::boolean, false),
+    updated_at = now()
+  FROM jsonb_array_elements(_changes) c
+  WHERE p.id = (c->>'product_id')::uuid
+    AND p.organization_id = _org;
+
+  GET DIAGNOSTICS _restored = ROW_COUNT;
+
+  UPDATE public.stock_sync_snapshots
+  SET rolled_back_at = now(), rolled_back_by = _uid
+  WHERE id = _snapshot_id
+    AND organization_id = _org;
+
+  INSERT INTO public.audit_logs(actor_id, action, entity, entity_id, meta, organization_id)
+  VALUES(
+    _uid,
+    'ai_stock_sync_rollback',
+    'stock_sync_snapshot',
+    _snapshot_id::text,
+    jsonb_build_object('restored', _restored),
+    _org
+  );
+
+  restored := _restored;
+  RETURN NEXT;
+END;
+$function$;
+
+REVOKE EXECUTE ON FUNCTION public.rollback_ai_stock_sync(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rollback_ai_stock_sync(uuid) TO authenticated, service_role;
+
 REVOKE EXECUTE ON FUNCTION public.preview_ai_stock_sync() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.preview_ai_stock_sync() TO authenticated, service_role;
 
