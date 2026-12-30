@@ -1,4 +1,6 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tier } from "@/hooks/use-auth";
+import type { Database } from "@/integrations/supabase/types";
 import type { ImportJobResult } from "@/lib/import-upsert";
 
 export type ProductPriceRow = {
@@ -66,7 +68,7 @@ export function assertProductPricesPersisted(
 
 /** Verify the persisted values through the caller's authenticated RLS context. */
 export async function verifyProductPricesPersisted(
-  client: any,
+  client: SupabaseClient<Database>,
   expected: ProductPriceRow[],
 ): Promise<void> {
   if (!expected.length) return;
