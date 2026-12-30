@@ -22,6 +22,9 @@ describe("safe stale import cancellation", () => {
     expect(migration).toContain("rows_inserted, 0) <> 0");
     expect(migration).toContain("rows_updated, 0) <> 0");
     expect(migration).toContain("resume_cursor, 0) <> 0");
+    expect(migration).toContain("FROM public.import_snapshots");
+    expect(migration).toContain("import_job_may_have_committed_rows");
+    expect(migration).toContain("t.organization_id = $2");
   });
 
   it("updates status, releases only the matching lock, and records an audit event", () => {
