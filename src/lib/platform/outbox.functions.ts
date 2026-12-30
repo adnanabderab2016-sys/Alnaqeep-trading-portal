@@ -3,17 +3,18 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { QUEUES } from "./queues";
 
-async function requireStaff(context: {
-  supabase: {
-    rpc: (
-      name: string,
-      args?: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: unknown }>;
+async function requireStaff(context: unknown): Promise<void> {
+  const auth = context as unknown as {
+    supabase: {
+      rpc: (
+        name: "is_staff",
+        args: { _user_id: string },
+      ) => Promise<{ data: unknown; error: unknown }>;
+    };
+    userId: string;
   };
-  userId: string;
-}): Promise<void> {
-  const { data, error } = await context.supabase.rpc("is_staff", {
-    _user_id: context.userId,
+  const { data, error } = await auth.supabase.rpc("is_staff", {
+    _user_id: auth.userId,
   });
   if (error || data !== true) throw new Error("forbidden");
 }
