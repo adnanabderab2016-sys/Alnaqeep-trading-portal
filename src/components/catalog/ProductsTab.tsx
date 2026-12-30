@@ -23,8 +23,8 @@ import { runImportJob } from "@/lib/import-upsert";
 
 export interface ProductRow {
   id: string; name: string; description: string | null; image_url: string | null; stock: number;
-  unit: string | null; is_active: boolean; is_featured: boolean; category_id: string | null;
-  sku: string | null; barcode: string | null; low_stock_threshold: number | null;
+  stock_known: boolean; is_active: boolean; is_customer_visible: boolean; is_featured: boolean; category_id: string | null;
+  unit: string | null; sku: string | null; barcode: string | null; low_stock_threshold: number | null;
   product_prices: { tier: Tier; price: number }[];
   categories?: { name: string } | null;
 }
@@ -59,8 +59,8 @@ export function ProductsTab() {
       const thr = p.low_stock_threshold ?? 5;
       if (statusFilter === "active" && !p.is_active) return false;
       if (statusFilter === "inactive" && p.is_active) return false;
-      if (statusFilter === "out" && p.stock > 0) return false;
-      if (statusFilter === "low" && (p.stock > thr || p.stock <= 0)) return false;
+      if (statusFilter === "out" && (!p.stock_known || p.stock > 0)) return false;
+      if (statusFilter === "low" && (!p.stock_known || p.stock > thr || p.stock <= 0)) return false;
       return true;
     });
   }, [products, q, catFilter, statusFilter]);
@@ -90,14 +90,42 @@ export function ProductsTab() {
     toast.success("تم الحذف");
     qc.invalidateQueries({ queryKey: ["admin-products"] });
   };
+  const assertPublishable = async (ids: string[]) => {
+    const { data, error } = await supabase
+      .from("products")
+      .select("id,stock_known,product_prices(tier,price)")
+      .in("id", ids);
+    if (error) throw error;
+    const incomplete = (data ?? []).filter((product) => {
+      const prices = product.product_prices ?? [];
+      const completePrices = ALL_TIERS.every((tier) =>
+        prices.some((price) => price.tier === tier && Number(price.price) > 0),
+      );
+      return !product.stock_known || !completePrices;
+    });
+    if (incomplete.length > 0) {
+      throw new Error("لا يمكن نشر الأصناف قبل اعتماد رصيد المخزون وأسعار البيع للفئات الثلاث.");
+    }
+  };
+
   const toggleActive = async (id: string, is_active: boolean) => {
-    await productsRepo.update(id, { is_active: !is_active });
-    qc.invalidateQueries({ queryKey: ["admin-products"] });
+    try {
+      if (!is_active) await assertPublishable([id]);
+      await productsRepo.update(id, { is_active: !is_active });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+    } catch (e) {
+      toast.error(describeError(e));
+    }
   };
 
   const toggleVisible = async (id: string, is_customer_visible: boolean) => {
-    await productsRepo.update(id, { is_customer_visible: !is_customer_visible });
-    qc.invalidateQueries({ queryKey: ["admin-products"] });
+    try {
+      if (!is_customer_visible) await assertPublishable([id]);
+      await productsRepo.update(id, { is_customer_visible: !is_customer_visible });
+      qc.invalidateQueries({ queryKey: ["admin-products"] });
+    } catch (e) {
+      toast.error(describeError(e));
+    }
   };
 
   const bulkAction = async (kind: "activate" | "deactivate" | "delete" | "feature" | "unfeature" | "show" | "hide") => {
@@ -106,11 +134,17 @@ export function ProductsTab() {
     if (kind === "delete" && !confirm(`حذف ${ids.length} منتج؟ لا يمكن التراجع.`)) return;
     try {
       if (kind === "delete") await productsRepo.removeMany(ids);
-      else if (kind === "activate") await productsRepo.updateMany(ids, { is_active: true });
+      else if (kind === "activate") {
+        await assertPublishable(ids);
+        await productsRepo.updateMany(ids, { is_active: true });
+      }
       else if (kind === "deactivate") await productsRepo.updateMany(ids, { is_active: false });
       else if (kind === "feature") await productsRepo.updateMany(ids, { is_featured: true });
       else if (kind === "unfeature") await productsRepo.updateMany(ids, { is_featured: false });
-      else if (kind === "show") await productsRepo.updateMany(ids, { is_customer_visible: true });
+      else if (kind === "show") {
+        await assertPublishable(ids);
+        await productsRepo.updateMany(ids, { is_customer_visible: true });
+      }
       else await productsRepo.updateMany(ids, { is_customer_visible: false });
     } catch (e) {
       return toast.error(describeError(e));
@@ -244,10 +278,11 @@ export function ProductsTab() {
                   {p.is_featured && <span className="text-[10px] bg-gold text-white px-1.5 py-0.5 rounded">مميز</span>}
                   {!p.is_active && <span className="text-[10px] bg-muted-foreground/20 px-1.5 py-0.5 rounded">موقوف</span>}
                   {p.is_customer_visible === false && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">مخفي للعميل</span>}
-                  {p.stock <= 0 && <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded">نافذ</span>}
-                  {p.stock > 0 && p.stock <= (p.low_stock_threshold ?? 5) && <span className="text-[10px] bg-gold/30 text-gold px-1.5 py-0.5 rounded flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> منخفض</span>}
+                  {!p.stock_known && <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">المخزون غير محدد</span>}
+                  {p.stock_known && p.stock <= 0 && <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded">نافذ</span>}
+                  {p.stock_known && p.stock > 0 && p.stock <= (p.low_stock_threshold ?? 5) && <span className="text-[10px] bg-gold/30 text-gold px-1.5 py-0.5 rounded flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> منخفض</span>}
                 </div>
-                <div className="text-xs text-muted-foreground">{p.categories?.name || "بدون تصنيف"} · مخزون: {p.stock}</div>
+                <div className="text-xs text-muted-foreground">{p.categories?.name || "بدون تصنيف"} · {p.stock_known ? `مخزون: ${p.stock}` : "المخزون غير محدد"}</div>
                 <div className="text-xs mt-1 flex flex-wrap gap-2">
                   {ALL_TIERS.map((t) => {
                     const pr = p.product_prices?.find((x: any) => x.tier === t);
@@ -283,6 +318,7 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
   const [name, setName] = useState(product.name ?? "");
   const [description, setDescription] = useState(product.description ?? "");
   const [stock, setStock] = useState(product.stock ?? 0);
+  const [stockKnown, setStockKnown] = useState(product.stock_known ?? false);
   const [unit, setUnit] = useState(product.unit ?? "قطعة");
   const [categoryId, setCategoryId] = useState<string | null>(product.category_id ?? null);
   const [isFeatured, setIsFeatured] = useState(product.is_featured ?? false);
@@ -319,7 +355,10 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
       let id = product.id;
       const payload = {
         name: name.trim(), description: description || null, image_url: image, stock: Number(stock),
-        unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured, is_active: true,
+        unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured,
+        stock_known: stockKnown,
+        is_active: stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0),
+        is_customer_visible: stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0),
         sku: sku.trim() || null, barcode: barcode.trim() || null,
         low_stock_threshold: Number(lowStock) || 5,
       };
@@ -329,9 +368,13 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
         const created = await productsRepo.create(payload);
         id = created.id;
       }
-      const rows = ALL_TIERS.map((t) => ({ product_id: id!, tier: t, price: Number(prices[t]) || 0 }));
-      await runImportJob({ client: supabase, table: "product_prices", rows, source: "ui", notes: "catalog:product_editor" });
-      toast.success("تم الحفظ");
+      const rows = ALL_TIERS
+        .map((t) => ({ product_id: id!, tier: t, price: Number(prices[t]) || 0 }))
+        .filter((row) => Number.isFinite(row.price) && row.price > 0);
+      if (rows.length) {
+        await runImportJob({ client: supabase, table: "product_prices", rows, source: "ui", notes: "catalog:product_editor" });
+      }
+      toast.success(stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0) ? "تم الحفظ" : "تم الحفظ كمسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث.");
       onSaved();
     } catch (e: any) {
       toast.error(e.message);
@@ -374,7 +417,8 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full min-h-16 rounded-lg border bg-background p-2" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <TextInput label="المخزون" value={String(stock)} onChange={(v) => setStock(Number(v))} type="number" />
+            <TextInput label="المخزون" value={String(stock)} onChange={(v) => { setStock(Number(v)); setStockKnown(true); }} type="number" />
+            {!stockKnown && <p className="text-xs text-amber-700">رصيد المخزون غير محدد؛ إدخال قيمة صريحة سيعتمدها كرصيد معلوم.</p>}
             <TextInput label="الوحدة" value={unit} onChange={setUnit} />
           </div>
           <div className="grid grid-cols-2 gap-3">
