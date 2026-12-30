@@ -506,16 +506,10 @@ function isSemanticallyCompatibleImportTemplate(
 ): boolean {
   if (template.key === "onyx.stock") {
     const mapping = mapHeaders(template, headers, learned).map;
-    return (
-      hasAnyHeader(headers, STOCK_BALANCE_HEADERS) &&
-      Object.values(mapping).includes("stock")
-    );
+    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && Object.values(mapping).includes("stock");
   }
   if (template.key === "onyx.movements") {
-    return (
-      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) &&
-      hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
-    );
+    return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
   }
   if (template.key === "onyx.stock.warehouse") {
     return hasAnyHeader(headers, WAREHOUSE_HEADERS);
@@ -531,9 +525,7 @@ export function detectTemplate(
 ): { template: TemplateDef; score: number } | null {
   const stockTemplate = templates.find(
     (template) =>
-      template.key === "onyx.stock" &&
-      template.status === "active" &&
-      template.kind === "import",
+      template.key === "onyx.stock" && template.status === "active" && template.kind === "import",
   );
   if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
     const stockMapping = mapHeaders(stockTemplate, headers, learned);
@@ -573,9 +565,7 @@ export function buildAutoTemplate(
 ): TemplateDef | null {
   const stockTemplate = templates.find(
     (template) =>
-      template.key === "onyx.stock" &&
-      template.status !== "archived" &&
-      template.kind === "import",
+      template.key === "onyx.stock" && template.status !== "archived" && template.kind === "import",
   );
   if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
     const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
