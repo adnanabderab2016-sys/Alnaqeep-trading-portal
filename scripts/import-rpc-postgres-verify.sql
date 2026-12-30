@@ -285,6 +285,30 @@ BEGIN
     RAISE EXCEPTION 'organization_category_name_index_missing';
   END IF;
 
+  -- The previous legacy-cancellation assertion intentionally leaves its
+  -- category lock in place; remove that verified fixture lock before creating
+  -- a fresh running category-import job for the name-scope assertions.
+  DELETE FROM public.import_locks
+  WHERE job_id = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, user_id
+  ) VALUES (
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'default',
+    'categories',
+    'running',
+    'apply',
+    '11111111-1111-4111-8111-111111111111'
+  );
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'default',
+    'categories',
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
   -- The import RPC supplies organization_id from the authenticated context.
   -- The same category name must coexist in two organizations and stay
   -- idempotent when re-imported inside either organization.
@@ -306,6 +330,24 @@ BEGIN
     RAISE EXCEPTION 'tenant_category_name_retry_not_idempotent: %', _result;
   END IF;
 
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, user_id
+  ) VALUES (
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    'other-org',
+    'categories',
+    'running',
+    'apply',
+    '11111111-1111-4111-8111-111111111111'
+  );
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'other-org',
+    'categories',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
   PERFORM set_config('app.test_org', 'other-org', true);
   _result := public.import_upsert_chunk(
     'categories',
@@ -324,6 +366,11 @@ BEGIN
     RAISE EXCEPTION 'same_name_not_persisted_once_per_organization';
   END IF;
   PERFORM set_config('app.test_org', 'default', true);
+  DELETE FROM public.import_locks
+  WHERE job_id IN (
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd',
+    'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee'
+  );
 END;
 $$;
 
