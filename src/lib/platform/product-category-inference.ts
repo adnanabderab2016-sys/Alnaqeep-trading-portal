@@ -142,7 +142,11 @@ function parseSynonyms(value: string): Map<string, SynonymEntry> {
 function skuDigits(value: unknown): string {
   const normalized = String(value ?? "")
     .normalize("NFKC")
-    .replace(/[٠-٩۰-۹]/g, (digit) => ARABIC_DIGITS[digit] ?? digit);
+    .replace(/[٠-٩۰-۹]/g, (digit) => ARABIC_DIGITS[digit] ?? digit)
+    .trim();
+  // Accept numeric identifiers with harmless separators only; never infer a
+  // category from the numeric fragment of an alphanumeric product code.
+  if (!normalized || !/^[0-9\\s._/-]+$/.test(normalized)) return "";
   return normalized.replace(/[^0-9]/g, "");
 }
 

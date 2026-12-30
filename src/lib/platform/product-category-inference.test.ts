@@ -85,6 +85,13 @@ describe("product category hierarchy inference", () => {
     expect(persian.nodes.some((node) => node.skuPrefix === "101")).toBe(true);
   });
 
+  it("does not infer a numeric prefix from an alphanumeric SKU", () => {
+    const plan = buildProductCategoryPlan([{ sku: "A-10101010", name: "قمح فاخر" }]);
+    expect(plan.assignments).toEqual([]);
+    expect(plan.nodes).toEqual([]);
+    expect(plan.rowsWithoutSku).toBe(1);
+  });
+
   it("keeps explicit categories out of inferred assignments", () => {
     const plan = buildProductCategoryPlan([
       { sku: "70101001", name: "قمح 50 ك", category: "حبوب" },
