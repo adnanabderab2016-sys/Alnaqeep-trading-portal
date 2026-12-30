@@ -124,9 +124,10 @@ export function MappingReview({
 
       {plan.fields.some((field) => field.field.startsWith("price_")) && (
         <p className="text-[11px] text-amber-700">
-          <span className="block">عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة.</span>
-          <span className="block">اختر السعر الأساسي أو سعر الجملة أو سعر التجزئة.</span>
-          <span className="block">لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.</span>
+          <span className="block">العمود العام «السعر» يُربط تلقائيًا بالسعر الأساسي.</span>
+          <span className="block">السعر الأساسي هو مرجع الفئات الثلاث؛ لا تُنشأ أسعار جملة أو تجزئة مستقلة من ملف واحد.</span>
+          <span className="block">لإنشاء أسعار مختلفة، عرّف قاعدة واعتمدها من محرك التسعير.</span>
+          <span className="block">يمكنك ربط الأعمدة المسماة صراحةً بسعر الجملة أو التجزئة عند استيراد أسعار مستقلة فعلية.</span>
         </p>
       )}
       <p className="text-[11px] text-muted-foreground">

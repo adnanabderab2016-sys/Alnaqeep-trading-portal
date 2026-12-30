@@ -26,15 +26,25 @@ describe("قاموس الحقول الرسمي", () => {
     const { map, unmatched } = mapHeaders(stock, headers);
     expect(map["رقم الصنف"]).toBe("sku");
     expect(map["الرصيد"]).toBe("stock");
-    expect(map["السعر"]).toBeUndefined();
-    expect(unmatched).toContain("السعر");
+    const priceTemplate = withProductPriceTierColumns(stock);
+    const priceMapping = mapHeaders(priceTemplate, headers).map;
+    expect(priceMapping["السعر"]).toBe("price_wholesale_wholesale");
+    expect(unmatched).not.toContain("السعر");
 
     const mapped = applyTemplate(
-      stock,
+      priceTemplate,
       { "رقم الصنف": "A-114", السعر: "١١٤٠٠" },
-      { "رقم الصنف": "sku", السعر: "price_wholesale" },
+      priceMapping,
     );
-    expect(mapped.price_wholesale).toBe(11400);
+    expect(mapped.price_wholesale_wholesale).toBe(11400);
+    expect(mapped.price_wholesale).toBeUndefined();
+    expect(mapped.price_retail).toBeUndefined();
+
+    const explicitlyTiered = mapHeaders(priceTemplate, [
+      "رقم الصنف", "سعر الجملة", "سعر التجزئة",
+    ]).map;
+    expect(explicitlyTiered["سعر الجملة"]).toBe("price_wholesale");
+    expect(explicitlyTiered["سعر التجزئة"]).toBe("price_retail");
   });
 
   it("adds the three price choices to legacy product stock templates and maps 11,400 only to the selected tier", () => {

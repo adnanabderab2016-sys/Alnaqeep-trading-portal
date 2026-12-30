@@ -281,7 +281,13 @@ export function withProductPriceTierColumns(template: TemplateDef): TemplateDef 
     {
       field: "price_wholesale_wholesale",
       label: "السعر الأساسي",
-      aliases: ["السعر الأساسي", "سعر الأساس", "جملة الجملة", "base price", "basic price"],
+      aliases: [
+        "السعر الأساسي", "سعر الأساس", "جملة الجملة", "base price", "basic price",
+        // Generic price columns always enter as the base price. Customer-tier
+        // differences are created only through the Pricing Engine rules.
+        "السعر", "سعر البيع", "سعر الوحدة", "سعر الصنف",
+        "price", "unit price", "selling price", "sale price", "sell price",
+      ],
       kind: "number",
     },
     {
@@ -298,17 +304,21 @@ export function withProductPriceTierColumns(template: TemplateDef): TemplateDef 
     },
   ];
 
-  const existing = new Set(template.columns.map((column) => column.field));
-  const missing = additions.filter((column) => !existing.has(column.field));
-  if (!missing.length) return template;
+  const byField = new Map(template.columns.map((column) => [column.field, column]));
+  const columns = template.columns.map((column) => {
+    if (column.field !== "price_wholesale_wholesale") return column;
+    const base = additions[0]!;
+    const aliases = [...new Set([...(column.aliases ?? []), ...base.aliases])];
+    return { ...column, aliases, kind: column.kind ?? "number" as const };
+  });
 
-  return {
-    ...template,
-    columns: [
-      ...template.columns,
-      ...missing.map((column) => ({ ...column, aliases: [...column.aliases] })),
-    ],
-  };
+  for (const addition of additions) {
+    if (!byField.has(addition.field)) {
+      columns.push({ ...addition, aliases: [...addition.aliases] });
+    }
+  }
+
+  return { ...template, columns };
 }
 
 export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {

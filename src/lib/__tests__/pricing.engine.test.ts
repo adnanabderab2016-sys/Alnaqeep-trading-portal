@@ -60,6 +60,50 @@ describe("محرك التسعير — الاحتساب", () => {
   });
 });
 
+describe("محرك التسعير — السعر الأساسي للفئات", () => {
+  const baseOnlyTarget: PricingTarget = {
+    productId: "p-base",
+    name: "مكرونة",
+    sku: "10101010",
+    categoryId: null,
+    unit: "كرتون",
+    base: 11400,
+    cost: null,
+    current: { wholesale_wholesale: 11400, wholesale: 0, retail: 0 },
+    locked: {},
+  };
+
+  it("uses the imported base price as the fallback for wholesale and retail", () => {
+    const lines = previewPricing(
+      [],
+      [baseOnlyTarget],
+      ["wholesale", "retail"],
+      { fallbackToBase: true },
+    );
+    expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
+      ["wholesale", 11400, true],
+      ["retail", 11400, true],
+    ]);
+  });
+
+  it("calculates differentiated customer tiers only from explicit pricing rules", () => {
+    const rules = [
+      rule({ id: "wholesale-10", tier: "wholesale", basis: "base", value: 10 }),
+      rule({ id: "retail-20", tier: "retail", basis: "base", value: 20 }),
+    ];
+    const lines = previewPricing(
+      rules,
+      [baseOnlyTarget],
+      ["wholesale", "retail"],
+      { fallbackToBase: true },
+    );
+    expect(lines.map((line) => [line.tier, line.nextPrice, line.ruleId])).toEqual([
+      ["wholesale", 12540, "wholesale-10"],
+      ["retail", 13680, "retail-20"],
+    ]);
+  });
+});
+
 describe("محرك التسعير — المعاينة والقفل", () => {
   const rules = [rule({ id: "d", scope: "default", tier: "wholesale", value: 10 }),
                  rule({ id: "dr", scope: "default", tier: "retail", value: 50 })];

@@ -27,8 +27,9 @@ const PRICE_SOURCE_FIELDS: ReadonlyArray<{
 ];
 
 /**
- * Extract only explicitly mapped tier prices. A single generic source price
- * must be assigned to one of the three tier fields in the mapping screen.
+ * Persist only explicitly mapped price rows. A generic source column named
+ * "السعر" is mapped to the base tier (wholesale_wholesale); wholesale/retail
+ * are derived later by the Pricing Engine, never copied from a single source value.
  */
 export function buildProductPriceInputs(
   rows: readonly Record<string, unknown>[],
