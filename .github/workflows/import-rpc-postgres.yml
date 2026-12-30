@@ -11,6 +11,8 @@ on:
       - "supabase/migrations/20261230011800_add_sku_category_identity.sql"
       - "supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql"
       - "supabase/migrations/20261230012000_scope_category_name_uniqueness.sql"
+      - "supabase/migrations/20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql"
+      - "scripts/tenant-security-postgres.sql"
       - "scripts/import-rpc-postgres-*.sql"
       - "scripts/customer-order-pricing-postgres.sql"
       - ".github/workflows/import-rpc-postgres.yml"
@@ -128,3 +130,6 @@ jobs:
 
       - name: Verify customer order base-price fallback and tier overrides
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/customer-order-pricing-postgres.sql
+
+      - name: Verify tenant-scoped device, profile repair and health RPCs
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/tenant-security-postgres.sql
