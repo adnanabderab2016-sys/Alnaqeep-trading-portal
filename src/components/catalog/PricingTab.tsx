@@ -19,6 +19,7 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
+import { assertImportJobFullyWritten, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
 /* ============================ PRICING & STOCK TAB ============================ */
 
 type PriceRow = { id: string; name: string; sku: string | null; barcode: string | null; category: string; stock: number; prices: Record<Tier, number> };
@@ -80,7 +81,9 @@ export function PricingTab() {
     const changed = rows.filter((r) => dirty.has(r.id));
     const payload = changed.flatMap((r) => ALL_TIERS.map((t) => ({ product_id: r.id, tier: t, price: Number(r.prices[t]) || 0 })));
     try {
-      await runImportJob({ client: supabase, table: "product_prices", rows: payload, source: "ui", notes: "pricing:bulk_save" });
+      const result = await runImportJob({ client: supabase, table: "product_prices", rows: payload, source: "ui", notes: "pricing:bulk_save", strict: true });
+      assertImportJobFullyWritten(result, payload.length, "حفظ التسعيرات");
+      await verifyProductPricesPersisted(supabase, payload);
     } catch (err: any) { setBusy(false); return toast.error(err?.message ?? String(err)); }
     for (const r of changed) {
       try { await productsRepo.setStock(r.id, r.stock); }
@@ -138,7 +141,9 @@ export function PricingTab() {
         matched++;
       }
       if (!matched) { toast.error("لم تتم مطابقة أي منتج"); setBusy(false); return; }
-      await runImportJob({ client: supabase, table: "product_prices", rows: updates, source: "ui", notes: "pricing:excel_import" });
+      const result = await runImportJob({ client: supabase, table: "product_prices", rows: updates, source: "ui", notes: "pricing:excel_import", strict: true });
+      assertImportJobFullyWritten(result, updates.length, "استيراد التسعيرات");
+      await verifyProductPricesPersisted(supabase, updates);
       for (const s of stockUpdates) await productsRepo.setStock(s.id, s.stock);
       await logAudit("pricing_import", "product_prices", undefined, { count: matched });
       setRows(newRows); setDirty(new Set());
