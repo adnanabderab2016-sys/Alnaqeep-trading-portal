@@ -111,9 +111,7 @@ describe("قالب أرصدة المخزون", () => {
 
   it("يرفض صفوف الأصناف الجديدة التي تفتقد الاسم أو الوحدة أو الرصيد", () => {
     const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
-    const rawRows = [
-      { "رقم الصنف": 10101003, "اسم الصنف": "قمح", الوحدة: "", الرصيد: "" },
-    ];
+    const rawRows = [{ "رقم الصنف": 10101003, "اسم الصنف": "قمح", الوحدة: "", الرصيد: "" }];
     const headers = Object.keys(rawRows[0]!);
     const sandbox = runSandbox({
       template,
