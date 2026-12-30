@@ -78,5 +78,10 @@ export function stageUnsafeNewProducts(
     return withStockKnowledge;
   });
 
-  return { rows: result, stagedSkus, readyToPublishSkus, stockKnownCount };
+  return {
+    rows: result,
+    stagedSkus: Array.from(new Set(stagedSkus)),
+    readyToPublishSkus: Array.from(new Set(readyToPublishSkus)),
+    stockKnownCount,
+  };
 }
