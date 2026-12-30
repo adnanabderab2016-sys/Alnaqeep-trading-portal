@@ -58,11 +58,11 @@ export function applyDuplicatePolicy(
   keyCols: readonly string[],
   policy: DuplicatePolicy,
 ): {
-    rows: Record<string, unknown>[];
-    duplicates: number;
-    pending: Record<string, unknown>[];
-    rejected: SandboxRejection[];
-  } {
+  rows: Record<string, unknown>[];
+  duplicates: number;
+  pending: Record<string, unknown>[];
+  rejected: SandboxRejection[];
+} {
   if (!keyCols.length) return { rows: [...rows], duplicates: 0, pending: [], rejected: [] };
   const map = new Map<string, { row: Record<string, unknown>; index: number }>();
   const pending: Record<string, unknown>[] = [];
