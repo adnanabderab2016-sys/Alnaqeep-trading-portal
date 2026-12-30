@@ -19,6 +19,7 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
+import { assertImportJobFullyWritten, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
 /* ============================ PRODUCTS TAB ============================ */
 
 export interface ProductRow {
@@ -360,6 +361,7 @@ export function ProductsTab() {
 }
 
 function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<ProductRow>; cats: any[]; onClose: () => void; onSaved: () => void }) {
+  const [savedProductId, setSavedProductId] = useState<string | null>(product.id ?? null);
   const [name, setName] = useState(product.name ?? "");
   const [description, setDescription] = useState(product.description ?? "");
   const [stock, setStock] = useState(product.stock ?? 0);
@@ -397,7 +399,7 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
     if (!name.trim()) return toast.error("أدخل اسم المنتج");
     setBusy(true);
     try {
-      let id = product.id;
+      let id = savedProductId;
       const completePriceSet = ALL_TIERS.every(
         (tier) => Number.isFinite(Number(prices[tier])) && Number(prices[tier]) > 0,
       );
@@ -418,14 +420,24 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
       } else {
         const created = await productsRepo.create(payload);
         id = created.id;
+        setSavedProductId(id);
       }
       const rows = ALL_TIERS
         .map((t) => ({ product_id: id!, tier: t, price: Number(prices[t]) || 0 }))
         .filter((row) => Number.isFinite(row.price) && row.price > 0);
       if (rows.length) {
-        await runImportJob({ client: supabase, table: "product_prices", rows, source: "ui", notes: "catalog:product_editor" });
+        const result = await runImportJob({
+          client: supabase,
+          table: "product_prices",
+          rows,
+          source: "ui",
+          notes: "catalog:product_editor",
+          strict: true,
+        });
+        assertImportJobFullyWritten(result, rows.length, "حفظ أسعار الصنف");
+        await verifyProductPricesPersisted(supabase, rows);
       }
-      toast.success(stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0) ? "تم الحفظ" : "تم الحفظ كمسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث.");
+      toast.success(stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0) ? "تم حفظ الصنف وأسعاره والتحقق منها" : "تم حفظ الصنف كمسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث.");
       onSaved();
     } catch (e: any) {
       toast.error(e.message);
