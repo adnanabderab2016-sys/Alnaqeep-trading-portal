@@ -24,6 +24,16 @@ export interface TemplateColumn {
   kind?: "text" | "number" | "date";
 }
 
+/** القالب الأساسي وقالب الكشف التلقائي كلاهما مسار تحديث أرصدة فقط. */
+export function isStockBalanceTemplate(
+  template: Pick<TemplateDef, "key" | "targetTable">,
+): boolean {
+  return (
+    template.targetTable === "products" &&
+    (template.key === "onyx.stock" || template.key === "onyx.stock.auto")
+  );
+}
+
 export interface TemplateDef {
   key: string;
   version: number;
