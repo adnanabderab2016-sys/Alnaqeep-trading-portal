@@ -584,7 +584,9 @@ export function buildProductCategoryPlan(
         : exactPath.parent_id === null;
       if (!parentMatches) {
         planErrors.push(
-          "التصنيف " + bucket.prefix + " موجود مسبقًا تحت مجموعة أب مختلفة؛ أوقفنا الاعتماد لحماية ربط الأصناف.",
+          "التصنيف " +
+            bucket.prefix +
+            " موجود مسبقًا تحت مجموعة أب مختلفة؛ أوقفنا الاعتماد لحماية ربط الأصناف.",
         );
       }
     }
