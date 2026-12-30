@@ -287,3 +287,17 @@ No Production deployment, PR merge, production database write, invented price/st
 - Vercel project still reports `live=false`; latest READY deployments are Preview (`target=null`). A free-tier `build-rate-limit` failure was observed; no paid upgrade or Production promotion was done.
 - Remaining launch blockers: cancel/close the stale import safely and release its lock; apply/test all migrations on a disposable non-production database; restore real inventory and customer-tier pricing; tenant A/B allow/deny evidence; recovery drill to a separate database; individual SECURITY DEFINER review; enable leaked-password protection; authenticated browser acceptance after the Safe Browsing warning is resolved.
 - No Production deployment, PR merge, database migration application, live Onyx integration, paid service, custom-domain purchase, or real-owner login to Preview was performed.
+
+
+## Final continuation — Onyx unknown-quantity handling and handoff synchronization (2026-12-30)
+
+- Latest application source before this documentation-only synchronization: `496e9f7ce715a0b25469e3084e926096e4fc1822`.
+- Added `src/lib/platform/stock-reconcile.ts` behavior: if any warehouse row for an SKU has an absent/non-numeric quantity, that SKU is marked incomplete and is not partially summed or reconciled. A numeric balance equal to the current stored value is still treated as an update if `stock_known` is false.
+- Updated Onyx warehouse stock template to require an explicit quantity. Added an import-service guard so an older stored template cannot bypass the required quantity. Updated the preview UI to show a missing quantity as «غير محدد», never as zero.
+- Added `src/lib/platform/stock-reconcile.test.ts` plus assertions for the Onyx migration and import template. The Onyx SQL migration does not coalesce missing quantity to zero; it only marks matched products `stock_known=true` when all latest per-warehouse quantities are present.
+- Latest CI run on the code SHA `496e9f7ce715a0b25469e3084e926096e4fc1822` was `52655371601`, PENDING at the last read. Do not infer test, lint, or build success from any earlier SHA. The documentation updates create a newer final branch SHA which must receive its own completed CI result.
+- Latest Vercel check on the code SHA failed with `build-rate-limit`; no paid upgrade was made. Most recent READY Preview known at that time was on older SHA `cd33cc00add672f311984c02a6a9a1dc721c3d4a` with `target=null`. Vercel project remains `live=false`.
+- Direct read-only Supabase counts reconfirmed products=1, categories=0, product_prices=0, orders=0, profiles=1. Import job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` still `running`, 534 rows read, 0 inserted/updated, cursor=0, and still holds the `products` lock. No DB mutation was attempted.
+- Security Advisor still reports 44 authenticated-executable SECURITY DEFINER functions and leaked-password protection disabled. Continue individual review; do not revoke all functions.
+- `docs/execution/ACTIVE_HANDOFF.md` is now the current operational handoff. The acceptance matrix `docs/bolt-source-reconciliation/REMAINING_SCREEN_ACCEPTANCE_MATRIX_2026-10-22.csv` remains absent.
+- No database migration was applied, no production row was inserted or updated, no production deploy/merge/domain change was made, and no paid service was used.
