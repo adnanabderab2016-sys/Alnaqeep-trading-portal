@@ -621,3 +621,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - Tests added for semantic template selection, DQS-only human approval, stock-only SKU/quantity validation, and real INSERT payload/deduplication. New targets were appended to the existing focused-lint list without deleting prior coverage.
 - **Verification status:** these changes have not yet passed CI on the new exact head. Do not treat the older PR #3 TypeScript/unit/focused-lint/build results as evidence for this SHA. Next step is to open a replacement PR against `security/supabase-definer-execution` and inspect the resulting exact-SHA workflow checks. Repository-wide lint remains a known failing legacy gate until revalidated.
 - No Supabase production DDL/DML, business-data import, Vercel deployment, production promotion, payment/inventory mutation, or paid service was performed.
+
+
+## 2026-12-31 — PR #9 first CI failure remediation
+
+- First exact-head run [#52851337645](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52851337645) on `f17323bc343760a8f65a78eea570c604e79da3ca`: config/independence **PASS**, recovery/admin runtime contracts **PASS**, TypeScript **PASS**, build **PASS**. Unit/integration reported 361 passed and 1 failed because `src/lib/__tests__/universal-import.test.ts` still expected stock template version 4 after the deliberate version 5 behavior change. Focused lint reported 42 Prettier-only findings in newly introduced/modified files. Repository-wide lint was skipped by workflow fail-fast after unit test failure.
+- Corrected the stale assertion to expect version 5; no product behavior was changed to satisfy the test.
+- Reformatted `admin-order-events.ts`, its tests, `sandbox-approval.test.ts`, `templates.test.ts`, the appended stock-safety tests, and the semantic template guard in `templates.ts`. No lint suppression, target removal, or existing coverage deletion was used.
+- Remediation commits on the same PR branch: `ff72128637a0964fc13a37f861fdde0051c32eda`, `520f368b7185d545634a98c8ed6421e4529e6f2f`, `a11440f6d451f4e544026b2618644420937090c2`, `fd78298e9a1b14ac1019ffab1d32590edd016685`, `8bd11a3c0d3e37e91085112467c2f6b9e6f41d80`, `c0bf7c6173542c0bcedf0320fec3af73e1d4441b`, and `8195ae375ca5269d6a49d925b15f27879e45d7b0`.
+- The two intermediate workflow attempts were cancelled by subsequent pushes. Latest branch head before this checkpoint append: `8195ae375ca5269d6a49d925b15f27879e45d7b0`. Awaiting a new exact-SHA run; prior failures remain recorded and are not marked passed until a replacement run completes.
+- PR #9 remains OPEN and unmerged to integration; `main` remains unchanged. No Supabase DDL/DML, import, Vercel deployment, or production promotion was performed.
