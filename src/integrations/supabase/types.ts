@@ -935,6 +935,8 @@ export type Database = {
           organization_id: string
           parent_id: string | null
           sort_order: number
+          sku_category_key: string | null
+          sku_prefix: string | null
         }
         Insert: {
           created_at?: string
@@ -944,6 +946,8 @@ export type Database = {
           organization_id?: string
           parent_id?: string | null
           sort_order?: number
+          sku_category_key?: string | null
+          sku_prefix?: string | null
         }
         Update: {
           created_at?: string
@@ -953,6 +957,8 @@ export type Database = {
           organization_id?: string
           parent_id?: string | null
           sort_order?: number
+          sku_category_key?: string | null
+          sku_prefix?: string | null
         }
         Relationships: [
           {

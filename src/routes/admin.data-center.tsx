@@ -5,11 +5,16 @@
  * `@/lib/platform`. مهمتها العرض والتحكم فقط.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MappingReview } from "@/components/import/MappingReview";
 import { ImportPreviewTable } from "@/components/import/ImportPreviewTable";
+import { ProductCategoryPreview } from "@/components/import/ProductCategoryPreview";
+import {
+  validateProductCategoryPlan,
+  type ProductCategoryPlan,
+} from "@/lib/platform/product-category-inference";
 import { rememberMappings } from "@/lib/platform/mapping-memory";
 import {
   Database, Upload, FileSpreadsheet, ShieldCheck, Layers, Gauge, Play, CheckCircle2,
@@ -128,6 +133,10 @@ function ImportTab() {
   const [dupAction, setDupAction] = useState<DuplicateAction>("new_version");
   const [humanApproved, setHumanApproved] = useState(false);
   const [upload, setUpload] = useState<string>("");
+  const [categoryPlan, setCategoryPlan] = useState<ProductCategoryPlan | null>(null);
+  const onCategoryPlanChange = useCallback((plan: ProductCategoryPlan | null) => {
+    setCategoryPlan(plan);
+  }, []);
 
   const { data: templates = [] } = useQuery({
     queryKey: ["platform", "templates", "effective"],
@@ -136,9 +145,11 @@ function ImportTab() {
   });
 
   useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
+  const categoryPlanReady = sandbox?.template.targetTable !== "products"
+    || (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
-    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read");
+    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setCategoryPlan(null); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read");
     if (fileRef.current) fileRef.current.value = "";
   };
 
@@ -162,7 +173,7 @@ function ImportTab() {
       } catch (e) {
         setUpload("تعذّر الرفع القابل للاستئناف — سيُعالج الملف محليًا.");
       }
-      setFile(f); setParsed(p); setSandbox(null); setPreview(null); setPlan(null); setMapping({});
+      setFile(f); setParsed(p); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setCategoryPlan(null);
       const t = (templateKey ? templates.find((x) => x.key === templateKey) : undefined)
         ?? detectTemplate(templates, p.headers)?.template
         ?? buildAutoTemplate(templates, p.headers) ?? undefined;
@@ -185,6 +196,7 @@ function ImportTab() {
     if (!parsed) return;
     setBusy(true);
     setPhase("validate");
+    setCategoryPlan(null);
     try {
       const res = validateImport({
         parsed, templates, config,
@@ -209,6 +221,17 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
+    if (sandbox.template.targetTable === "products") {
+      if (!categoryPlan) {
+        toast.error("انتظر اكتمال معاينة التصنيف التلقائي قبل الاعتماد.");
+        return;
+      }
+      const categoryErrors = validateProductCategoryPlan(categoryPlan, sandbox.rows);
+      if (categoryErrors.length) {
+        toast.error(categoryErrors[0]!);
+        return;
+      }
+    }
     setBusy(true);
     setPhase("write");
     setPaused(false);
@@ -220,6 +243,7 @@ function ImportTab() {
       const { data: u } = await supabase.auth.getUser();
       const res = await applyImport({
         sandbox, parsed, config, file, dryRun,
+        productCategoryPlan: sandbox.template.targetTable === "products" ? categoryPlan ?? undefined : undefined,
         duplicateAction: dupAction,
         humanApproved,
         userId: u.user?.id ?? null,
@@ -411,6 +435,13 @@ function ImportTab() {
               )}
             </Card>
 
+            {sandbox.template.targetTable === "products" && (
+              <ProductCategoryPreview
+                rows={sandbox.rows}
+                onPlanChange={onCategoryPlanChange}
+              />
+            )}
+
             <Card title="المعاينة والاعتماد — البيانات الفعلية" icon={<FileSpreadsheet className="w-4 h-4" />}>
               {preview ? (
                 <ImportPreviewTable preview={preview} />
@@ -419,14 +450,14 @@ function ImportTab() {
               )}
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
-                  disabled={busy}
+                  disabled={busy || !categoryPlanReady}
                   onClick={() => void apply(true)}
                   className="h-10 px-4 rounded-lg border font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !sandbox.canApply}
+                  disabled={busy || !sandbox.canApply || !categoryPlanReady}
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >

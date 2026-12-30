@@ -36,6 +36,11 @@ import { sha256File } from "./resumable-upload";
 import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
 import { stageUnsafeNewProducts } from "./product-import-safety";
 import {
+  categoryIdentityKey,
+  validateProductCategoryPlan,
+  type ProductCategoryPlan,
+} from "./product-category-inference";
+import {
   assertImportJobFullyWritten,
   buildProductPriceInputs,
   resolveProductPriceInputs,
@@ -221,6 +226,8 @@ export interface ApplyOptions {
   /** إعادة محاولة الشرائح الفاشلة فقط. */
   retryOffsets?: number[];
   onProgress?: (p: ImportProgress) => void;
+  /** Reviewed SKU-prefix category plan; persisted only after explicit approval. */
+  productCategoryPlan?: ProductCategoryPlan;
 }
 
 export interface ApplyResult {
@@ -254,6 +261,12 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
   if (!dryRun && !sandbox.canApply && !(opts.humanApproved && sandbox.dqs.requiresHumanReview && sandbox.blockers.length === 1)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
+  }
+  if (sandbox.template.targetTable === "products" && opts.productCategoryPlan) {
+    const categoryErrors = validateProductCategoryPlan(opts.productCategoryPlan, sandbox.rows);
+    if (categoryErrors.length) {
+      throw new ImportPlatformError("product_category_review_required", categoryErrors[0]!);
+    }
   }
 
   // ---- بوابة خادمية إلزامية قبل أي كتابة: DQS + كشف تكرار SHA-256 ----------
@@ -386,28 +399,175 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     stockKnownProductCount = safety.stockKnownCount;
     readyProductSkus = safety.readyToPublishSkus;
 
-    const names = Array.from(
-      new Set(rowsToWrite.map((r) => String(r.category ?? "").trim()).filter(Boolean)),
+    const explicitCategoryNames = Array.from(
+      new Set(rowsToWrite.map((row) => String(row.category ?? "").trim()).filter(Boolean)),
     );
-    if (names.length && !dryRun) {
+    if (explicitCategoryNames.length && !dryRun) {
       await runImportJob({
         client: supabase,
         table: "categories",
-        rows: names.map((name) => ({ name })),
+        rows: explicitCategoryNames.map((name) => ({ name })),
         userId: userId ?? null,
         source,
-        notes: `تصنيفات مستوردة مع ${parsed.fileName}`,
+        notes: `تصنيفات صريحة مستوردة مع ${parsed.fileName}`,
       });
     }
-    const { data: cats, error: categoriesError } = await supabase.from("categories").select("id,name");
+
+    const { data: categoriesData, error: categoriesError } = await supabase
+      .from("categories")
+      .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key");
     if (categoriesError) {
-      throw new ImportPlatformError("category_lookup_failed", "تعذر ربط تصنيفات الأصناف؛ أُوقف الاستيراد قبل كتابة المنتجات.");
+      throw new ImportPlatformError(
+        "category_lookup_failed",
+        "تعذر قراءة التصنيفات الحالية؛ أُوقف الاستيراد قبل كتابة المنتجات.",
+      );
     }
-    const catMap = new Map((cats ?? []).map((c: any) => [String(c.name).trim(), c.id]));
-    rowsToWrite = rowsToWrite.map((r) => {
-      const { category, price_wholesale_wholesale, price_wholesale, price_retail, ...rest } = r;
-      const cat = String(category ?? "").trim();
-      return { ...rest, ...(cat ? { category_id: catMap.get(cat) ?? null } : {}) };
+    const categories = (categoriesData ?? []).map((category) => ({
+      id: category.id,
+      name: category.name,
+      parent_id: category.parent_id,
+      sort_order: category.sort_order,
+      sku_prefix: category.sku_prefix,
+      sku_category_key: category.sku_category_key,
+    }));
+    const categoryIdsByName = new Map(categories.map((category) => [String(category.name).trim(), category.id]));
+    const inferredPlan = opts.productCategoryPlan?.enabled ? opts.productCategoryPlan : null;
+    const inferredCategoryIds = new Map<string, string>();
+
+    if (inferredPlan) {
+      for (const node of inferredPlan.nodes) {
+        const parentId = node.parentKey ? inferredCategoryIds.get(node.parentKey) ?? null : null;
+        if (node.parentKey && !parentId) {
+          throw new ImportPlatformError(
+            "category_parent_unresolved",
+            `تعذر ربط التصنيف الفرعي ${node.skuPrefix} بالمجموعة الأب؛ لم تُكتب الأصناف.`,
+          );
+        }
+
+        const existing = categories.find((category) => category.id === node.existingId)
+          ?? categories.find((category) => category.sku_category_key === categoryIdentityKey(node))
+          ?? categories.find((category) =>
+            (category.parent_id ?? null) === parentId
+            && normalizeMatchKey(category.name) === normalizeMatchKey(node.name),
+          );
+        const duplicateName = categories.find((category) =>
+          normalizeMatchKey(category.name) === normalizeMatchKey(node.name)
+          && category.id !== existing?.id,
+        );
+        if (!existing && duplicateName) {
+          throw new ImportPlatformError(
+            "category_name_conflict",
+            `اسم التصنيف «${node.name}» مستخدم بالفعل. عدّل الاسم في المعاينة قبل الاعتماد.`,
+          );
+        }
+
+        if (dryRun) {
+          if (existing) inferredCategoryIds.set(node.key, existing.id);
+          continue;
+        }
+
+        const payload = {
+          name: node.name.trim(),
+          parent_id: parentId,
+          sort_order: Number(node.skuPrefix),
+          sku_prefix: node.skuPrefix,
+          sku_category_key: categoryIdentityKey(node),
+        };
+        let categoryId: string;
+        if (existing) {
+          const { error } = await supabase
+            .from("categories")
+            .update(payload)
+            .eq("id", existing.id);
+          if (error) {
+            throw new ImportPlatformError(
+              "category_update_failed",
+              `تعذر تحديث التصنيف ${node.skuPrefix}: ${error.message}`,
+            );
+          }
+          categoryId = existing.id;
+          existing.name = payload.name;
+          existing.parent_id = payload.parent_id;
+          existing.sort_order = payload.sort_order;
+          existing.sku_prefix = payload.sku_prefix;
+          existing.sku_category_key = payload.sku_category_key;
+        } else {
+          const { data: created, error } = await supabase
+            .from("categories")
+            .upsert(payload, { onConflict: "organization_id,sku_category_key" })
+            .select("id")
+            .single();
+          if (error || !created) {
+            throw new ImportPlatformError(
+              "category_create_failed",
+              `تعذر إنشاء التصنيف ${node.skuPrefix}: ${error?.message ?? "لم يُرجع النظام معرّف التصنيف"}`,
+            );
+          }
+          categoryId = created.id;
+          categories.push({
+            id: created.id,
+            name: payload.name,
+            parent_id: payload.parent_id,
+            sort_order: payload.sort_order,
+            sku_prefix: payload.sku_prefix,
+            sku_category_key: payload.sku_category_key,
+          });
+        }
+        inferredCategoryIds.set(node.key, categoryId);
+      }
+
+      if (!dryRun && inferredPlan.nodes.length) {
+        await logAudit(
+          "import.product_categories_inferred",
+          "categories",
+          inferredCategoryIds.get(inferredPlan.nodes[0]!.key),
+          {
+            file: parsed.fileName,
+            nodes: inferredPlan.nodes.length,
+            products: inferredPlan.assignments.length,
+            levels: inferredPlan.settings.groupEnabled && inferredPlan.settings.subcategoryEnabled
+              ? ["group", "subcategory"]
+              : inferredPlan.settings.groupEnabled ? ["group"] : ["subcategory"],
+          },
+        );
+      }
+    }
+
+    const assignmentsBySku = new Map(
+      inferredPlan?.assignments.map((assignment) => [assignment.sku, assignment.nodeKey]) ?? [],
+    );
+    rowsToWrite = rowsToWrite.map((row) => {
+      const {
+        category,
+        price_wholesale_wholesale,
+        price_wholesale,
+        price_retail,
+        ...rest
+      } = row;
+      const explicitName = String(category ?? "").trim();
+      const sku = String(row.sku ?? "").trim();
+      let categoryId: string | undefined;
+      if (explicitName) {
+        categoryId = categoryIdsByName.get(explicitName);
+        if (!categoryId && !dryRun) {
+          throw new ImportPlatformError(
+            "category_explicit_unresolved",
+            `تعذر ربط التصنيف الصريح «${explicitName}»؛ أُوقف الاستيراد قبل كتابة المنتجات.`,
+          );
+        }
+      } else if (inferredPlan) {
+        const nodeKey = assignmentsBySku.get(sku);
+        if (nodeKey) {
+          categoryId = inferredCategoryIds.get(nodeKey);
+          if (!categoryId && !dryRun) {
+            throw new ImportPlatformError(
+              "category_assignment_unresolved",
+              `لم يُحفظ التصنيف المستخرج للصنف ${sku}؛ أُوقف الاستيراد قبل كتابة المنتجات.`,
+            );
+          }
+        }
+      }
+      return { ...rest, ...(categoryId ? { category_id: categoryId } : {}) };
     });
     // مطابقة مرنة: الصفوف بلا «رقم الصنف» تُربط بصنف قائم عبر الباركود ثم الاسم.
     const needsKey = rowsToWrite.some((r) => !String(r.sku ?? "").trim());
