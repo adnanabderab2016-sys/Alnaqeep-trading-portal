@@ -23,11 +23,11 @@ describe("قاموس الحقول الرسمي", () => {
     expect(fields).toContain("price_retail");
 
     const headers = ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"];
-    const { map, unmatched } = mapHeaders(stock, headers);
+    const priceTemplate = withProductPriceTierColumns(stock);
+    const { map, unmatched } = mapHeaders(priceTemplate, headers);
     expect(map["رقم الصنف"]).toBe("sku");
     expect(map["الرصيد"]).toBe("stock");
-    const priceTemplate = withProductPriceTierColumns(stock);
-    const priceMapping = mapHeaders(priceTemplate, headers).map;
+    const priceMapping = map;
     expect(priceMapping["السعر"]).toBe("price_wholesale_wholesale");
     expect(unmatched).not.toContain("السعر");
 
