@@ -1,196 +1,126 @@
--- Disposable PostgreSQL 17 proof for create_order's base-price fallback.
--- Runs after import-rpc-postgres-fixture.sql; no live data is touched.
+\set ON_ERROR_STOP on
+SET request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+SET request.jwt.claim.role = 'authenticated';
+SET app.test_org = 'default';
 
-CREATE TYPE public.customer_tier AS ENUM ('wholesale_wholesale', 'wholesale', 'retail');
-
-CREATE TABLE public.profiles (
-  id uuid PRIMARY KEY,
-  tier public.customer_tier NOT NULL,
-  is_approved boolean NOT NULL DEFAULT true
-);
-
-ALTER TABLE public.products
-  ADD COLUMN unit text DEFAULT 'قطعة',
-  ADD COLUMN barcode text,
-  ADD COLUMN is_active boolean NOT NULL DEFAULT true,
-  ADD COLUMN is_customer_visible boolean NOT NULL DEFAULT true,
-  ADD COLUMN stock_known boolean NOT NULL DEFAULT true,
-  ADD COLUMN deleted_at timestamptz;
-
-ALTER TABLE public.product_prices
-  ADD COLUMN product_id uuid,
-  ADD COLUMN tier public.customer_tier;
-
-CREATE UNIQUE INDEX product_prices_product_tier_org_uidx
-  ON public.product_prices(product_id, tier, organization_id);
-
-CREATE TABLE public.orders (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  user_id uuid NOT NULL,
-  tier public.customer_tier NOT NULL,
-  total numeric(14,2) NOT NULL DEFAULT 0,
-  notes text,
-  status text NOT NULL,
-  order_code text NOT NULL DEFAULT ('ORD-' || substr(gen_random_uuid()::text, 1, 8)),
-  organization_id text NOT NULL DEFAULT public.current_org_id(),
-  price_snapshot jsonb,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE TABLE public.order_items (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  order_id uuid NOT NULL REFERENCES public.orders(id),
-  product_id uuid NOT NULL,
-  product_name text NOT NULL,
-  product_name_snapshot text NOT NULL,
-  item_code text,
-  unit_snapshot text NOT NULL,
-  quantity integer NOT NULL,
-  unit_price numeric(12,2) NOT NULL,
-  subtotal numeric(14,2) NOT NULL,
-  discount_snapshot numeric(14,2) NOT NULL DEFAULT 0,
-  tax_snapshot numeric(14,2) NOT NULL DEFAULT 0
-);
-
-CREATE TABLE public.order_status_history (
-  id bigserial PRIMARY KEY,
-  order_id uuid NOT NULL REFERENCES public.orders(id),
-  status text NOT NULL,
-  note text NOT NULL,
-  changed_by uuid
-);
-
-CREATE OR REPLACE FUNCTION public.rebuild_invoice_snapshot(_order_id uuid)
-RETURNS void
-LANGUAGE plpgsql
-AS $function$
-BEGIN
-  RETURN;
-END;
-$function$;
-
--- Disable only the race-test delay trigger for these commerce fixtures.
-ALTER TABLE public.products DISABLE TRIGGER test_delay_product_insert;
-
-INSERT INTO public.products(
-  id, sku, name, organization_id, stock, unit, is_active,
-  is_customer_visible, stock_known
-) VALUES
-  ('30000000-0000-4000-8000-000000000001', 'BASE-RETAIL', 'صنف أساس للتجزئة', 'org-a', 30, 'كيس', true, true, true),
-  ('30000000-0000-4000-8000-000000000002', 'BASE-WHOLESALE', 'صنف أساس للجملة', 'org-a', 30, 'كيس', true, true, true),
-  ('30000000-0000-4000-8000-000000000003', 'OVERRIDE-WHOLESALE', 'صنف بسعر جملة مستقل', 'org-a', 30, 'كيس', true, true, true),
-  ('30000000-0000-4000-8000-000000000004', 'FOREIGN-BASE', 'صنف بمؤسسة أخرى', 'org-a', 30, 'كيس', true, true, true),
-  ('30000000-0000-4000-8000-000000000005', 'ZERO-OVERRIDE', 'صنف بسعر فئة غير صالح', 'org-a', 30, 'كيس', true, true, true);
-
-INSERT INTO public.product_prices(sku, name, organization_id, product_id, tier, price)
-VALUES
-  ('BASE-RETAIL-BASE', 'صنف أساس للتجزئة', 'org-a', '30000000-0000-4000-8000-000000000001', 'wholesale_wholesale', 11400),
-  ('BASE-WHOLESALE-BASE', 'صنف أساس للجملة', 'org-a', '30000000-0000-4000-8000-000000000002', 'wholesale_wholesale', 11400),
-  ('OVERRIDE-BASE', 'صنف بسعر جملة مستقل', 'org-a', '30000000-0000-4000-8000-000000000003', 'wholesale_wholesale', 11400),
-  ('OVERRIDE-TIER', 'صنف بسعر جملة مستقل', 'org-a', '30000000-0000-4000-8000-000000000003', 'wholesale', 12540),
-  ('FOREIGN-ONLY-BASE', 'صنف بمؤسسة أخرى', 'org-b', '30000000-0000-4000-8000-000000000004', 'wholesale_wholesale', 11400),
-  ('ZERO-BASE', 'صنف بسعر فئة غير صالح', 'org-a', '30000000-0000-4000-8000-000000000005', 'wholesale_wholesale', 11400),
-  ('ZERO-TIER', 'صنف بسعر فئة غير صالح', 'org-a', '30000000-0000-4000-8000-000000000005', 'retail', 0);
-
-INSERT INTO public.profiles(id, tier, is_approved)
-VALUES
-  ('40000000-0000-4000-8000-000000000001', 'retail', true),
-  ('40000000-0000-4000-8000-000000000002', 'wholesale', true),
-  ('40000000-0000-4000-8000-000000000003', 'wholesale', true),
-  ('40000000-0000-4000-8000-000000000004', 'retail', true),
-  ('40000000-0000-4000-8000-000000000005', 'retail', true);
-
-\i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
-
-SET app.test_org = 'org-a';
-
-DO $test$
+DO $pricing_test$
 DECLARE
-  _created record;
-  _price numeric(12,2);
+  _order_id uuid;
+  _total numeric(14,2);
   _snapshot jsonb;
-  _second_snapshot jsonb;
-  _rejected boolean;
+  _fallback_count integer;
+  _override_count integer;
+  _product_base_a uuid := '11111111-1111-4111-8111-111111111112';
+  _product_override uuid := '11111111-1111-4111-8111-111111111113';
+  _product_base_c uuid := '11111111-1111-4111-8111-111111111114';
+  _product_zero_override uuid := '11111111-1111-4111-8111-111111111115';
+  _product_other_org uuid := '11111111-1111-4111-8111-111111111116';
 BEGIN
-  PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000001', true);
-  SELECT * INTO _created
+  INSERT INTO public.profiles(id, tier, is_approved, organization_id)
+  VALUES (
+    '11111111-1111-4111-8111-111111111111',
+    'retail',
+    true,
+    'default'
+  )
+  ON CONFLICT (id) DO UPDATE
+    SET tier = EXCLUDED.tier,
+        is_approved = EXCLUDED.is_approved,
+        organization_id = EXCLUDED.organization_id;
+
+  INSERT INTO public.products(
+    id, sku, name, organization_id, unit, is_active, stock_known, is_customer_visible
+  ) VALUES
+    (_product_base_a, 'PRICE-BASE-A', 'Base fallback A', 'default', 'كيس', true, true, true),
+    (_product_override, 'PRICE-OVERRIDE-B', 'Tier override B', 'default', 'كيس', true, true, true),
+    (_product_base_c, 'PRICE-BASE-C', 'Base fallback C', 'default', 'كيس', true, true, true),
+    (_product_zero_override, 'PRICE-ZERO-D', 'Invalid tier override', 'default', 'كيس', true, true, true),
+    (_product_other_org, 'PRICE-OTHER-ORG', 'Foreign tenant item', 'other-org', 'كيس', true, true, true);
+
+  INSERT INTO public.product_prices(product_id, tier, price, organization_id)
+  VALUES
+    (_product_base_a, 'wholesale_wholesale', 1000, 'default'),
+    (_product_override, 'wholesale_wholesale', 2000, 'default'),
+    (_product_override, 'retail', 1500, 'default'),
+    (_product_base_c, 'wholesale_wholesale', 1200, 'default'),
+    (_product_zero_override, 'wholesale_wholesale', 3000, 'default'),
+    (_product_zero_override, 'retail', 0, 'default'),
+    (_product_other_org, 'wholesale_wholesale', 900, 'other-org');
+
+  SELECT created.order_id
+    INTO _order_id
   FROM public.create_order(
-    '[{"product_id":"30000000-0000-4000-8000-000000000001","quantity":2}]'::jsonb,
-    'base fallback retail'
-  );
-  SELECT oi.unit_price INTO _price
-  FROM public.order_items oi WHERE oi.order_id = _created.order_id;
-  SELECT o.price_snapshot->'lines'->0 INTO _snapshot
-  FROM public.orders o WHERE o.id = _created.order_id;
-  IF _price <> 11400 OR _snapshot->>'source' <> 'base_price_fallback'
-     OR _snapshot->>'source_tier' <> 'wholesale_wholesale' THEN
-    RAISE EXCEPTION 'retail_base_fallback_failed: price %, snapshot %', _price, _snapshot;
+    jsonb_build_array(
+      jsonb_build_object('product_id', _product_base_a, 'quantity', 1),
+      jsonb_build_object('product_id', _product_override, 'quantity', 1),
+      jsonb_build_object('product_id', _product_base_c, 'quantity', 1)
+    ),
+    'base price fallback integration test'
+  ) AS created;
+
+  SELECT total, price_snapshot
+    INTO _total, _snapshot
+  FROM public.orders
+  WHERE id = _order_id
+    AND organization_id = 'default';
+
+  IF _total <> 3700 THEN
+    RAISE EXCEPTION 'unexpected_customer_order_total: %', _total;
   END IF;
 
-  -- One request contains a base-fallback line followed by an explicit tier
-  -- override. The source marker must be reset for each order line.
-  PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000002', true);
-  SELECT * INTO _created
-  FROM public.create_order(
-    '[
-      {"product_id":"30000000-0000-4000-8000-000000000002","quantity":1},
-      {"product_id":"30000000-0000-4000-8000-000000000003","quantity":1}
-    ]'::jsonb,
-    'mixed base fallback and explicit tier override'
-  );
-  SELECT o.price_snapshot->'lines'->0, o.price_snapshot->'lines'->1
-    INTO _snapshot, _second_snapshot
-  FROM public.orders o WHERE o.id = _created.order_id;
-  IF _snapshot->>'source' <> 'base_price_fallback'
-     OR _snapshot->>'source_tier' <> 'wholesale_wholesale'
-     OR _second_snapshot->>'source' <> 'product_prices'
-     OR _second_snapshot->>'source_tier' <> 'wholesale' THEN
-    RAISE EXCEPTION 'mixed_order_price_sources_invalid: first %, second %', _snapshot, _second_snapshot;
-  END IF;
-  SELECT SUM(oi.unit_price) INTO _price
-  FROM public.order_items oi WHERE oi.order_id = _created.order_id;
-  IF _price <> 23940 THEN
-    RAISE EXCEPTION 'mixed_order_price_total_invalid: %', _price;
+  SELECT COUNT(*) INTO _fallback_count
+  FROM jsonb_array_elements(_snapshot->'lines') AS line(item)
+  WHERE item->>'source' = 'base_price_fallback'
+    AND item->>'source_tier' = 'wholesale_wholesale';
+
+  SELECT COUNT(*) INTO _override_count
+  FROM jsonb_array_elements(_snapshot->'lines') AS line(item)
+  WHERE item->>'product_id' = _product_override::text
+    AND item->>'source' = 'product_prices'
+    AND item->>'source_tier' = 'retail';
+
+  IF _fallback_count <> 2 OR _override_count <> 1 THEN
+    RAISE EXCEPTION 'per_line_price_source_snapshot_incorrect: %', _snapshot;
   END IF;
 
-  PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000004', true);
-  _rejected := false;
+  IF NOT EXISTS (
+    SELECT 1
+    FROM public.order_items
+    WHERE order_id = _order_id
+      AND product_id = _product_override
+      AND unit_price = 1500
+  ) THEN
+    RAISE EXCEPTION 'explicit_customer_tier_override_not_applied';
+  END IF;
+
   BEGIN
-    PERFORM public.create_order(
-      '[{"product_id":"30000000-0000-4000-8000-000000000004","quantity":1}]'::jsonb,
-      'must not use foreign organization price'
+    PERFORM * FROM public.create_order(
+      jsonb_build_array(jsonb_build_object('product_id', _product_zero_override, 'quantity', 1)),
+      'invalid tier override must reject'
     );
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'price_missing_or_invalid' THEN
-      _rejected := true;
-    ELSE
-      RAISE;
-    END IF;
+    RAISE EXCEPTION 'invalid_tier_override_was_allowed_to_fallback';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM <> 'price_missing_or_invalid' THEN RAISE; END IF;
   END;
-  IF NOT _rejected THEN
-    RAISE EXCEPTION 'cross_organization_base_fallback_was_allowed';
-  END IF;
 
-  PERFORM set_config('request.jwt.claim.sub', '40000000-0000-4000-8000-000000000005', true);
-  _rejected := false;
   BEGIN
-    PERFORM public.create_order(
-      '[{"product_id":"30000000-0000-4000-8000-000000000005","quantity":1}]'::jsonb,
-      'zero override must be rejected'
+    PERFORM * FROM public.create_order(
+      jsonb_build_array(jsonb_build_object('product_id', _product_other_org, 'quantity', 1)),
+      'cross organization product must reject'
     );
-  EXCEPTION WHEN OTHERS THEN
-    IF SQLERRM = 'price_missing_or_invalid' THEN
-      _rejected := true;
-    ELSE
-      RAISE;
-    END IF;
+    RAISE EXCEPTION 'cross_organization_product_was_allowed';
+  EXCEPTION
+    WHEN OTHERS THEN
+      IF SQLERRM <> 'product_unavailable_or_stock_unknown' THEN RAISE; END IF;
   END;
-  IF NOT _rejected THEN
-    RAISE EXCEPTION 'zero_tier_override_fell_back_to_base';
+
+  IF (SELECT COUNT(*) FROM public.orders WHERE user_id = auth.uid()) <> 1 THEN
+    RAISE EXCEPTION 'failed_customer_order_attempt_left_partial_order';
   END IF;
 END;
-$test$;
+$pricing_test$;
 
-ALTER TABLE public.products ENABLE TRIGGER test_delay_product_insert;
-
-SELECT 'PASS: base price fallback, explicit tier priority, invalid override rejection, tenant isolation' AS verification;
+SELECT
+  'PASS: explicit customer tier overrides, base-price fallback, per-line provenance, invalid overrides, and tenant isolation'
+  AS verification;

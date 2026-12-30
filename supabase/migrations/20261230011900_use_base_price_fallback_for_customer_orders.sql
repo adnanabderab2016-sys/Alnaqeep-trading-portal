@@ -66,6 +66,9 @@ BEGIN
     INTO _new_order_id, _new_order_code;
 
   FOR _item IN SELECT * FROM jsonb_array_elements(_items) LOOP
+    -- Price provenance belongs to this item only; do not carry a fallback from the previous line.
+    _price := NULL;
+    _price_source := 'product_prices';
     _pid := (_item->>'product_id')::uuid;
     _qty := FLOOR(COALESCE((_item->>'quantity')::numeric, 0))::int;
 

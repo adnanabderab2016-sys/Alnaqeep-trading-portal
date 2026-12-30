@@ -18,6 +18,15 @@ CREATE FUNCTION public.can_run_import(_uid uuid)
 RETURNS boolean LANGUAGE sql STABLE
 AS $$ SELECT _uid = '11111111-1111-4111-8111-111111111111'::uuid $$;
 
+CREATE TYPE public.customer_tier AS ENUM ('wholesale_wholesale', 'wholesale', 'retail');
+
+CREATE TABLE public.profiles (
+  id uuid PRIMARY KEY,
+  tier public.customer_tier NOT NULL,
+  is_approved boolean NOT NULL DEFAULT false,
+  organization_id text NOT NULL DEFAULT 'default'
+);
+
 CREATE TABLE public.import_jobs (
   id uuid PRIMARY KEY,
   organization_id text NOT NULL,
@@ -83,7 +92,13 @@ CREATE TABLE public.products (
   sku text NOT NULL UNIQUE,
   name text NOT NULL,
   organization_id text NOT NULL,
-  stock integer NOT NULL DEFAULT 0
+  stock integer NOT NULL DEFAULT 0,
+  unit text,
+  barcode text,
+  is_active boolean NOT NULL DEFAULT true,
+  stock_known boolean NOT NULL DEFAULT true,
+  deleted_at timestamptz,
+  is_customer_visible boolean NOT NULL DEFAULT true
 );
 
 CREATE TABLE public.categories (
@@ -97,11 +112,60 @@ CREATE TABLE public.categories (
 
 CREATE TABLE public.product_prices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sku text NOT NULL UNIQUE,
-  name text NOT NULL,
+  sku text UNIQUE,
+  name text,
   organization_id text NOT NULL,
-  price numeric
+  price numeric,
+  product_id uuid REFERENCES public.products(id),
+  tier public.customer_tier
 );
+
+CREATE UNIQUE INDEX product_prices_org_product_tier_uidx
+  ON public.product_prices (organization_id, product_id, tier);
+
+CREATE TABLE public.orders (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_code text NOT NULL DEFAULT gen_random_uuid()::text,
+  user_id uuid NOT NULL,
+  organization_id text NOT NULL DEFAULT public.current_org_id(),
+  tier public.customer_tier NOT NULL,
+  total numeric(14,2) NOT NULL DEFAULT 0,
+  notes text,
+  status text NOT NULL,
+  price_snapshot jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.order_items (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id uuid NOT NULL REFERENCES public.orders(id),
+  product_id uuid NOT NULL REFERENCES public.products(id),
+  product_name text NOT NULL,
+  product_name_snapshot text NOT NULL,
+  item_code text,
+  unit_snapshot text NOT NULL,
+  quantity integer NOT NULL,
+  unit_price numeric(12,2) NOT NULL,
+  subtotal numeric(14,2) NOT NULL,
+  discount_snapshot numeric(14,2) NOT NULL DEFAULT 0,
+  tax_snapshot numeric(14,2) NOT NULL DEFAULT 0
+);
+
+CREATE TABLE public.order_status_history (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  order_id uuid NOT NULL REFERENCES public.orders(id),
+  status text NOT NULL,
+  note text,
+  changed_by uuid
+);
+
+CREATE FUNCTION public.rebuild_invoice_snapshot(_order_id uuid)
+RETURNS void LANGUAGE plpgsql
+AS $$
+BEGIN
+  RETURN;
+END;
+$$;
 
 CREATE TABLE public.ai_stock_snapshot (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -142,6 +206,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql
 \i supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql
 \i supabase/migrations/20261230011800_add_sku_category_identity.sql
+\i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
 
 INSERT INTO public.import_jobs(
   id, organization_id, table_name, status, mode, rows_read, updated_at, started_at
