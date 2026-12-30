@@ -30,6 +30,10 @@ describe("قاموس الحقول الرسمي", () => {
     const priceMapping = map;
     expect(priceMapping["السعر"]).toBe("price_wholesale_wholesale");
     expect(unmatched).not.toContain("السعر");
+    const staleLearned = mapHeaders(priceTemplate, headers, {
+      [normalizeKey("السعر")]: "price_wholesale",
+    }).map;
+    expect(staleLearned["السعر"]).toBe("price_wholesale_wholesale");
 
     const mapped = applyTemplate(
       priceTemplate,

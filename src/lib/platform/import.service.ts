@@ -50,7 +50,7 @@ import {
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
 import { runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
+import { buildAutoTemplate, detectTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
   readonly code: string;
@@ -145,8 +145,16 @@ export function buildMappingPlan(
   const allowed = mappingTemplate.columns.map((c) => c.field);
   const extraAliases: Record<string, string[]> = {};
   for (const c of mappingTemplate.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
-  const { matches, map, unmatched } = matchHeaders(headers, { allowed, extraAliases, learned });
+  const matched = matchHeaders(headers, { allowed, extraAliases, learned });
+  const map = mapGenericPriceHeadersToBase(headers, matched.map);
+  const unmatched = headers.filter((header) => !map[header]);
   const used = new Set(Object.values(map));
+  const matches = matched.matches.map((match) => {
+    const mappedField = map[match.header];
+    return mappedField && mappedField !== match.field
+      ? { ...match, field: mappedField, source: "alias" as const, score: 1 }
+      : match;
+  });
   return {
     template: mappingTemplate,
     matches,

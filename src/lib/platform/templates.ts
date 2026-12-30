@@ -328,6 +328,57 @@ export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {
   archived: "مؤرشف",
 };
 
+const GENERIC_BASE_PRICE_HEADERS = new Set([
+  "السعر",
+  "سعر البيع",
+  "السعر النهائي",
+  "سعر الوحدة",
+  "سعر الصنف",
+  "price",
+  "unit price",
+  "selling price",
+  "sale price",
+  "sell price",
+].map(normalizeKey));
+
+/**
+ * A generic price is the one canonical base value. A remembered mapping from
+ * an earlier workflow must not silently send it to wholesale or retail.
+ * Explicitly named tier columns remain independently mappable.
+ */
+export function mapGenericPriceHeadersToBase(
+  headers: readonly string[],
+  sourceMap: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const next = { ...sourceMap };
+  const genericHeaders = headers.filter((header) =>
+    GENERIC_BASE_PRICE_HEADERS.has(normalizeKey(header)),
+  );
+  if (!genericHeaders.length) return next;
+
+  const explicitBaseHeader = Object.entries(next).find(
+    ([header, field]) =>
+      field === "price_wholesale_wholesale" &&
+      !GENERIC_BASE_PRICE_HEADERS.has(normalizeKey(header)),
+  )?.[0];
+
+  const selectedGeneric = genericHeaders.find((header) =>
+    Object.prototype.hasOwnProperty.call(next, header),
+  );
+  if (!selectedGeneric || explicitBaseHeader) {
+    for (const header of genericHeaders) {
+      if (next[header] !== "price_wholesale_wholesale") delete next[header];
+    }
+    return next;
+  }
+
+  for (const [header, field] of Object.entries(next)) {
+    if (field === "price_wholesale_wholesale" && header !== selectedGeneric) delete next[header];
+  }
+  next[selectedGeneric] = "price_wholesale_wholesale";
+  return next;
+}
+
 /** مطابقة عناوين الملف على أعمدة القالب. */
 export function mapHeaders(
   template: TemplateDef,
@@ -338,7 +389,9 @@ export function mapHeaders(
   const extraAliases: Record<string, string[]> = {};
   for (const c of template.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
 
-  const { map, unmatched } = matchHeaders(headers, { allowed, extraAliases, learned });
+  const matched = matchHeaders(headers, { allowed, extraAliases, learned });
+  const map = mapGenericPriceHeadersToBase(headers, matched.map);
+  const unmatched = headers.filter((header) => !map[header]);
   const used = new Set(Object.values(map));
   const missingRequired = template.columns
     .filter((c) => c.required && !used.has(c.field))
