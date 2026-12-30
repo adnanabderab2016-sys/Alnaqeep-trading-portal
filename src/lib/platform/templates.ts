@@ -146,8 +146,13 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف"], { required: true }),
-      col("movement_date", "تاريخ الحركة", ["movementdate", "التاريخ"], { kind: "date", required: true }),
-      col("movement_type", "نوع الحركة", ["movementtype", "نوعالحركه", "البيان"], { required: true }),
+      col("movement_date", "تاريخ الحركة", ["movementdate", "التاريخ"], {
+        kind: "date",
+        required: true,
+      }),
+      col("movement_type", "نوع الحركة", ["movementtype", "نوعالحركه", "البيان"], {
+        required: true,
+      }),
       col("qty_in", "وارد", ["qtyin", "وارد"], { kind: "number" }),
       col("qty_out", "منصرف", ["qtyout", "منصرف", "صادر"], { kind: "number" }),
       col("balance", "الرصيد", ["balance", "الرصيد"], { kind: "number" }),
