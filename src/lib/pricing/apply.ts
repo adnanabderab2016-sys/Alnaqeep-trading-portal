@@ -9,6 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logAudit } from "@/lib/audit";
 import type { Tier } from "@/hooks/use-auth";
 import {
+  previewPricing,
   previewPricingCascade,
   SCOPE_LABEL,
   type PreviewLine,
