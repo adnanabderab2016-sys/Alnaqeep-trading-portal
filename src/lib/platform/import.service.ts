@@ -613,7 +613,6 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
             }
           }
         }
-      }
 
       // منع «النجاح الوهمي»: لا نعلن نجاح الاستيراد إذا لم تُكتب أي سطر فعليًا.
       if (!dryRun && rowsToWrite.length > 0 && res.inserted + res.updated === 0) {
