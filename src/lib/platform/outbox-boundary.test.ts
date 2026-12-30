@@ -16,7 +16,7 @@ describe("transactional outbox privilege boundary", () => {
     expect(clientFacade).not.toMatch(/\.rpc\(["']outbox_(claim|ack|fail|recover_stuck|stats)/);
   });
 
-  it("requires a server-authenticated staff check before privileged dispatch", () => {
+  it("requires a server-authenticated administrator check before privileged dispatch", () => {
     expect(serverFunctions).toContain(".middleware([requireSupabaseAuth])");
     expect(serverFunctions).toContain('rpc("is_admin_any"');
     expect(serverFunctions).toContain('if (error || data !== true) throw new Error("forbidden")');
