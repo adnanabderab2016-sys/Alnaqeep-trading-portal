@@ -4,6 +4,7 @@ import {
   buildAutoTemplate,
   detectTemplate,
   isStockBalanceTemplate,
+  mapHeaders,
 } from "./templates";
 
 const catalogHeaders = [
@@ -30,6 +31,19 @@ describe("semantic import template detection", () => {
     expect(buildAutoTemplate(BUILTIN_TEMPLATES, catalogHeaders)?.key).not.toContain(
       "onyx.stock",
     );
+  });
+
+  it("maps the supplied barcode and package/unit headers into product fields", () => {
+    const template = BUILTIN_TEMPLATES.find((entry) => entry.key === "products.master");
+    expect(template).toBeDefined();
+    const { map } = mapHeaders(template!, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "العبوه",
+      "رقم الباركود",
+    ]);
+    expect(map["العبوه"]).toBe("unit");
+    expect(map["رقم الباركود"]).toBe("barcode");
   });
 
   it("selects the stock template only when an explicit balance header exists", () => {
