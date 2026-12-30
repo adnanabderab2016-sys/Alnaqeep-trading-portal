@@ -1,5 +1,10 @@
 import { describe, it, expect } from "vitest";
-import { normalizeMatchKey, looseMatchKey, cleanKeyValue, compositeKey } from "@/lib/platform/match-key";
+import {
+  normalizeMatchKey,
+  looseMatchKey,
+  cleanKeyValue,
+  compositeKey,
+} from "@/lib/platform/match-key";
 import { normalizeRow, dedupeRows } from "@/lib/import-upsert";
 import { BUILTIN_TEMPLATES, detectTemplate } from "@/lib/platform/templates";
 import { runSandbox } from "@/lib/platform/sandbox";
@@ -28,14 +33,15 @@ describe("تطبيع مفاتيح المطابقة", () => {
 
 describe("محرك الاستيراد — المفاتيح نصية دائمًا", () => {
   it("رقم الصنف الرقمي يتحول إلى نص منظّف", () => {
-    const r = normalizeRow("products", { sku: 10103003, stock: 5 } as any);
+    const r = normalizeRow("products", { sku: 10103003, stock: 5 });
     expect(r.sku).toBe("10103003");
   });
 
   it("الاختلاف بحالة الأحرف/المسافات يُعد صفًا واحدًا", () => {
-    const rows = [{ sku: "A-1", stock: 1 }, { sku: " a-1 ", stock: 7 }].map((r) =>
-      normalizeRow("products", r as any),
-    );
+    const rows = [
+      { sku: "A-1", stock: 1 },
+      { sku: " a-1 ", stock: 7 },
+    ].map((r) => normalizeRow("products", r));
     const { unique, duplicated } = dedupeRows("products", rows);
     expect(duplicated).toBe(1);
     expect(unique).toHaveLength(1);
@@ -51,9 +57,9 @@ describe("قالب أرصدة المخزون", () => {
   it("يحسب مفتاح الصنف بعد ربط عنوان Excel الرسمي ولا يوقف ملف الأصناف الجديدة خطأً", () => {
     const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
     const rawRows = [
-      { "رقم الصنف": 10101001, "اسم الصنف": "قمح استرالي", "الوحدة": "كيس", "الرصيد": 12 },
-      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", "الوحدة": "كيس", "الرصيد": 8 },
-      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", "الوحدة": "كيس", "الرصيد": 9 },
+      { "رقم الصنف": 10101001, "اسم الصنف": "قمح استرالي", الوحدة: "كيس", الرصيد: 12 },
+      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", الوحدة: "كيس", الرصيد: 8 },
+      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", الوحدة: "كيس", الرصيد: 9 },
     ];
     const headers = Object.keys(rawRows[0]!);
     const sandbox = runSandbox({
@@ -71,7 +77,9 @@ describe("قالب أرصدة المخزون", () => {
     expect(sandbox.quality.rowsValid).toBe(3);
     expect(sandbox.duplicates).toBe(1);
     expect(sandbox.rows).toHaveLength(2);
-    expect(sandbox.rows.find((row) => String(row.sku) === "10101002")?.stock).toBe(9);
+    expect(
+      sandbox.rows.find((row) => String(row.sku) === "10101002")?.stock,
+    ).toBe(9);
     expect(sandbox.quality.score).toBeGreaterThanOrEqual(90);
     expect(sandbox.dqs.decision).toBe("approve");
     expect(sandbox.canApply).toBe(true);
