@@ -113,12 +113,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
-      col(
-        "unit",
-        "الوحدة",
-        ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"],
-        { required: true },
-      ),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"], {
+        required: true,
+      }),
       col(
         "stock",
         "الرصيد",
@@ -512,10 +509,7 @@ function isSemanticallyCompatibleImportTemplate(
     return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && !!mapping.stock;
   }
   if (template.key === "onyx.movements") {
-    return (
-      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) &&
-      hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
-    );
+    return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
   }
   if (template.key === "onyx.stock.warehouse") {
     return hasAnyHeader(headers, WAREHOUSE_HEADERS);
@@ -533,8 +527,12 @@ export function detectTemplate(
     (template) => template.key === "onyx.stock" && template.status === "active" && template.kind === "import",
   );
   if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
-    const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
-    if (stockMapping.sku && stockMapping.stock) {
+    const stockMapping = mapHeaders(stockTemplate, headers, learned);
+    if (
+      stockMapping.map.sku &&
+      stockMapping.map.stock &&
+      stockMapping.missingRequired.length === 0
+    ) {
       return {
         template: stockTemplate,
         score: Object.keys(stockMapping).length / Math.max(stockTemplate.columns.length, 1),
