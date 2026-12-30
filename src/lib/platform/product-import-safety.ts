@@ -15,6 +15,7 @@ export type ProductImportRow = Record<string, unknown>;
 export interface ProductImportSafetyResult {
   rows: ProductImportRow[];
   stagedSkus: string[];
+  readyToPublishSkus: string[];
   stockKnownCount: number;
 }
 
@@ -46,6 +47,7 @@ export function stageUnsafeNewProducts(
   existingSkus: ReadonlySet<string>,
 ): ProductImportSafetyResult {
   const stagedSkus: string[] = [];
+  const readyToPublishSkus: string[] = [];
   let stockKnownCount = 0;
 
   const result = rows.map((row) => {
@@ -65,9 +67,11 @@ export function stageUnsafeNewProducts(
     if (isExisting) return withStockKnowledge;
 
     const commerciallyComplete = stockKnown && hasCompleteCustomerPricing(row);
-    if (commerciallyComplete) return withStockKnowledge;
+    if (commerciallyComplete && sku) readyToPublishSkus.push(sku);
+    else if (sku) stagedSkus.push(sku);
 
-    if (sku) stagedSkus.push(sku);
+    // Every new row is written hidden first. Complete products are published
+    // only after a follow-up read verifies all three persisted price rows.
     return {
       ...withStockKnowledge,
       is_active: false,
@@ -75,5 +79,5 @@ export function stageUnsafeNewProducts(
     };
   });
 
-  return { rows: result, stagedSkus, stockKnownCount };
+  return { rows: result, stagedSkus, readyToPublishSkus, stockKnownCount };
 }
