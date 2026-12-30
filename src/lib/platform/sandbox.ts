@@ -134,9 +134,14 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
   const dedup = applyDuplicatePolicy(valid, keyCols, policy);
   rejected.push(...dedup.rejected);
 
+  // جودة البيانات تُحسب بعد تحويل عناوين الملف إلى الحقول الرسمية.
+  // rawRows ما زالت تحمل العناوين الأصلية (مثل «رقم الصنف»)، لذلك فحصها
+  // بمفتاح قاعدة البيانات sku كان يعلن خطأً أن كل الصفوف تفتقد المفتاح.
+  // كذلك يُحسب الصف الصحيح قبل إزالة التكرار؛ فالمكرر الذي عالجته السياسة
+  // ليس صفًا غير صالح، ويُسجَّل مستقلاً في duplicates.
   const quality = buildQualityReport({
-    rows: rawRows,
-    valid: dedup.rows,
+    rows: sanitized,
+    valid,
     rejected: rejected.length,
     duplicates: dedup.duplicates,
     key: IMPORT_KEYS[template.targetTable] ?? null,
