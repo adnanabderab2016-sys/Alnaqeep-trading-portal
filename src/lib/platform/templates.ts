@@ -506,7 +506,7 @@ function isSemanticallyCompatibleImportTemplate(
 ): boolean {
   if (template.key === "onyx.stock") {
     const mapping = mapHeaders(template, headers, learned).map;
-    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && !!mapping.stock;
+    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && Object.values(mapping).includes("stock");
   }
   if (template.key === "onyx.movements") {
     return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
@@ -528,14 +528,15 @@ export function detectTemplate(
   );
   if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
     const stockMapping = mapHeaders(stockTemplate, headers, learned);
+    const mappedFields = new Set(Object.values(stockMapping.map));
     if (
-      stockMapping.map.sku &&
-      stockMapping.map.stock &&
+      mappedFields.has("sku") &&
+      mappedFields.has("stock") &&
       stockMapping.missingRequired.length === 0
     ) {
       return {
         template: stockTemplate,
-        score: Object.keys(stockMapping).length / Math.max(stockTemplate.columns.length, 1),
+        score: Object.keys(stockMapping.map).length / Math.max(stockTemplate.columns.length, 1),
       };
     }
   }
@@ -566,9 +567,9 @@ export function buildAutoTemplate(
   );
   if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
     const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
-    if (stockMapping.sku && stockMapping.stock) {
+    const mappedFields = new Set(Object.values(stockMapping));
+    if (mappedFields.has("sku") && mappedFields.has("stock")) {
       const used = new Set(Object.values(stockMapping));
-      const keyCols = new Set(stockTemplate.columns.filter((column) => column.required).map((column) => column.field));
       return {
         ...stockTemplate,
         key: `${stockTemplate.key}.auto`,
@@ -576,7 +577,7 @@ export function buildAutoTemplate(
         builtIn: false,
         columns: stockTemplate.columns.map((column) => ({
           ...column,
-          required: !!column.required && (used.has(column.field) || keyCols.has(column.field)),
+          required: !!column.required && used.has(column.field),
         })),
       };
     }
