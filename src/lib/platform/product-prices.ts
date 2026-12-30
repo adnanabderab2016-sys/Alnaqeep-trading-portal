@@ -124,7 +124,9 @@ export function assertProductPricesPersisted(
     const reasons = [
       missing.length ? `المستويات غير الموجودة: ${missing.join("، ")}` : "",
       mismatched.length ? `المستويات ذات القيمة المختلفة: ${mismatched.join("، ")}` : "",
-    ].filter(Boolean).join("؛ ");
+    ]
+      .filter(Boolean)
+      .join("؛ ");
     throw new Error(`لم يتم تأكيد حفظ جميع أسعار البيع في قاعدة البيانات. ${reasons}`);
   }
 }
