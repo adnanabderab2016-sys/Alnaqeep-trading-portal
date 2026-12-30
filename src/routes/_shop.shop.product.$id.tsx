@@ -24,13 +24,14 @@ function ProductDetail() {
     queryKey: ["product", id],
     queryFn: async () => (await supabase
       .from("products")
-      .select("id,name,sku,barcode,description,image_url,stock,unit,is_customer_visible,product_prices(price),categories(name)")
+      .select("id,name,sku,barcode,description,image_url,stock,stock_known,unit,is_customer_visible,product_prices(price),categories(name)")
       .eq("id", id).maybeSingle()).data as any,
   });
 
   if (isLoading) return <div className="text-center py-10 text-muted-foreground">جارٍ التحميل...</div>;
   if (!p) return <div className="text-center py-10">المنتج غير موجود</div>;
   const hiddenByRules =
+    !p.stock_known ||
     (visibility.use_min_stock && Number(p.stock ?? 0) < visibility.min_stock) ||
     (visibility.use_whitelist && !p.is_customer_visible);
   if (hiddenByRules) return <div className="text-center py-10 text-muted-foreground">المنتج غير متاح حالياً</div>;
