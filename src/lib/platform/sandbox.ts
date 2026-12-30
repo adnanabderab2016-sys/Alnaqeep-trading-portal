@@ -42,7 +42,6 @@ export interface SandboxResult {
   blockers: string[];
 }
 
-
 /** قاعدة موحدة للواجهة والخادم؛ الاعتماد البشري لا يتجاوز أي مانع بنيوي. */
 export function canProceedWithImport(
   sandbox: Pick<SandboxResult, "canApply" | "canApplyWithHumanApproval">,
