@@ -266,8 +266,66 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'category_parent_delete_did_not_preserve_child_tenant';
   END IF;
+
+  -- Global name uniqueness must be replaced by organization + name.
+  IF EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'categories'
+      AND indexname = 'categories_name_key'
+  ) THEN
+    RAISE EXCEPTION 'global_category_name_index_still_exists';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_indexes
+    WHERE schemaname = 'public'
+      AND tablename = 'categories'
+      AND indexname = 'categories_organization_name_uidx'
+  ) THEN
+    RAISE EXCEPTION 'organization_category_name_index_missing';
+  END IF;
+
+  -- The import RPC supplies organization_id from the authenticated context.
+  -- The same category name must coexist in two organizations and stay
+  -- idempotent when re-imported inside either organization.
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 1 OR (_result->>'updated')::integer <> 0 THEN
+    RAISE EXCEPTION 'tenant_category_name_first_insert_failed: %', _result;
+  END IF;
+
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 0 OR (_result->>'updated')::integer <> 1 THEN
+    RAISE EXCEPTION 'tenant_category_name_retry_not_idempotent: %', _result;
+  END IF;
+
+  PERFORM set_config('app.test_org', 'other-org', true);
+  _result := public.import_upsert_chunk(
+    'categories',
+    '[{"name":"اسم واحد في أكثر من مؤسسة"}]'::jsonb,
+    'organization_id,name'
+  );
+  IF (_result->>'inserted')::integer <> 1 OR (_result->>'updated')::integer <> 0 THEN
+    RAISE EXCEPTION 'same_category_name_cross_tenant_insert_failed: %', _result;
+  END IF;
+
+  IF (
+    SELECT count(*) FROM public.categories
+    WHERE name = 'اسم واحد في أكثر من مؤسسة'
+      AND organization_id IN ('default', 'other-org')
+  ) <> 2 THEN
+    RAISE EXCEPTION 'same_name_not_persisted_once_per_organization';
+  END IF;
+  PERFORM set_config('app.test_org', 'default', true);
 END;
 $$;
 
 SELECT
-  'PASS: PostgreSQL 17 import RPC, category identity idempotency, tenant-scoped parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
+  'PASS: PostgreSQL 17 import RPC, tenant-scoped category identity and names, parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
