@@ -98,3 +98,11 @@
 - Updated import logs UI to call the RPC and surface errors/results; added generated RPC typing and regression tests.
 - Migration `20261230011500_cancel_stale_empty_import_jobs.sql` is source-only and NOT applied to Supabase. No database write/lock changes were made. The stale task remains until isolated DB validation and approved release.
 - CI on prior head `bb26e009c10ac1917d1b3734f08741442456552b`: TypeScript/291 tests/Build passed; full lint (8,140) and focused lint (297 Prettier) failed. No result is claimed for this new SHA.
+
+## معاينة مجانية والتحقق العام — 2026-12-30
+
+- Vercel deployment `dpl_49mTNeG42rXu4jw3ceFJKLQ3zcz9` READY على SHA `e6f0601d1dc4957c6c8cf1f751428626845ec29f` (المصدر البرمجي الذي يتضمن آخر إصلاحات هذه الجولة؛ هذا commit توثيقي فوقه). `target=null` أي Preview، وليس Production.
+- رابط المعاينة: `https://alnaqeep-trading-portal-gfpoc4ijw-aghbari-technologies1.vercel.app`.
+- النطاق المجاني `alnaqeep-trading-portal.vercel.app` موجود وموثّق Verified ضمن المشروع، لكن `live=false` ولا يُعتبر عنوان Production منشوراً.
+- تحقق HTTP للمسارات العامة لم يكتمل في هذه الجلسة: بيئة التنفيذ لم تستطع حل DNS لمضيف Vercel (`curl: Could not resolve host`). لا تسجّل HTTP 200 أو قبول متصفح دون فحص فعلي لاحق.
+- GitHub Actions run `52657050630` على docs HEAD `bb26e009c10ac1917d1b3734f08741442456552b` بقي PENDING ولم يُنشئ Job عند آخر قراءة. لا توجد نتيجة CI نهائية على HEAD الوثائقي؛ آخر كود SHA يبقى `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3`.
