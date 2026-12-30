@@ -10,6 +10,8 @@ DECLARE
   _root_retry_id uuid;
   _child_id uuid;
   _other_org_root_id uuid;
+  _delete_root_id uuid;
+  _delete_child_id uuid;
 BEGIN
   SELECT * INTO _job
   FROM public.import_jobs
@@ -207,8 +209,68 @@ BEGIN
   IF _other_org_root_id IS NULL OR _other_org_root_id = _root_id THEN
     RAISE EXCEPTION 'category_identity_not_scoped_to_organization';
   END IF;
+
+  -- Even a valid category id from another tenant must not be accepted as a
+  -- parent. This is enforced by a composite (organization_id, parent_id) FK.
+  BEGIN
+    INSERT INTO public.categories(
+      sku, name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key
+    )
+    VALUES (
+      'CROSS-ORG-CHILD-10101',
+      'تصنيف ابن من مؤسسة أخرى',
+      'other-org',
+      _root_id,
+      10101,
+      '10101',
+      'group:101/subcategory:10101'
+    );
+    RAISE EXCEPTION 'cross_org_parent_reference_was_allowed';
+  EXCEPTION
+    WHEN foreign_key_violation THEN NULL;
+  END;
+
+  -- Deleting a parent must unparent its children without nulling or changing
+  -- the tenant key. This keeps the old SET NULL behavior safely tenant-scoped.
+  INSERT INTO public.categories(
+    sku, name, organization_id, sort_order, sku_prefix, sku_category_key
+  )
+  VALUES (
+    'DELETE-ROOT-301',
+    'اختبار جذر الحذف',
+    'delete-org',
+    301,
+    '301',
+    'test-delete:301'
+  )
+  RETURNING id INTO _delete_root_id;
+
+  INSERT INTO public.categories(
+    sku, name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key
+  )
+  VALUES (
+    'DELETE-CHILD-30101',
+    'اختبار ابن بعد حذف الأب',
+    'delete-org',
+    _delete_root_id,
+    30101,
+    '30101',
+    'test-delete:301/subcategory:30101'
+  )
+  RETURNING id INTO _delete_child_id;
+
+  DELETE FROM public.categories WHERE id = _delete_root_id;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.categories
+    WHERE id = _delete_child_id
+      AND organization_id = 'delete-org'
+      AND parent_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'category_parent_delete_did_not_preserve_child_tenant';
+  END IF;
 END;
 $$;
 
 SELECT
-  'PASS: PostgreSQL 17 upsert binding, Onyx unknown-stock guard, zero-default removal, serialized cancellation, audit, and tenant boundary' AS verification;
+  'PASS: PostgreSQL 17 import RPC, category identity idempotency, tenant-scoped parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
