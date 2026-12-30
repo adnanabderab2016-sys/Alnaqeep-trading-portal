@@ -14,6 +14,10 @@ const onyxStockMigration = readFileSync(
   new URL("20261230011400_harden_verified_onyx_stock_sync.sql", migrationRoot),
   "utf8",
 );
+const basePriceOrderMigration = readFileSync(
+  new URL("20261230011900_use_base_price_fallback_for_customer_orders.sql", migrationRoot),
+  "utf8",
+);
 const stockTemplate = readFileSync(new URL("../platform/templates.ts", import.meta.url), "utf8");
 
 describe("known-stock database safeguards", () => {
@@ -52,6 +56,14 @@ describe("known-stock database safeguards", () => {
     expect(orderMigration).toContain(
       "GRANT EXECUTE ON FUNCTION public.create_order(jsonb, text) TO authenticated, service_role",
     );
+  });
+
+  it("uses the tenant-scoped base price when a customer-tier override is absent", () => {
+    expect(basePriceOrderMigration).toContain("base_price_fallback");
+    expect(basePriceOrderMigration).toContain("pp.tier = 'wholesale_wholesale'");
+    expect(basePriceOrderMigration).toContain("pp.organization_id = public.current_org_id()");
+    expect(basePriceOrderMigration).toContain("source_tier");
+    expect(basePriceOrderMigration).toContain("base_price_fallback_must_be_available");
   });
 
   it("requires known stock at the atomic stock-deduction boundary", () => {

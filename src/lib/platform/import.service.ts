@@ -717,8 +717,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
 
         // Verify the persisted database state, not the spreadsheet preview, before
-        // publishing any new product. Each SKU remains hidden unless all three
-        // positive customer-tier price rows are actually present.
+        // publishing any new product. A positive base tier is required; explicit
+        // wholesale/retail overrides are optional and belong to Pricing Engine.
         if (readyProductSkus.length) {
           const candidates: { id: string; sku: string | null }[] = [];
           for (let offset = 0; offset < readyProductSkus.length; offset += 100) {
@@ -765,10 +765,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
             }
             for (const product of batch) {
               const tiers = tiersByProduct.get(product.id);
-              if (
-                tiers &&
-                ["wholesale_wholesale", "wholesale", "retail"].every((tier) => tiers.has(tier))
-              ) {
+              if (tiers?.has("wholesale_wholesale")) {
                 completeProductIds.push(product.id);
               }
             }
@@ -794,7 +791,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               })),
               userId: userId ?? null,
               source,
-              notes: `نشر أصناف بعد التحقق من المخزون وأسعار الفئات — ${parsed.fileName}`,
+              notes: `نشر أصناف بعد التحقق من المخزون والسعر الأساسي — ${parsed.fileName}`,
             });
             publishedProductCount = publishResult.inserted + publishResult.updated;
             if (publishResult.failed > 0 || publishedProductCount !== verifiedCount) {

@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { stageUnsafeNewProducts } from "./product-import-safety";
 
-const completeCommercialRow = {
+const completeBasePriceRow = {
   sku: "NEW-1",
   name: "منتج تجريبي",
   unit: "كيس",
   stock: 25,
   price_wholesale_wholesale: 100,
-  price_wholesale: 110,
-  price_retail: 120,
 };
 
 describe("product import publication safety", () => {
@@ -85,8 +83,8 @@ describe("product import publication safety", () => {
     );
   });
 
-  it("does not stage a new product only when stock and all customer tiers are present", () => {
-    const result = stageUnsafeNewProducts([completeCommercialRow], new Set());
+  it("publishes a candidate with known stock and a positive base price only", () => {
+    const result = stageUnsafeNewProducts([completeBasePriceRow], new Set());
 
     expect(result.stagedSkus).toEqual([]);
     expect(result.readyToPublishSkus).toEqual(["NEW-1"]);
@@ -98,16 +96,29 @@ describe("product import publication safety", () => {
     });
   });
 
-  it("requires all tier prices and rejects zero or non-numeric prices for publication", () => {
+  it("does not require explicit wholesale or retail rows when the base price is valid", () => {
     const result = stageUnsafeNewProducts(
-      [{ ...completeCommercialRow, price_retail: 0 }],
+      [{ ...completeBasePriceRow, price_wholesale: undefined, price_retail: undefined }],
       new Set(),
     );
 
-    expect(result.stagedSkus).toEqual(["NEW-1"]);
-    expect(result.rows[0]).toMatchObject({
-      is_active: false,
-      is_customer_visible: false,
-    });
+    expect(result.stagedSkus).toEqual([]);
+    expect(result.readyToPublishSkus).toEqual(["NEW-1"]);
+  });
+
+  it("stages a new product when the base price is zero or non-numeric", () => {
+    const zero = stageUnsafeNewProducts(
+      [{ ...completeBasePriceRow, price_wholesale_wholesale: 0 }],
+      new Set(),
+    );
+    const invalid = stageUnsafeNewProducts(
+      [{ ...completeBasePriceRow, price_wholesale_wholesale: "غير رقمي" }],
+      new Set(),
+    );
+
+    expect(zero.stagedSkus).toEqual(["NEW-1"]);
+    expect(invalid.stagedSkus).toEqual(["NEW-1"]);
+    expect(zero.readyToPublishSkus).toEqual([]);
+    expect(invalid.readyToPublishSkus).toEqual([]);
   });
 });

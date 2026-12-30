@@ -2,13 +2,10 @@
  * Product import safety policy.
  *
  * Unknown stock is not zero, and a product must not become customer-visible
- * until stock and all customer price tiers are explicitly available.
+ * until stock and one positive base price are explicitly available.
+ * Wholesale/retail overrides are optional and are managed by Pricing Engine.
  */
-export const REQUIRED_CUSTOMER_PRICE_FIELDS = [
-  "price_wholesale_wholesale",
-  "price_wholesale",
-  "price_retail",
-] as const;
+export const REQUIRED_BASE_PRICE_FIELD = "price_wholesale_wholesale" as const;
 
 export type ProductImportRow = Record<string, unknown>;
 
@@ -27,18 +24,16 @@ function hasKnownStock(row: ProductImportRow): boolean {
   return Number.isFinite(amount) && amount >= 0;
 }
 
-function hasCompleteCustomerPricing(row: ProductImportRow): boolean {
-  return REQUIRED_CUSTOMER_PRICE_FIELDS.every((field) => {
-    const value = row[field];
-    if (value === null || value === undefined || value === "") return false;
-    const amount = Number(value);
-    return Number.isFinite(amount) && amount > 0;
-  });
+function hasValidBasePrice(row: ProductImportRow): boolean {
+  const value = row[REQUIRED_BASE_PRICE_FIELD];
+  if (value === null || value === undefined || value === "") return false;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount > 0;
 }
 
 /**
  * Existing catalog products retain their current active/visibility flags.
- * New products lacking stock or any sale tier are inserted as hidden drafts.
+ * New products lacking stock or a positive base price are inserted as hidden drafts.
  * stock_known is explicit for new products and becomes true for any existing
  * product whose stock is actually present in this import.
  */
@@ -69,12 +64,11 @@ export function stageUnsafeNewProducts(
     // fields that were not present in the source workbook.
     if (isExisting) return withStockKnowledge;
 
-    const commerciallyComplete = stockKnown && hasCompleteCustomerPricing(row);
+    const commerciallyComplete = stockKnown && hasValidBasePrice(row);
     if (commerciallyComplete && sku) readyToPublishSkus.push(sku);
     else if (sku) stagedSkus.push(sku);
 
-    // Every new row is written hidden first. Complete products are published
-    // only after a follow-up read verifies all three persisted price rows.
+    // Every new row is written hidden first. Products are published only after a follow-up read verifies the persisted base price row.
     return withStockKnowledge;
   });
 
