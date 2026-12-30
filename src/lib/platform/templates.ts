@@ -509,7 +509,10 @@ function isSemanticallyCompatibleImportTemplate(
     return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && Object.values(mapping).includes("stock");
   }
   if (template.key === "onyx.movements") {
-    return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
+    return (
+      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) &&
+      hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
+    );
   }
   if (template.key === "onyx.stock.warehouse") {
     return hasAnyHeader(headers, WAREHOUSE_HEADERS);
