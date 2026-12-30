@@ -512,3 +512,28 @@ No Production deployment, PR merge, production database write, invented price/st
 - No live database migration or business-data write was made; no products, categories, stock or prices were fabricated. No Production deploy, PR merge, `main` update, stable alias reassignment, custom domain, paid upgrade or live Onyx action was performed.
 - Vercel has no deployment for source SHA `6df757f...`. The latest READY Preview is an older SHA and is not to be presented as the current release. Project `live=false`. Free-plan deployment cap remains a blocker; do not upgrade the plan. Chrome/Safe Browsing warning status remains unverified and cannot be hidden by UI code. Do not use owner credentials on a preview while the warning remains.
 - Remaining release gates: review/apply migrations 118/119 to the appropriate environment after approved backup and recovery procedure; verify categories and order fallback from the connected app; finish repository-wide lint debt; obtain a fresh Preview on the exact code SHA when Vercel's free build cap permits; authenticated browser acceptance, tenant A/B and recovery drill; resolve the Safe Browsing review before owner login; then run P1/P2/P3 release acceptance. No Production readiness claim until all gates close.
+
+
+## 2026-12-30 — Canonical base price and pricing cascade verification
+
+- Repository: `adnanabderab2016-sys/Alnaqeep-trading-portal`; working branch: `security/supabase-definer-execution`.
+- PR #5 (`fix/canonical-base-pricing`) is **MERGED** into the working branch, not into `main`. Merge commit / tested branch source SHA: `8c4cc067a0780e531ab065955a661ce8676cccbd`. PR #2 remains OPEN / NOT MERGED; its head at this check is the same SHA. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Pricing behavior on that SHA:
+  - A generic imported price remains a single canonical `wholesale_wholesale` base-price row; import does not duplicate it into customer tiers.
+  - Admin pricing reads the base only from `wholesale_wholesale`; it never infers it from wholesale or retail.
+  - Pricing preview and persistence share `previewPricingCascade`: base is evaluated first, then wholesale, then retail. Without explicit tier rules, wholesale/retail can use the base fallback; explicit rules calculate their own values from the updated base.
+  - Missing selected bases and non-positive/non-finite computed sale prices are blocked. The persistence boundary rejects invalid sale prices.
+  - Regression tests cover no base inference, missing base/cost rejection, base fallback, cascading base/wholesale/retail results (120 / 132 / 144), and zero-price rejection.
+- Exact-SHA verification on `8c4cc067...`:
+  - GitHub PR CI run `52673213563`: configuration/independence **PASS**; recovery/admin contracts **PASS**; TypeScript **PASS**; unit/integration **PASS**; focused safety lint **PASS**; Vite/Nitro Build **PASS**.
+  - Repository-wide lint **FAIL**: 8,217 findings (8,188 errors / 29 warnings; 7,381 are marked autofixable by ESLint). This remains a real failed gate; no global lint disable or blanket autofix was applied.
+  - Disposable PostgreSQL 17.12 run `52673213469`: **SUCCESS**. It applied the migrations to a disposable database and passed the import cancellation/tenant checks plus customer-order base fallback, explicit tier override priority, per-line price provenance, invalid override rejection and tenant boundary.
+  - Vercel status on this commit remains **BLOCKED** by the free-plan `build-rate-limit`; no Preview for this exact SHA was created. No paid upgrade was attempted.
+- Live data/environment safeguards:
+  - No live Supabase migration, product/price/stock write, Production deployment, stable alias reassignment, or custom-domain change was performed in this continuation.
+  - The latest recorded read-only live DB check before this task showed migrations 118/119 not applied and no live `base_price_fallback` function definition. Therefore the order-time fallback remains source + disposable-PG tested, but is **not proven enabled in the connected live database**. Do not retry or accept customer orders on the assumption it is active until a controlled migration is authorized and verified.
+- Next controlled actions:
+  1. Keep `main` untouched and PR #2 open.
+  2. Once Vercel's free build quota resets, create one Preview from the exact fully tested application SHA and verify it before sharing.
+  3. Apply migrations 118/119 only to an isolated authorized test DB first; any live DB change requires the agreed backup/recovery gate and explicit authorization.
+  4. Treat repository-wide lint as outstanding work; resolve the legacy backlog incrementally rather than suppressing the check or applying a broad unreviewed autofix.
