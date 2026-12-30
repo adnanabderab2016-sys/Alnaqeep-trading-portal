@@ -81,11 +81,8 @@ jobs:
           src/lib/__tests__/product-stock-known-migration.test.ts
           src/lib/__tests__/import-cancel-stale-job-migration.test.ts
           src/lib/__tests__/import-chunk-cancel-serialization.test.ts
-          src/lib/__tests__/phase5.ai-onyx.test.ts
-          src/lib/onyx-import.ts
-          src/lib/integrations/onyx/onyx.service.ts
-          src/lib/integrations/onyx/onyx.service.server.ts
-          src/routes/admin.onyx.tsx
+          src/lib/platform/onyx-stock-quantity.ts
+          src/lib/__tests__/onyx-stock-quantity-safety.test.ts
           src/lib/stock-status.ts
 
       - name: Build independently of repository-wide lint

@@ -1,5 +1,6 @@
 import { loadSheetEngine } from "@/lib/platform/sheets";
 import { assertLane, canonicalizeRows } from "@/lib/platform/ssot";
+import { parseVerifiedStockQuantity } from "@/lib/platform/onyx-stock-quantity";
 
 // Onyx Pro 8.2 Excel/CSV/PDF importer with fuzzy Arabic header detection.
 // Isolated: consumers write ONLY to ai_* tables.
@@ -120,17 +121,10 @@ function detectHeaderRow(aoa: any[][]): { headerIdx: number; map: Record<number,
 
 function toNum(v: any): number | null {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return Number.isFinite(v) ? v : null;
+  if (typeof v === "number") return v;
   const s = String(v).replace(/[,،\s]/g, "").replace(/[^\d.\-]/g, "");
-  if (!s || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) return null;
   const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-}
-
-export function parseVerifiedStockQuantity(balance: unknown, quantity: unknown): number | null {
-  const raw = balance !== null && balance !== undefined && balance !== "" ? balance : quantity;
-  const parsed = toNum(raw);
-  return parsed !== null && parsed >= 0 ? parsed : null;
+  return isFinite(n) ? n : null;
 }
 
 function toDate(v: any): string | null {
