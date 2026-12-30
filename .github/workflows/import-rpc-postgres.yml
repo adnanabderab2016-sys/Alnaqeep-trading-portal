@@ -1,0 +1,117 @@
+name: Import RPC PostgreSQL 17
+
+on:
+  push:
+    branches: [security/supabase-definer-execution]
+    paths:
+      - "supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql"
+      - "supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql"
+      - "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"
+      - "scripts/import-rpc-postgres-*.sql"
+      - ".github/workflows/import-rpc-postgres.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql"
+      - "supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql"
+      - "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"
+      - "scripts/import-rpc-postgres-*.sql"
+      - ".github/workflows/import-rpc-postgres.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-postgres-17:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: import_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d import_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/import_test
+      PGPASSWORD: postgres
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply migrations to disposable PostgreSQL 17
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/import-rpc-postgres-fixture.sql
+
+      - name: Race chunk commit against cancellation
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PGAPPNAME=upsert-race psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+            > /tmp/import-upsert-race.log 2>&1 <<'SQL' &
+          SET request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+          SET request.jwt.claim.role = 'authenticated';
+          SET app.test_org = 'default';
+          SELECT public.import_upsert_chunk(
+            'products',
+            '[{"sku":"RACE-001","name":"Race fixture"}]'::jsonb,
+            'sku'
+          );
+          SQL
+          upsert_pid=$!
+
+          sleep_detected=0
+          for attempt in $(seq 1 40); do
+            active="$(psql "$DATABASE_URL" -X -At -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='upsert-race' AND wait_event='PgSleep';")"
+            if [[ "$active" == "1" ]]; then
+              sleep_detected=1
+              break
+            fi
+            sleep 0.1
+          done
+
+          if [[ "$sleep_detected" != "1" ]]; then
+            cat /tmp/import-upsert-race.log
+            kill "$upsert_pid" 2>/dev/null || true
+            echo "Timed out waiting for the upsert to hold the job lock inside the insert trigger." >&2
+            exit 1
+          fi
+
+          set +e
+          psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 \
+            > /tmp/import-cancel-race.log 2>&1 <<'SQL'
+          SET request.jwt.claim.sub = '11111111-1111-4111-8111-111111111111';
+          SET request.jwt.claim.role = 'authenticated';
+          SET app.test_org = 'default';
+          SELECT public.import_cancel_stale_empty_job('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+          SQL
+          cancel_status=$?
+          set -e
+
+          wait "$upsert_pid"
+
+          if [[ "$cancel_status" -eq 0 ]]; then
+            cat /tmp/import-cancel-race.log
+            echo "Cancellation unexpectedly succeeded while a chunk was committing." >&2
+            exit 1
+          fi
+
+          if ! grep -Eq "import_job_not_stale|import_job_has_committed_progress" /tmp/import-cancel-race.log; then
+            cat /tmp/import-cancel-race.log
+            echo "Cancellation failed for an unexpected reason." >&2
+            exit 1
+          fi
+
+      - name: Verify zero-write cancellation, audit, lock release and tenant boundary
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/import-rpc-postgres-verify.sql
