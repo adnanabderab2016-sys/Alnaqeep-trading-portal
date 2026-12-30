@@ -3354,6 +3354,10 @@ export type Database = {
         Args: { _job: string; _key_cols: string[]; _keys: Json; _table: string }
         Returns: number
       }
+      import_cancel_stale_empty_job: {
+        Args: { _job: string }
+        Returns: Json
+      }
       import_job_finalize: {
         Args: { _job: string; _stats: Json; _status: string }
         Returns: undefined

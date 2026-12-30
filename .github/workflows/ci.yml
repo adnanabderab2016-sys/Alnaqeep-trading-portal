@@ -79,6 +79,8 @@ jobs:
           src/lib/__tests__/import-upsert-fail-fast.test.ts
           src/lib/__tests__/import-upsert-migration.test.ts
           src/lib/__tests__/product-stock-known-migration.test.ts
+          src/lib/__tests__/import-cancel-stale-job-migration.test.ts
+          src/routes/admin.import-logs.tsx
           src/routes/admin.ai.stock-sync.tsx
           src/routes/admin.data-center.tsx
           src/lib/stock-status.ts

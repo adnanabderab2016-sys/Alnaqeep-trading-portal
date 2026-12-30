@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { buildCsv, downloadCsv } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
@@ -34,6 +34,8 @@ const STATUS_CLR: Record<string, string> = {
 function ImportLogs() {
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("");
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: jobs } = useQuery({
     queryKey: ["import-jobs", filter],
@@ -93,10 +95,37 @@ function ImportLogs() {
   };
 
   const cancel = async (jobId: string) => {
-    if (!confirm("إلغاء العملية؟")) return;
-    await supabase.from("import_jobs").update({
-      status: "cancelled", cancelled_at: new Date().toISOString(),
-    }).eq("id", jobId);
+    if (
+      !confirm(
+        "سيُلغى الاستيراد فقط إذا كان متوقفاً منذ 15 دقيقة على الأقل ولم يكتب أي صف. متابعة؟",
+      )
+    ) {
+      return;
+    }
+
+    setCancelling(jobId);
+    try {
+      const { data, error } = await supabase.rpc("import_cancel_stale_empty_job", {
+        _job: jobId,
+      });
+      if (error) throw error;
+
+      const result = data as { status?: string; locks_released?: number } | null;
+      if (result?.status !== "cancelled") {
+        throw new Error("لم يؤكد الخادم إلغاء المهمة.");
+      }
+
+      toast.success(
+        result.locks_released
+          ? "تم إلغاء المهمة القديمة وتحرير قفل الاستيراد."
+          : "تم إلغاء المهمة القديمة؛ لم يكن لها قفل نشط.",
+      );
+      await queryClient.invalidateQueries({ queryKey: ["import-jobs"] });
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "تعذّر إلغاء مهمة الاستيراد.");
+    } finally {
+      setCancelling(null);
+    }
   };
 
 
@@ -181,10 +210,12 @@ function ImportLogs() {
                     )}
                     {(j.status === "queued" || j.status === "running") && (
                       <button
-                        onClick={() => cancel(j.id)}
-                        className="px-2 py-1 rounded border text-xs text-destructive hover:bg-destructive/10"
+                        onClick={() => void cancel(j.id)}
+                        disabled={cancelling === j.id}
+                        className="px-2 py-1 rounded border text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                        title="متاح للمهمة المتوقفة 15 دقيقة بلا أي كتابة"
                       >
-                        إلغاء
+                        {cancelling === j.id ? "جارٍ الإلغاء…" : "إلغاء آمن"}
                       </button>
                     )}
                     {j.status === "completed" && j.mode !== "dry_run" && (

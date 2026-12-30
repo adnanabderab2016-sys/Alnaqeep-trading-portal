@@ -321,3 +321,14 @@ No Production deployment, PR merge, production database write, invented price/st
 - Vercel project's latest deployment remains READY Preview on older SHA `cd33cc00add672f311984c02a6a9a1dc721c3d4a`, `target=null`; project `live=false`. The current source preview still lacks a deployment because the free build rate limit was hit. No paid upgrade was made.
 - Supabase project `imrxuwvmgnzbavpdwaty` remains production-classified: no migrations applied and no writes executed. Last read: products=1, categories=0, product_prices=0, orders=0, profiles=1; stale job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` still owns the `products` lock.
 - PR #2 remains OPEN / NOT MERGED; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+
+
+## Import cancellation repair — 2026-12-30
+
+- Source head before this patch: `bb26e009c10ac1917d1b3734f08741442456552b`; branch-only change, no main merge or Production deploy.
+- Incident job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1`: 534 rows read, 0 inserted, 0 updated, cursor=0; its `products` lock remains present.
+- The old log-screen cancel handler updated `import_jobs` directly without releasing the lock or writing an audit event.
+- Added `import_cancel_stale_empty_job`: checks authenticated import administrator and tenant, locks the job row, refuses tasks updated in the last 15 minutes or with any committed inserts/updates/cursor progress, marks cancelled, releases only the matching lock, and writes an audit event in one transaction.
+- Updated import logs UI to call the RPC and surface errors/results; added generated RPC typing and regression tests.
+- Migration `20261230011500_cancel_stale_empty_import_jobs.sql` is source-only and NOT applied to Supabase. No database write/lock changes were made. The stale task remains until isolated DB validation and approved release.
+- CI on prior head `bb26e009c10ac1917d1b3734f08741442456552b`: TypeScript/291 tests/Build passed; full lint (8,140) and focused lint (297 Prettier) failed. No result is claimed for this new SHA.

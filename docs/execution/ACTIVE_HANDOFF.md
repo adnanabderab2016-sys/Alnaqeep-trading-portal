@@ -87,3 +87,14 @@
 4. استعادة بيانات المتجر الأصلية؛ لا نشر لمنتج حتى تكون بيانات المخزون وأسعار العملاء مؤكدة.
 5. تنفيذ عزل المؤسسة، Recovery Drill، وقبول رحلة المتصفح، ثم مراجعة P1/P2/P3.
 6. إبقاء PR #2 مفتوحاً و`main` وProduction دون تغيير حتى إغلاق جميع الموانع.
+
+
+## Import cancellation repair — 2026-12-30
+
+- Source head before this patch: `bb26e009c10ac1917d1b3734f08741442456552b`; branch-only change, no main merge or Production deploy.
+- Incident job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1`: 534 rows read, 0 inserted, 0 updated, cursor=0; its `products` lock remains present.
+- The old log-screen cancel handler updated `import_jobs` directly without releasing the lock or writing an audit event.
+- Added `import_cancel_stale_empty_job`: checks authenticated import administrator and tenant, locks the job row, refuses tasks updated in the last 15 minutes or with any committed inserts/updates/cursor progress, marks cancelled, releases only the matching lock, and writes an audit event in one transaction.
+- Updated import logs UI to call the RPC and surface errors/results; added generated RPC typing and regression tests.
+- Migration `20261230011500_cancel_stale_empty_import_jobs.sql` is source-only and NOT applied to Supabase. No database write/lock changes were made. The stale task remains until isolated DB validation and approved release.
+- CI on prior head `bb26e009c10ac1917d1b3734f08741442456552b`: TypeScript/291 tests/Build passed; full lint (8,140) and focused lint (297 Prettier) failed. No result is claimed for this new SHA.
