@@ -240,3 +240,12 @@ Read-only checks against Supabase project `imrxuwvmgnzbavpdwaty` confirmed:
 6. Full tenant A/B allow/deny evidence, isolated recovery drill, and authenticated owner/admin/customer browser acceptance remain outstanding.
 
 No Production deployment, PR merge, production database write, invented price/stock, or paid-service change was made.
+
+
+## Vercel production target verification — 2026-12-30
+
+- Vercel project `alnaqeep-trading-portal` reports `live=false`; no Production deployment is currently active.
+- The stable alias `alnaqeep-trading-portal.vercel.app` still points to Preview deployment `dpl_7KKKmo4ptBKg5v1ZgVPGhoFGDVtm` on older SHA `7d38ebcfa539dab3bca4c2c4bce0cc780c79de65`.
+- The latest application/test deployment `dpl_H8Te98zNoMVTa73efLGP6UhaCMrF` for SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8` was queued at the last observation; no production alias was assigned.
+- CI run `52650605292` targets SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8`; configuration/independence and recovery/admin checks passed, while TypeScript was still running at the last observation. Do not infer later results from this checkpoint.
+- This confirms the deployment distinction: current preview link is not Production, and the current code has not been promoted.
