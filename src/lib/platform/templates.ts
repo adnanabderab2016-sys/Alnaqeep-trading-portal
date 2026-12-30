@@ -510,8 +510,7 @@ function isSemanticallyCompatibleImportTemplate(
   }
   if (template.key === "onyx.movements") {
     return (
-      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) &&
-      hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
+      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
     );
   }
   if (template.key === "onyx.stock.warehouse") {
