@@ -68,6 +68,16 @@ CREATE TABLE public.audit_logs (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE public.import_snapshots (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  job_id uuid NOT NULL REFERENCES public.import_jobs(id),
+  table_name text NOT NULL,
+  rows_backed_up integer NOT NULL DEFAULT 0,
+  payload jsonb NOT NULL,
+  organization_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE public.products (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   sku text NOT NULL UNIQUE,
