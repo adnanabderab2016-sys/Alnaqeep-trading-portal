@@ -296,6 +296,18 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const targetTable = sandbox.template.targetTable;
   const isProducts = targetTable === "products";
   let rowsToWrite = sandbox.rows as Record<string, any>[];
+  if (targetTable === "ai_stock_snapshot") {
+    const missingQuantity = rowsToWrite.some((row) => {
+      const value = row.quantity;
+      return value === null || value === undefined || value === "" || !Number.isFinite(Number(value));
+    });
+    if (missingQuantity) {
+      throw new ImportPlatformError(
+        "stock_snapshot_quantity_required",
+        "لا يمكن اعتماد لقطة مخزون تحتوي على كمية مفقودة أو غير رقمية؛ لن تُحوَّل الكمية المجهولة إلى صفر.",
+      );
+    }
+  }
   let stagedProductCount = 0;
   let stockKnownProductCount = 0;
   let readyProductSkus: string[] = [];
