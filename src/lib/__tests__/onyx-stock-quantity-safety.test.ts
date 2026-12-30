@@ -17,7 +17,10 @@ describe("Onyx current stock quantity contract", () => {
 
   it("enforces the same rule at the SQL RPC and table default", () => {
     const rpcSql = readFileSync(
-      resolve(process.cwd(), "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"),
+      resolve(
+        process.cwd(),
+        "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql",
+      ),
       "utf8",
     );
     const ddlSql = readFileSync(
