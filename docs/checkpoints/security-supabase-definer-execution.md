@@ -158,3 +158,45 @@ Read-only checks against Supabase project `imrxuwvmgnzbavpdwaty` confirmed:
 - After the updated preview is opened in an authenticated browser, reselect the same source file if the local browser file state was lost, run validation again, verify 0 missing SKU keys and a true 534-new / 0-update preview, then execute the normal audited import flow. The same SHA is already present in the completed resumable upload record and the prior job is dry-run only.
 - Do not override a DQS hold manually. The synthetic regression test passes at 95%; the actual spreadsheet must be revalidated by the deployed parser before approval.
 - Production blockers remain: real catalog restoration/application, full lint debt, second-tenant A/B isolation evidence, Recovery Drill, leaked-password protection, individual SECURITY DEFINER review, and authenticated browser acceptance.
+
+
+---
+
+## Import template hardening — 2026-12-30
+
+### Source changes
+
+- Latest code SHA at this checkpoint: `d051338cb4a365f2a5fd91e6910caa7b0956c0f1`.
+- `src/lib/platform/sandbox.ts`: DQS reads sanitized, field-mapped rows, so Arabic Excel headers are no longer compared to the database key `sku`. Valid rows are counted before internal deduplication; duplicate count is a separate quality factor.
+- `src/lib/platform/templates.ts`: `onyx.stock` template bumped to version 3. For creating a product via the stock import, the source must supply `sku`, `name`, `unit`, and numeric `stock`. No silent default name/unit/zero-stock product creation from incomplete source rows.
+- `src/lib/__tests__/import-key-matching.test.ts`: regression test for mapped SKU keys and internal duplicates; test for rejecting missing unit/stock; and routing tests requiring the stock template's mandatory headers.
+- `.github/workflows/ci.yml`: focused lint includes changed import sandbox, stock template, and regression test files.
+
+### Actual database constraints / permissions — read-only
+
+- `products.name` is NOT NULL; `sku` has a unique constraint; `stock` is integer NOT NULL with default 0; `unit` is nullable with default `قطعة`; `category_id` is nullable.
+- Product insert RLS requires same `current_org_id()` and `can_manage_catalog(auth.uid())`.
+- The server-side import RPC `import_upsert_chunk` allows only approved tables, validates the unique conflict index, injects the current organization id, rejects cross-organization SKU conflicts, and requires `can_run_import(auth.uid())` (admin/system_admin) for authenticated callers.
+- Current role counts: 1 admin, 1 customer.
+- The built-in stock template creates products with no category or price unless supplied by a separate approved mapping; this source file maps stock fields only. Product prices remain 0 until actual price data is imported.
+
+### Uploaded business file / no writes
+
+- File `الاصناف .xlsx`, 53,094 bytes; completed resumable upload session `920d7d5c-af2d-4a1f-9bd4-81998da52891`.
+- Verified full SHA-256: `4cebb42d5cbd08cf2f9df8009a81dc75bcf0f5645861930a441a266591af9ef6`.
+- Exactly one job exists for this hash: `25ab364a-5fa5-4484-bdc1-d3f5f22d24f7`, `mode=dry_run`, status completed, 534 rows read, 0 inserted, 0 updated, 0 failed. The duplicate gate filters `mode='apply'`, so this dry-run record is not treated as a prior committed import.
+- User confirmed the 534 unique SKU records are new relative to this current catalog; the 105 duplicate keys are repeats inside the 639-row source file, not existing catalog products.
+- No real products or stock records have been written by this task.
+
+### Preview deployment / URL
+
+- Vercel Preview deployment `dpl_2JLez2MkL9JPoBFoPuVcMjyktmR9` is READY on SHA `d051338cb4a365f2a5fd91e6910caa7b0956c0f1`.
+- Free alias `https://alnaqeep-trading-portal.vercel.app` is assigned to this deployment.
+- Read-only route checks returned HTTP 200 for `/`, `/auth`, and `/admin/data-center`. This proves deployment response/SSR route reachability, not authenticated human browser acceptance.
+
+### CI status and release blockers
+
+- Previous completed CI run `52647413075` on SHA `a495d8cd59215ebc7652316acd5c18bcb658b3d3`: configuration/independence, recovery/admin runtime, TypeScript, 31 test files / 267 tests, focused lint on the then-touched files, and Build passed. Full repository lint failed: 8,123 findings (8,094 errors / 29 warnings).
+- New run `52648033999` was pending when checked for SHA `d051338...`; no pass is recorded for the new template version/test changes until the run returns.
+- PR #2 remains OPEN and NOT MERGED. No Production deployment promotion, production DB write, paid service, live Onyx or WhatsApp integration was performed.
+- Remaining blockers: full repository lint debt; complete CI for latest template hardening; real spreadsheet validation/approval and authenticated import action; product pricing/category data; two-tenant authorization evidence; recovery drill; leaked-password protection and individual SECURITY DEFINER review; authenticated browser/customer checkout acceptance.
