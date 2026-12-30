@@ -63,6 +63,7 @@ describe("product import publication safety", () => {
     const existing = {
       sku: "OLD-1",
       name: "منتج قائم",
+      unit: "كيس",
       is_active: true,
       is_customer_visible: true,
     };
