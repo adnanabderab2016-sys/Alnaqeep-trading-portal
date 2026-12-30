@@ -424,7 +424,7 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
   const summary = useMemo(() => summarizePreview(lines), [lines]);
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = lines.filter((l) => l.willApply || l.locked || l.skipReason === "missing_base");
+    const base = lines.filter((l) => l.willApply || l.locked || l.skipReason === "missing_basis" || l.skipReason === "invalid_result");
     return s ? base.filter((l) => l.name.toLowerCase().includes(s) || (l.sku ?? "").toLowerCase().includes(s)) : base;
   }, [lines, q]);
 
@@ -466,13 +466,14 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
           </button>
         </div>
         {ran && (
-          <div className="grid grid-cols-2 md:grid-cols-7 gap-2 text-center">
+          <div className="grid grid-cols-2 md:grid-cols-8 gap-2 text-center">
             <Kpi label="سيُطبَّق" value={summary.willApply} tone="ok" />
             <Kpi label="ارتفاع" value={summary.increases} />
             <Kpi label="انخفاض" value={summary.decreases} />
             <Kpi label="مقفول" value={summary.locked} tone="warn" />
             <Kpi label="بدون تغيير" value={summary.unchanged} />
-            <Kpi label="سعر أساسي مفقود" value={summary.missingBase} tone="warn" />
+            <Kpi label="أساس غير متوفر" value={summary.missingBasis} tone="warn" />
+            <Kpi label="سعر ناتج غير صالح" value={summary.invalidResults} tone="warn" />
             <Kpi label="بدون قاعدة" value={summary.noRule} />
           </div>
         )}
@@ -511,7 +512,7 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
                       {l.delta === 0 ? "-" : `${l.delta > 0 ? "+" : ""}${l.delta.toFixed(2)} (${l.deltaPct.toFixed(1)}%)`}
                     </Td>
                     <Td>{l.scope ? SCOPE_LABEL[l.scope] : "-"}</Td>
-                    <Td>{l.locked ? <span className="text-amber-700 font-semibold flex items-center gap-1"><Lock className="w-3 h-3" /> مقفول</span> : l.skipReason === "missing_base" ? <span className="text-amber-700 font-semibold">يتطلب سعرًا أساسيًا</span> : l.willApply ? "سيُطبَّق" : "بدون تغيير"}</Td>
+                    <Td>{l.locked ? <span className="text-amber-700 font-semibold flex items-center gap-1"><Lock className="w-3 h-3" /> مقفول</span> : l.skipReason === "missing_basis" ? <span className="text-amber-700 font-semibold">يتطلب أساسًا صالحًا</span> : l.skipReason === "invalid_result" ? <span className="text-amber-700 font-semibold">سعر ناتج غير صالح</span> : l.willApply ? "سيُطبَّق" : "بدون تغيير"}</Td>
                   </tr>
                 ))}
                 {!visible.length && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">لا نتائج للمعاينة</td></tr>}
