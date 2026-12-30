@@ -4,10 +4,7 @@ import { canProceedWithImport } from "./sandbox";
 describe("human approval gate", () => {
   it("allows imports that passed every gate", () => {
     expect(
-      canProceedWithImport(
-        { canApply: true, canApplyWithHumanApproval: false },
-        false,
-      ),
+      canProceedWithImport({ canApply: true, canApplyWithHumanApproval: false }, false),
     ).toBe(true);
   });
 
@@ -19,10 +16,7 @@ describe("human approval gate", () => {
 
   it("does not allow human approval to bypass structural blockers", () => {
     expect(
-      canProceedWithImport(
-        { canApply: false, canApplyWithHumanApproval: false },
-        true,
-      ),
+      canProceedWithImport({ canApply: false, canApplyWithHumanApproval: false }, true),
     ).toBe(false);
   });
 });
