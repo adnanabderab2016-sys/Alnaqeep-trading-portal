@@ -7,6 +7,7 @@ on:
       - "supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql"
       - "supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql"
       - "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"
+      - "supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql"
       - "scripts/import-rpc-postgres-*.sql"
       - ".github/workflows/import-rpc-postgres.yml"
   pull_request:
@@ -15,6 +16,7 @@ on:
       - "supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql"
       - "supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql"
       - "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"
+      - "supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql"
       - "scripts/import-rpc-postgres-*.sql"
       - ".github/workflows/import-rpc-postgres.yml"
 

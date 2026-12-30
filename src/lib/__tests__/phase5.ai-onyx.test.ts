@@ -14,6 +14,7 @@ import { sanitizeConversation, sanitizeMessage, READ_ONLY_DIRECTIVE, MAX_MESSAGE
 import { AI_THRESHOLDS, daysOfCover, freshnessOf, reorderPriority, velocityClass } from "@/lib/ai/thresholds";
 import { ALL_PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/registry/permissions";
 import { PAGES } from "@/lib/registry/pages";
+import { parseVerifiedStockQuantity } from "@/lib/onyx-import";
 
 describe("عزل بيانات الذكاء الاصطناعي عن جداول البوابة", () => {
   it("كل مجموعات Onyx تكتب في جداول ai_* فقط", () => {
@@ -46,6 +47,49 @@ describe("عزل بيانات الذكاء الاصطناعي عن جداول ا
   it("حدود التكامل ثابتة ومصدرها واحد", () => {
     expect(ONYX_LIMITS.MAX_ROWS).toBe(20000);
     expect(ONYX_LIMITS.RATE_LIMIT_PER_MIN).toBe(10);
+  });
+});
+
+describe("سلامة كميات مخزون Onyx", () => {
+  it("يقبل الصفر الصريح ويرفض الكمية المفقودة أو غير الرقمية أو السالبة", () => {
+    expect(parseVerifiedStockQuantity(0, null)).toBe(0);
+    expect(parseVerifiedStockQuantity(null, "0")).toBe(0);
+    expect(parseVerifiedStockQuantity("1,250", null)).toBe(1250);
+    expect(parseVerifiedStockQuantity(null, null)).toBeNull();
+    expect(parseVerifiedStockQuantity("", undefined)).toBeNull();
+    expect(parseVerifiedStockQuantity("غير متاح", null)).toBeNull();
+    expect(parseVerifiedStockQuantity(-1, null)).toBeNull();
+    expect(parseVerifiedStockQuantity(null, "-3")).toBeNull();
+  });
+
+  it("يحمي RPC من الكمية المفقودة أو null أو السالبة ويحذف الافتراضي الصفري", () => {
+    const rpcMigration = fs.readFileSync(
+      path.resolve(process.cwd(), "supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql"),
+      "utf8",
+    );
+    const schemaMigration = fs.readFileSync(
+      path.resolve(process.cwd(), "supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql"),
+      "utf8",
+    );
+    expect(rpcMigration).toContain("_table = 'ai_stock_snapshot'");
+    expect(rpcMigration).toContain("stock_snapshot_quantity_required");
+    expect(schemaMigration).toContain("ALTER COLUMN quantity DROP DEFAULT");
+    expect(schemaMigration).not.toContain("UPDATE public.ai_stock_snapshot");
+  });
+
+  it("يبقي الكمية غير المعروفة منفصلة عن الصفر في تقرير المطابقة", () => {
+    const result = reconcileStock(
+      [{ sku: "UNKNOWN-1", quantity: null }],
+      [{ sku: "UNKNOWN-1", barcode: null, stock: 0 }],
+    );
+    expect(result.unknown_in_onyx).toBe(1);
+    expect(result.matched).toBe(0);
+    expect(result.different).toBe(0);
+    expect(result.rows[0]).toMatchObject({
+      onyx_qty: null,
+      portal_qty: 0,
+      status: "unknown_in_onyx",
+    });
   });
 });
 

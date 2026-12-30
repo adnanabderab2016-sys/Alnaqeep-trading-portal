@@ -168,4 +168,4 @@ END;
 $$;
 
 SELECT
-  'PASS: PostgreSQL 17 upsert binding, serialized cancellation, zero-write cancel, audit, lock release, post-cancel deny, and tenant boundary' AS verification;
+  'PASS: PostgreSQL 17 upsert binding, Onyx unknown-stock guard, zero-default removal, serialized cancellation, audit, and tenant boundary' AS verification;

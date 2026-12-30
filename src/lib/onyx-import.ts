@@ -120,10 +120,17 @@ function detectHeaderRow(aoa: any[][]): { headerIdx: number; map: Record<number,
 
 function toNum(v: any): number | null {
   if (v === null || v === undefined || v === "") return null;
-  if (typeof v === "number") return v;
+  if (typeof v === "number") return Number.isFinite(v) ? v : null;
   const s = String(v).replace(/[,،\s]/g, "").replace(/[^\d.\-]/g, "");
+  if (!s || !/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(s)) return null;
   const n = Number(s);
-  return isFinite(n) ? n : null;
+  return Number.isFinite(n) ? n : null;
+}
+
+export function parseVerifiedStockQuantity(balance: unknown, quantity: unknown): number | null {
+  const raw = balance !== null && balance !== undefined && balance !== "" ? balance : quantity;
+  const parsed = toNum(raw);
+  return parsed !== null && parsed >= 0 ? parsed : null;
 }
 
 function toDate(v: any): string | null {
@@ -270,10 +277,21 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
           cost: toNum(getField(row, "cost")),
         };
       } else if (kind === "current_stock") {
+        const stockQuantity = parseVerifiedStockQuantity(
+          getField(row, "balance"),
+          getField(row, "quantity"),
+        );
+        if (stockQuantity === null) {
+          errors.push({
+            row: excelRow,
+            reason: "كمية المخزون مفقودة أو غير رقمية أو سالبة؛ لم تُحوَّل إلى صفر.",
+          });
+          continue;
+        }
         mapped = {
           sku: primaryVal,
           warehouse: getField(row, "warehouse") ?? null,
-          quantity: toNum(getField(row, "balance") ?? getField(row, "quantity")) ?? 0,
+          quantity: stockQuantity,
           snapshot_date: toDate(getField(row, "date")),
         };
       } else if (kind === "sales_by_item") {

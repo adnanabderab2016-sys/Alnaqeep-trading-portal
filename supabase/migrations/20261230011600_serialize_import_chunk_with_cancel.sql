@@ -51,6 +51,18 @@ BEGIN
   IF jsonb_array_length(_rows)=0 THEN RETURN jsonb_build_object('inserted',0,'updated',0); END IF;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(_rows)e(value) WHERE jsonb_typeof(e.value)<>'object')
   THEN RAISE EXCEPTION 'invalid_import_row' USING ERRCODE='22023'; END IF;
+  IF _table = 'ai_stock_snapshot' AND EXISTS (
+    SELECT 1
+    FROM jsonb_array_elements(_rows) AS stock_row(value)
+    WHERE CASE
+      WHEN jsonb_typeof(stock_row.value->'quantity') = 'number'
+        THEN (stock_row.value->>'quantity')::numeric < 0
+      ELSE true
+    END
+  ) THEN
+    RAISE EXCEPTION 'stock_snapshot_quantity_required'
+      USING ERRCODE = '22023';
+  END IF;
   SELECT COALESCE(jsonb_agg(jsonb_set(e.value,'{organization_id}',to_jsonb(_org),true)),'[]'::jsonb)
   INTO _rows FROM jsonb_array_elements(_rows)e(value);
   SELECT array_agg(k.key ORDER BY k.key) INTO _cols FROM jsonb_object_keys(_rows->0)k(key);

@@ -146,3 +146,14 @@
 - Vercel's older Production-target deployment `dpl_2BaT2tTEA12ASTRiamWbSLUs5SRm` is ERROR and NOT live; project `live=false`. It was built from older main commit `c7aef0adf46122e6e56fdf03186322abde7a2940`, which resolved `@tanstack/react-start@1.168.26` and `@tanstack/start-server-core@1.169.15`, and Vercel blocked it due to CVE-2026-102989. The current main/base `a24c3cc40fad3294493e8d7d8748d45c500ee3a4` and Preview source `8527a1a` already declare and lock the patched `@tanstack/react-start@1.168.60` and `@tanstack/start-server-core@1.169.39`; no further package-version edit is required for this advisory.
 - Official advisory: CVE-2026-102989 affects `@tanstack/react-start` versions `>=1.143.12 <1.168.60` and `@tanstack/start-server-core` versions `>=1.143.12 <1.169.39`. Do not bypass Vercel's block with `DANGEROUSLY_DEPLOY_VULNERABLE_TANSTACK_START_XSS`; the production error is from an older commit, not the current safe Preview.
 - No Production promotion, stable alias reassignment, database migration, production business-data write, paid-plan upgrade, or custom-domain action was taken.
+
+
+## Onyx unknown-stock zero-default closure — 2026-12-30
+
+- Found a separate Onyx current-stock parser path outside the unified import service: it converted a missing/invalid balance to `0`, while the live `ai_stock_snapshot.quantity` column also had `DEFAULT 0`. Reconciliation was also converting SQL NULL to zero.
+- Fixed Onyx parsing: missing, blank, non-numeric, non-finite and negative current-stock quantities are rejected per row. Explicit numeric zero remains valid. The number parser no longer turns arbitrary text into zero.
+- Migration `20261230011600_serialize_import_chunk_with_cancel.sql` now rejects missing, JSON-null, non-number and negative `ai_stock_snapshot.quantity` in the database import RPC, independently of the UI.
+- Added `20261230011700_preserve_unknown_onyx_stock.sql` to drop the zero default; existing stored quantities are not rewritten. Missing direct inserts remain NULL.
+- Onyx stock reconciliation preserves NULL and reports `unknown_in_onyx`; it no longer compares unknown as zero.
+- PostgreSQL 17 disposable fixture now asserts default removal, missing/null/negative rejection, and acceptance of explicitly supplied zero. Unit coverage checks parser and reconciliation. Application and DB checks remain tied to the new exact SHA and are not yet marked passed.
+- No live Supabase changes or business-data writes were made.

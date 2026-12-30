@@ -101,6 +101,18 @@ CREATE TABLE public.product_prices (
   price numeric
 );
 
+CREATE TABLE public.ai_stock_snapshot (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  batch_id uuid NOT NULL,
+  sku text NOT NULL,
+  warehouse text NOT NULL DEFAULT '',
+  quantity numeric DEFAULT 0,
+  snapshot_date date,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  organization_id text NOT NULL DEFAULT 'default',
+  UNIQUE (sku, warehouse)
+);
+
 CREATE TABLE public.test_import_trigger_control (
   id integer PRIMARY KEY,
   sleep_seconds numeric NOT NULL
@@ -126,6 +138,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011100_fix_import_upsert_parameter_binding.sql
 \i supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql
 \i supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql
+\i supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql
 
 INSERT INTO public.import_jobs(
   id, organization_id, table_name, status, mode, rows_read, updated_at, started_at

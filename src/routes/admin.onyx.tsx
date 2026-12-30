@@ -15,6 +15,14 @@ export const Route = createFileRoute("/admin/onyx")({
   component: OnyxPage,
 });
 
+const RECONCILE_STATUS_LABEL: Record<string, string> = {
+  matched: "مطابق",
+  different: "مختلف",
+  missing_in_portal: "غير موجود بالبوابة",
+  missing_in_onyx: "غير موجود في Onyx",
+  unknown_in_onyx: "كمية Onyx غير محددة",
+};
+
 function OnyxPage() {
   const qc = useQueryClient();
   const [freshKey, setFreshKey] = useState<string | null>(null);
@@ -257,13 +265,14 @@ Content-Type: application/json`}</pre>
           <div className="text-sm text-muted-foreground">جارٍ الحساب...</div>
         ) : reconcile.data ? (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
               {[
                 ["أصناف Onyx", reconcile.data.onyx_skus],
                 ["أصناف البوابة", reconcile.data.portal_skus],
                 ["مطابق", reconcile.data.matched],
                 ["مختلف", reconcile.data.different],
                 ["غير موجود بالبوابة", reconcile.data.missing_in_portal],
+                ["كمية غير محددة", reconcile.data.unknown_in_onyx],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-lg border p-2">
                   <div className="text-muted-foreground">{label}</div>
@@ -287,10 +296,10 @@ Content-Type: application/json`}</pre>
                     {reconcile.data.rows.slice(0, 100).map((r) => (
                       <tr key={`${r.sku}-${r.status}`} className="border-t">
                         <td className="p-2 font-mono">{r.sku}</td>
-                        <td className="p-2">{r.onyx_qty}</td>
+                        <td className="p-2">{r.onyx_qty ?? "غير محدد"}</td>
                         <td className="p-2">{r.portal_qty ?? "—"}</td>
                         <td className="p-2">{r.diff ?? "—"}</td>
-                        <td className="p-2">{r.status}</td>
+                        <td className="p-2">{RECONCILE_STATUS_LABEL[r.status] ?? r.status}</td>
                       </tr>
                     ))}
                   </tbody>
