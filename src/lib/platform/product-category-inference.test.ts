@@ -1,0 +1,128 @@
+import { describe, expect, it } from "vitest";
+import {
+  DEFAULT_PRODUCT_CATEGORY_SETTINGS,
+  buildProductCategoryPlan,
+  validateProductCategoryPlan,
+  type ProductCategoryInferenceSettings,
+  type ExistingProductCategory,
+} from "@/lib/platform/product-category-inference";
+
+const rows = [
+  { sku: "10101010", name: "قمح 50 كجم" },
+  { sku: "10101013", name: "بر 25 ك" },
+  { sku: "10102001", name: "جشوش 50 كجم" },
+  { sku: "10201001", name: "دقيق 50 ك" },
+  { sku: "10202001", name: "طحين 25 كجم" },
+  { sku: "10301001", name: "سكر 50 ك" },
+  { sku: "10301002", name: "سكر 25 كجم" },
+];
+
+describe("product category hierarchy inference", () => {
+  it("groups SKU prefixes and names Arabic wheat/flour/sugar categories", () => {
+    const plan = buildProductCategoryPlan(rows);
+    const groupNames = new Map(
+      plan.nodes.filter((node) => node.level === "group").map((node) => [node.skuPrefix, node.name]),
+    );
+    expect(groupNames.get("101")).toBe("القمح");
+    expect(groupNames.get("102")).toBe("الدقيق");
+    expect(groupNames.get("103")).toBe("السكر");
+
+    const group101 = plan.nodes.find((node) => node.key === "group:101");
+    const subgroup10101 = plan.nodes.find((node) => node.key === "group:101/subcategory:10101");
+    expect(group101?.productCount).toBe(3);
+    expect(subgroup10101?.productCount).toBe(2);
+    expect(subgroup10101?.parentKey).toBe("group:101");
+    expect(plan.assignments.find((entry) => entry.sku === "10101010")?.nodeKey)
+      .toBe("group:101/subcategory:10101");
+    expect(plan.assignments.find((entry) => entry.sku === "10102001")?.nodeKey)
+      .toBe("group:101/subcategory:10102");
+  });
+
+  it("ignores package sizes and units when counting the most common name terms", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "20101001", name: "دقيق 50 كجم" },
+      { sku: "20101002", name: "دقيق 25 كجم" },
+      { sku: "20101003", name: "طحين 1 × 10 ك" },
+    ]);
+    const group = plan.nodes.find((node) => node.skuPrefix === "201" && node.level === "group");
+    expect(group?.name).toBe("الدقيق");
+    expect(group?.topTerms[0]).toEqual({ term: "الدقيق", count: 3 });
+  });
+
+  it("uses the first meaningful term for a single product and flags it for review", () => {
+    const plan = buildProductCategoryPlan([{ sku: "40101001", name: "زيت نباتي 1 لتر" }]);
+    const node = plan.nodes.find((entry) => entry.level === "group");
+    expect(node?.name).toBe("الزيت");
+    expect(node?.fallbackReason).toBe("single_item");
+  });
+
+  it("resolves ties deterministically using the first encountered term", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "50101001", name: "زيت ذرة" },
+      { sku: "50101002", name: "سكر تمر" },
+    ]);
+    const node = plan.nodes.find((entry) => entry.level === "group");
+    expect(node?.fallbackReason).toBe("tie");
+    expect(node?.name).toBe("الزيت");
+  });
+
+  it("requires a manual name for a bucket without useful words", () => {
+    const plan = buildProductCategoryPlan([{ sku: "60101001", name: "50 كجم × 1" }]);
+    const errors = validateProductCategoryPlan(plan, [{ sku: "60101001", name: "50 كجم × 1" }]);
+    expect(plan.nodes[0]?.name).toBe("غير مصنف");
+    expect(errors.some((error) => error.includes("لم تُستخرج كلمة دالّة"))).toBe(true);
+    const edited = {
+      ...plan,
+      nodes: plan.nodes.map((node) => ({ ...node, name: "مواد غذائية", nameEdited: true })),
+    };
+    expect(validateProductCategoryPlan(edited, [{ sku: "60101001", name: "50 كجم × 1" }])).toEqual([]);
+  });
+
+  it("converts Arabic and Persian SKU digits to numeric prefixes", () => {
+    const arabic = buildProductCategoryPlan([{ sku: "١٠١٠١٠٠١", name: "قمح" }]);
+    const persian = buildProductCategoryPlan([{ sku: "۱۰۱۰۱۰۰۲", name: "بر" }]);
+    expect(arabic.nodes.some((node) => node.skuPrefix === "101")).toBe(true);
+    expect(persian.nodes.some((node) => node.skuPrefix === "101")).toBe(true);
+  });
+
+  it("keeps explicit categories out of inferred assignments", () => {
+    const plan = buildProductCategoryPlan([
+      { sku: "70101001", name: "قمح 50 ك", category: "حبوب" },
+      { sku: "70101002", name: "بر 25 ك" },
+    ]);
+    expect(plan.explicitCategoryRows).toBe(1);
+    expect(plan.assignments.map((entry) => entry.sku)).toEqual(["70101002"]);
+  });
+
+  it("supports one-level classification when the group level is disabled", () => {
+    const settings: ProductCategoryInferenceSettings = {
+      ...DEFAULT_PRODUCT_CATEGORY_SETTINGS,
+      groupEnabled: false,
+      subcategoryEnabled: true,
+    };
+    const plan = buildProductCategoryPlan(rows, settings);
+    expect(plan.nodes.every((node) => node.level === "subcategory" && node.parentKey === null)).toBe(true);
+    expect(plan.nodes.some((node) => node.skuPrefix === "10101")).toBe(true);
+  });
+
+  it("rejects invalid prefix lengths before a plan can be approved", () => {
+    const settings: ProductCategoryInferenceSettings = {
+      ...DEFAULT_PRODUCT_CATEGORY_SETTINGS,
+      groupPrefixLength: 5,
+      subcategoryPrefixLength: 5,
+    };
+    const plan = buildProductCategoryPlan(rows, settings);
+    expect(plan.errors).toContain("يجب أن تكون بادئة التصنيف الفرعي أطول من بادئة المجموعة.");
+    expect(validateProductCategoryPlan(plan, rows)).not.toEqual([]);
+  });
+
+  it("reuses an existing category with the same hierarchy and name", () => {
+    const existing: ExistingProductCategory[] = [
+      { id: "group-101", name: "القمح", parent_id: null, sort_order: 101, sku_category_key: null },
+    ];
+    const plan = buildProductCategoryPlan(rows, DEFAULT_PRODUCT_CATEGORY_SETTINGS, existing);
+    const group = plan.nodes.find((node) => node.key === "group:101");
+    expect(group?.existingId).toBe("group-101");
+    expect(group?.name).toBe("القمح");
+  });
+});
