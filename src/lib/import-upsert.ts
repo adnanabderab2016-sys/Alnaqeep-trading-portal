@@ -34,7 +34,10 @@ import { withJobBudget, measure, assertStreamable, MAX_ROWS_IN_MEMORY } from "@/
 // ---------- Unique keys per table (extend here to onboard new tables) ---------
 
 export type ImportKey = {
+  /** Stable row identity used for in-file dedupe and rollback snapshots. */
   cols: string[];
+  /** Database unique index target; may include organization_id injected by the RPC. */
+  conflictCols?: string[];
   nullableText?: string[];
   nullableDate?: string[];
 };
@@ -72,7 +75,7 @@ export const IMPORT_KEYS: Record<string, ImportKey> = {
   },
   products: { cols: ["sku"] },
   profiles: { cols: ["customer_code"] },
-  categories: { cols: ["name"] },
+  categories: { cols: ["name"], conflictCols: ["organization_id", "name"] },
   product_prices: { cols: ["product_id", "tier"] },
 
 };
@@ -219,7 +222,7 @@ export function dedupeRows<T extends Record<string, any>>(
 export function onConflictOf(table: string): string {
   const key = IMPORT_KEYS[table];
   if (!key) throw new Error(`لا يوجد مفتاح استيراد موحّد لجدول ${table}`);
-  return key.cols.join(",");
+  return (key.conflictCols ?? key.cols).join(",");
 }
 
 async function fileHash(file?: File | null): Promise<string | null> {
@@ -417,7 +420,7 @@ export async function runImportJob<T extends Record<string, any>>(
 
   const key = IMPORT_KEYS[table];
   if (!key) throw new Error(`لا يوجد مفتاح استيراد موحّد لجدول ${table}`);
-  const onConflict = key.cols.join(",");
+  const onConflict = onConflictOf(table);
   const schema = SCHEMAS[table];
   const startedAt = Date.now();
 
