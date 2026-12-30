@@ -259,9 +259,7 @@ function buildTopTerms(products: Iterable<ProductRecord>): TokenStat[] {
   );
 }
 
-function suggestedName(
-  products: Iterable<ProductRecord>,
-): {
+function suggestedName(products: Iterable<ProductRecord>): {
   name: string;
   topTerms: ProductCategoryTermCount[];
   fallback: ProductCategoryFallbackReason;
@@ -459,7 +457,12 @@ export function buildProductCategoryPlan(
       fallbackReason: suggestion.fallback,
       nameEdited: false,
     };
-    const matched = matchExistingCategory(provisional, parentId, existingCategories, usedExistingIds);
+    const matched = matchExistingCategory(
+      provisional,
+      parentId,
+      existingCategories,
+      usedExistingIds,
+    );
     if (matched) {
       usedExistingIds.add(matched.id);
       provisional.existingId = matched.id;

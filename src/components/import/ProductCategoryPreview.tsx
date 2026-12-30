@@ -88,8 +88,8 @@ export function ProductCategoryPreview({
         className="rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm text-destructive"
         role="alert"
       >
-        تعذّر قراءة التصنيفات الحالية. أوقفنا اعتماد الأصناف حتى لا ننشئ تصنيفات مكررة أو نربطها بمؤسسة
-        أخرى. تحقق من تحديث قاعدة البيانات والصلاحيات.
+        تعذّر قراءة التصنيفات الحالية. أوقفنا اعتماد الأصناف حتى لا ننشئ تصنيفات مكررة أو نربطها
+        بمؤسسة أخرى. تحقق من تحديث قاعدة البيانات والصلاحيات.
         <button
           type="button"
           onClick={() => void categoriesQuery.refetch()}

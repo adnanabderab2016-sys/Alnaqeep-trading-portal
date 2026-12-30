@@ -84,11 +84,15 @@ describe("product category hierarchy inference", () => {
     ).not.toEqual([]);
     const edited = {
       ...plan,
-      nodes: plan.nodes.map((node) => ({ ...node, name: "مواد غذائية", nameEdited: true })),
+      nodes: plan.nodes.map((node) => ({
+        ...node,
+        name: node.level === "group" ? "مواد غذائية" : "مواد غذائية فرعية",
+        nameEdited: true,
+      })),
     };
-    expect(
-      validateProductCategoryPlan(edited, [{ sku: "60101001", name: "50 كجم × 1" }]),
-    ).toEqual([]);
+    expect(validateProductCategoryPlan(edited, [{ sku: "60101001", name: "50 كجم × 1" }])).toEqual(
+      [],
+    );
   });
 
   it("converts Arabic and Persian SKU digits to numeric prefixes", () => {
@@ -150,7 +154,13 @@ describe("product category hierarchy inference", () => {
 
   it("does not reuse an unrelated root category as a new subgroup", () => {
     const existing: ExistingProductCategory[] = [
-      { id: "manual-root", name: "القمح", parent_id: null, sort_order: 900, sku_category_key: null },
+      {
+        id: "manual-root",
+        name: "القمح",
+        parent_id: null,
+        sort_order: 900,
+        sku_category_key: null,
+      },
     ];
     const products = [
       { sku: "80101001", name: "قمح 25 ك" },
