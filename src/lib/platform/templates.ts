@@ -282,11 +282,22 @@ export function withProductPriceTierColumns(template: TemplateDef): TemplateDef 
       field: "price_wholesale_wholesale",
       label: "السعر الأساسي",
       aliases: [
-        "السعر الأساسي", "سعر الأساس", "جملة الجملة", "base price", "basic price",
+        "السعر الأساسي",
+        "سعر الأساس",
+        "جملة الجملة",
+        "base price",
+        "basic price",
         // Generic price columns always enter as the base price. Customer-tier
         // differences are created only through the Pricing Engine rules.
-        "السعر", "سعر البيع", "سعر الوحدة", "سعر الصنف",
-        "price", "unit price", "selling price", "sale price", "sell price",
+        "السعر",
+        "سعر البيع",
+        "سعر الوحدة",
+        "سعر الصنف",
+        "price",
+        "unit price",
+        "selling price",
+        "sale price",
+        "sell price",
       ],
       kind: "number",
     },
@@ -309,7 +320,7 @@ export function withProductPriceTierColumns(template: TemplateDef): TemplateDef 
     if (column.field !== "price_wholesale_wholesale") return column;
     const base = additions[0]!;
     const aliases = [...new Set([...(column.aliases ?? []), ...base.aliases])];
-    return { ...column, aliases, kind: column.kind ?? "number" as const };
+    return { ...column, aliases, kind: column.kind ?? ("number" as const) };
   });
 
   for (const addition of additions) {
@@ -328,18 +339,20 @@ export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {
   archived: "مؤرشف",
 };
 
-const GENERIC_BASE_PRICE_HEADERS = new Set([
-  "السعر",
-  "سعر البيع",
-  "السعر النهائي",
-  "سعر الوحدة",
-  "سعر الصنف",
-  "price",
-  "unit price",
-  "selling price",
-  "sale price",
-  "sell price",
-].map(normalizeKey));
+const GENERIC_BASE_PRICE_HEADERS = new Set(
+  [
+    "السعر",
+    "سعر البيع",
+    "السعر النهائي",
+    "سعر الوحدة",
+    "سعر الصنف",
+    "price",
+    "unit price",
+    "selling price",
+    "sale price",
+    "sell price",
+  ].map(normalizeKey),
+);
 
 /**
  * A generic price is the one canonical base value. A remembered mapping from

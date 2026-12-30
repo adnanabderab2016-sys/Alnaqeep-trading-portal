@@ -214,3 +214,18 @@
 - Vercel free deployment cap: the latest GitHub Vercel bot response reports `api-deployments-free-per-day` (more than 100 deployments; retry in 24 hours). There is no Vercel deployment for source SHA `bb4a535...`. Latest READY Preview found is older source SHA `5dc3674dd45225ab02559977dce89418cd7ee380`, URL `https://alnaqeep-trading-portal-bjmftuick-aghbari-technologies1.vercel.app`; do not present it as the current release. Project remains `live=false`; stable alias and Production were not changed.
 - No Production deploy, `main` merge, stable alias reassignment, custom domain change, paid-plan upgrade, or Supabase business-data write was performed. Continue to keep the real owner credentials out of Preview while the Chrome/Safe Browsing warning remains unverified.
 - Next: complete all CI checks on the same code SHA; when the free deployment cap permits, create a Preview from the current tested SHA, verify HTTP/runtime and authenticated browser safety before sharing it; then resume remaining release gates (real stock/prices, tenant A/B, recovery drill, password protection and SECURITY DEFINER review).
+
+
+## استئناف 2026-12-30 — اعتماد السعر الأساسي والتصنيف الهرمي
+
+- المستودع: `adnanabderab2016-sys/Alnaqeep-trading-portal`، الفرع `security/supabase-definer-execution`، PR #2 مفتوح وغير مدمج؛ `main` لا يزال `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- عمود السعر العام (السعر/سعر البيع/سعر الوحدة/price) يربط الآن بالسعر الأساسي `price_wholesale_wholesale` حصراً. الأعمدة المسمّاة صراحةً بسعر الجملة أو التجزئة تبقى مستقلة؛ لا تُنسخ قيمة واحدة تلقائياً إلى المستويات الثلاثة. رُوعي منع أي تعلّم قديم يحوّل عمود السعر العام إلى الجملة أو التجزئة.
+- القوالب القديمة والمخصصة المستهدفة لجدول `products` تُوسّع بخيارات الأسعار الثلاثة داخل شاشة المطابقة، وتُطبع الأرقام العربية إلى قيمة رقمية قبل الحفظ والتحقق من قراءة السعر بعد الكتابة.
+- التصنيف الهرمي موجود داخل شاشة استيراد الأصناف: إعداد افتراضي 3 أرقام للمجموعة و5 للفرع، تشغيل/إيقاف كل مستوى، إعداد كلمات مستبعدة ومرادفات، معاينة الأعداد وأعلى الكلمات المتكررة، وتحرير أسماء العقد قبل الاعتماد. التصنيف الصريح له الأولوية؛ حالات الصنف المفرد/التعادل/غياب الكلمات موضحة، وغياب الإشارة يتطلب تسمية يدوية ذات معنى.
+- إنشاء التصنيفات الجديدة يتم عبر `runImportJob` مع تحقق نتيجة المهمة والقراءة بعد الكتابة؛ هوية المسار فريدة ضمن المؤسسة عبر `sku_category_key`، وعقدة الفرع ترتبط بمعرّف الأب. أضيف تدقيق `import.product_categories_inferred`.
+- الترحيل `20261230011800_add_sku_category_identity.sql` واختبارات PostgreSQL 17 تغطي ثبات الهوية عند إعادة الاستيراد، ربط الأب/الفرع، وعزل المؤسسة.
+- آخر SHA اختُبر قبل هذا التحديث التوثيقي/التنسيقي: `bb4a53599be934de4e84d32e60ec0426c47eb021`: TypeScript SUCCESS، Unit/Integration SUCCESS، PostgreSQL 17 SUCCESS، Build SUCCESS. فحص Lint الشامل فشل بسبب المخالفات التاريخية بالمستودع، وفحص Lint المركّز وجد أخطاء تنسيق محدودة في قوالب واختبارات/رسالة المطابقة؛ يجري تصحيحها هنا وإعادة التحقق على SHA الجديد.
+- Vercel لم يُظهر نشر Preview مطابقاً لـ`bb4a535...` (استعلام deployments حسب SHA أعاد صفراً). لا تفتح نسخة أقدم على أنها آخر تحديث؛ لا توجد حالياً معاينة Vercel مثبتة على هذا الرأس بسبب حد البناء المجاني السابق.
+- تحذير Chrome/Safe Browsing خارج تحكم كود الواجهة ولم يُدّعَ زواله. لم تُستخدم بيانات دخول المالك/OTP أثناء وجود التحذير.
+- لم يُدمج PR إلى `main`، ولم يُطبق الترحيل على قاعدة المتجر الحية، ولم تُكتب بيانات تجارية وهمية أو إنتاجية.
+- التالي: إغلاق TypeScript/Unit/Focused Lint/Build/PostgreSQL 17 على SHA الجديد نفسه؛ إعادة فحص النشر قبل مشاركة أي رابط. لا دمج أو إطلاق Production دون P3 وموافقات وأدلة القبول والأمان والاستعادة.

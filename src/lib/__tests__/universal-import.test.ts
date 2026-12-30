@@ -11,7 +11,12 @@ import {
   coerceValue,
 } from "@/lib/platform/fields";
 import { aoaToTable } from "@/lib/platform/readers";
-import { BUILTIN_TEMPLATES, mapHeaders, applyTemplate, withProductPriceTierColumns } from "@/lib/platform/templates";
+import {
+  BUILTIN_TEMPLATES,
+  mapHeaders,
+  applyTemplate,
+  withProductPriceTierColumns,
+} from "@/lib/platform/templates";
 
 describe("قاموس الحقول الرسمي", () => {
   it("يوفر قالب أرصدة المخزون خيارات ربط واضحة لفئات السعر", () => {
@@ -45,7 +50,9 @@ describe("قاموس الحقول الرسمي", () => {
     expect(mapped.price_retail).toBeUndefined();
 
     const explicitlyTiered = mapHeaders(priceTemplate, [
-      "رقم الصنف", "سعر الجملة", "سعر التجزئة",
+      "رقم الصنف",
+      "سعر الجملة",
+      "سعر التجزئة",
     ]).map;
     expect(explicitlyTiered["سعر الجملة"]).toBe("price_wholesale");
     expect(explicitlyTiered["سعر التجزئة"]).toBe("price_retail");
@@ -66,8 +73,8 @@ describe("قاموس الحقول الرسمي", () => {
 
     const mapped = applyTemplate(
       normalized,
-      { "رقم الصنف": "10101010", "السعر": "١١٤٠٠" },
-      { "رقم الصنف": "sku", "السعر": "price_wholesale" },
+      { "رقم الصنف": "10101010", السعر: "١١٤٠٠" },
+      { "رقم الصنف": "sku", السعر: "price_wholesale" },
     );
     expect(mapped.sku).toBe("10101010");
     expect(mapped.price_wholesale).toBe(11400);

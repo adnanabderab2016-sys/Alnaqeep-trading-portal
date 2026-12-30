@@ -28,12 +28,8 @@ const prices: ProductPriceRow[] = [
 
 describe("product price persistence guards", () => {
   it("stores one generic 11,400 source price only as the base tier", () => {
-    const inputs = buildProductPriceInputs([
-      { sku: "A-114", price_wholesale_wholesale: 11400 },
-    ]);
-    expect(inputs).toEqual([
-      { sku: "A-114", tier: "wholesale_wholesale", price: 11400 },
-    ]);
+    const inputs = buildProductPriceInputs([{ sku: "A-114", price_wholesale_wholesale: 11400 }]);
+    expect(inputs).toEqual([{ sku: "A-114", tier: "wholesale_wholesale", price: 11400 }]);
     expect(resolveProductPriceInputs(inputs, new Map([["A-114", "product-114"]]))).toEqual([
       { product_id: "product-114", tier: "wholesale_wholesale", price: 11400 },
     ]);
