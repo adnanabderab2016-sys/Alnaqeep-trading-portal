@@ -311,3 +311,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - Latest CI run `52655681648` targets branch head `80d29084a25c0dc1ed11f495b0aff5ae6f0f91a8`: setup, install, configuration/independence, recovery/admin contract, and TypeScript passed; unit/integration tests were IN_PROGRESS at the last observation. No final test, focused lint, or build result is recorded yet for this SHA.
 - All Onyx/source changes remain unapplied to Supabase project `imrxuwvmgnzbavpdwaty`; direct production DB mutation remains blocked. Current business rows remain products=1, categories=0, product_prices=0, orders=0, profiles=1.
 - No Production promotion, merge to `main`, paid-plan upgrade, or custom-domain operation occurred.
+
+## Final security and CI scope update — 2026-12-30
+
+- Latest source/workflow SHA: `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3`. This includes formatting fixes in the new stock/outbox safety modules, a wider focused-lint file set, and an outbox authorization change.
+- Outbox Server Functions now check `public.is_admin_any(authenticated_user_id)` before loading the service-role worker; a generic staff check was deliberately replaced because the worker processes a system-wide queue. The `service_role` key remains only in the server-only worker module. The boundary test now asserts `is_admin_any`.
+- CI run `52656889683` was QUEUED at the last read for this exact SHA, with no job created yet. Do not infer success. The previous run `52655933831` on SHA `e2887284c642f819733c9178b378f63dc1363c6b` completed with tests, TypeScript, focused lint (then-current subset), and build successful; full repository lint failed with the existing large debt. That success is not a pass for `c6b5ee3`.
+- Focused lint is now scoped and named `Focused lint for new safety modules`, covering the standalone new safety modules, tests, Outbox server boundary, Onyx UI, import templates, and selected security files. Legacy-heavy integration/UI files remain part of repository-wide lint and continue to surface legacy issues; they are not silently marked passed.
+- Vercel project's latest deployment remains READY Preview on older SHA `cd33cc00add672f311984c02a6a9a1dc721c3d4a`, `target=null`; project `live=false`. The current source preview still lacks a deployment because the free build rate limit was hit. No paid upgrade was made.
+- Supabase project `imrxuwvmgnzbavpdwaty` remains production-classified: no migrations applied and no writes executed. Last read: products=1, categories=0, product_prices=0, orders=0, profiles=1; stale job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` still owns the `products` lock.
+- PR #2 remains OPEN / NOT MERGED; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
