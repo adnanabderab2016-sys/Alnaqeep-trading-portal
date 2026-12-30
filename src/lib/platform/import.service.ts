@@ -236,6 +236,8 @@ export interface ApplyResult {
   stagedProducts?: number;
   /** أصناف احتوت على رصيد مخزون صريح في الملف. */
   stockKnownProducts?: number;
+  /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
+  publishedProducts?: number;
 }
 
 /**
@@ -296,6 +298,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   let rowsToWrite = sandbox.rows as Record<string, any>[];
   let stagedProductCount = 0;
   let stockKnownProductCount = 0;
+  let readyProductSkus: string[] = [];
+  let publishedProductCount = 0;
 
   // ---- بوابة SSOT (المرحلة 2): عزل المسارات + المفاتيح القياسية + السلامة الزمنية
   try {
@@ -350,6 +354,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     rowsToWrite = safety.rows as Record<string, any>[];
     stagedProductCount = safety.stagedSkus.length;
     stockKnownProductCount = safety.stockKnownCount;
+    readyProductSkus = safety.readyToPublishSkus;
 
     const names = Array.from(
       new Set(rowsToWrite.map((r) => String(r.category ?? "").trim()).filter(Boolean)),
@@ -441,7 +446,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       });
 
 
-      // أسعار الفئات الثلاث تُكتب عبر نفس المحرك بعد اعتماد الأصناف.
+      // أسعار الفئات الثلاث تُكتب عبر نفس المحرك بعد حفظ الأصناف المخفية.
       if (isProducts && !dryRun) {
         const TIERS: Record<string, string> = {
           price_wholesale_wholesale: "wholesale_wholesale",
@@ -452,25 +457,42 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           Object.keys(TIERS).some((k) => r[k] != null && r[k] !== ""),
         );
         if (priced.length) {
-          const { data: prods, error: productLookupError } = await supabase
-            .from("products")
-            .select("id, sku")
-            .not("sku", "is", null);
-          if (productLookupError) {
-            throw new ImportPlatformError("product_price_lookup_failed", "تعذر ربط أسعار البيع بالأصناف المحفوظة.");
-          }
-          const skuToId = new Map((prods ?? []).map((pr: any) => [String(pr.sku), pr.id]));
-          const priceRows: Record<string, any>[] = [];
-          for (const r of priced) {
-            const pid = skuToId.get(String(r.sku ?? "").trim());
-            if (!pid) continue;
-            for (const [col, tier] of Object.entries(TIERS)) {
-              const v = r[col];
-              if (v == null || v === "") continue;
-              const n = Number(v);
-              if (Number.isFinite(n) && n > 0) priceRows.push({ product_id: pid, tier, price: n });
+          const skuValues = Array.from(
+            new Set(priced.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
+          );
+          const skuToId = new Map<string, string>();
+          for (let offset = 0; offset < skuValues.length; offset += 100) {
+            const batch = skuValues.slice(offset, offset + 100);
+            const { data: prods, error: productLookupError } = await supabase
+              .from("products")
+              .select("id, sku")
+              .in("sku", batch)
+              .is("deleted_at", null);
+            if (productLookupError) {
+              throw new ImportPlatformError(
+                "product_price_lookup_failed",
+                "تعذر ربط أسعار البيع بالأصناف المحفوظة.",
+              );
+            }
+            for (const product of prods ?? []) {
+              if (product.sku) skuToId.set(String(product.sku), product.id);
             }
           }
+
+          const priceRows: Record<string, any>[] = [];
+          for (const row of priced) {
+            const productId = skuToId.get(String(row.sku ?? "").trim());
+            if (!productId) continue;
+            for (const [column, tier] of Object.entries(TIERS)) {
+              const value = row[column];
+              if (value == null || value === "") continue;
+              const price = Number(value);
+              if (Number.isFinite(price) && price > 0) {
+                priceRows.push({ product_id: productId, tier, price });
+              }
+            }
+          }
+
           if (priceRows.length) {
             await runImportJob({
               client: supabase,
@@ -480,6 +502,96 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               source,
               notes: `أسعار الفئات من ${parsed.fileName}`,
             });
+          }
+        }
+
+        // Verify the persisted database state, not the spreadsheet preview, before
+        // publishing any new product. Each SKU remains hidden unless all three
+        // positive customer-tier price rows are actually present.
+        if (readyProductSkus.length) {
+          const candidates: { id: string; sku: string | null }[] = [];
+          for (let offset = 0; offset < readyProductSkus.length; offset += 100) {
+            const batch = readyProductSkus.slice(offset, offset + 100);
+            const { data, error } = await supabase
+              .from("products")
+              .select("id,sku,stock_known")
+              .in("sku", batch)
+              .eq("stock_known", true)
+              .is("deleted_at", null);
+            if (error) {
+              throw new ImportPlatformError(
+                "product_publish_verification_failed",
+                "تعذر التحقق من رصيد المخزون المحفوظ؛ ستبقى الأصناف مخفية.",
+              );
+            }
+            candidates.push(
+              ...(data ?? [])
+                .filter((product) => product.sku)
+                .map((product) => ({ id: product.id, sku: product.sku })),
+            );
+          }
+
+          const completeProductIds: string[] = [];
+          for (let offset = 0; offset < candidates.length; offset += 100) {
+            const batch = candidates.slice(offset, offset + 100);
+            const ids = batch.map((product) => product.id);
+            const { data, error } = await supabase
+              .from("product_prices")
+              .select("product_id,tier,price")
+              .in("product_id", ids);
+            if (error) {
+              throw new ImportPlatformError(
+                "product_price_verification_failed",
+                "تعذر التحقق من أسعار الفئات المخزنة؛ ستبقى الأصناف مخفية.",
+              );
+            }
+            const tiersByProduct = new Map<string, Set<string>>();
+            for (const price of data ?? []) {
+              if (!Number.isFinite(Number(price.price)) || Number(price.price) <= 0) continue;
+              const tiers = tiersByProduct.get(price.product_id) ?? new Set<string>();
+              tiers.add(String(price.tier));
+              tiersByProduct.set(price.product_id, tiers);
+            }
+            for (const product of batch) {
+              const tiers = tiersByProduct.get(product.id);
+              if (
+                tiers &&
+                ["wholesale_wholesale", "wholesale", "retail"].every((tier) => tiers.has(tier))
+              ) {
+                completeProductIds.push(product.id);
+              }
+            }
+          }
+
+          const verifiedCount = completeProductIds.length;
+          const readyCount = readyProductSkus.length;
+          if (verifiedCount < readyCount) {
+            stagedProductCount += readyCount - verifiedCount;
+          }
+
+          if (verifiedCount) {
+            const verifiedCandidates = candidates.filter((product) =>
+              completeProductIds.includes(product.id),
+            );
+            const publishResult = await runImportJob({
+              client: supabase,
+              table: "products",
+              rows: verifiedCandidates.map((product) => ({
+                sku: product.sku,
+                is_active: true,
+                is_customer_visible: true,
+              })),
+              userId: userId ?? null,
+              source,
+              notes: `نشر أصناف بعد التحقق من المخزون وأسعار الفئات — ${parsed.fileName}`,
+            });
+            publishedProductCount = publishResult.inserted + publishResult.updated;
+            if (publishResult.failed > 0 || publishedProductCount !== verifiedCount) {
+              throw new ImportPlatformError(
+                "product_publish_failed",
+                "تعذر نشر جميع الأصناف التي اجتازت التحقق؛ راجع سجل المهمة، وتبقى الأصناف غير المكتملة مخفية.",
+              );
+            }
           }
         }
       }
@@ -536,6 +648,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               // ثبات النتائج التاريخية: نسخة مجمّدة من الـ Profile وقت التنفيذ.
               pinned_profile: pinnedProfile as unknown as any,
               temporal_rejected: temporalRejected,
+              staged_products: stagedProductCount,
+              stock_known_products: stockKnownProductCount,
+              published_products: publishedProductCount,
             } as unknown as any,
           })
           .eq("id", res.jobId);
@@ -554,6 +669,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           rejected: sandbox.rejected.length,
           quality: sandbox.quality.score,
           file: parsed.fileName,
+          staged_products: stagedProductCount,
+          stock_known_products: stockKnownProductCount,
+          published_products: publishedProductCount,
         },
       ).catch(() => undefined);
 
@@ -570,6 +688,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         failedChunkOffsets: res.failedChunkOffsets ?? [],
         stagedProducts: stagedProductCount,
         stockKnownProducts: stockKnownProductCount,
+        publishedProducts: publishedProductCount,
       };
     } catch (e) {
       lastErr = e;
