@@ -661,3 +661,30 @@ No Production deployment, PR merge, production database write, invented price/st
 - **Release acceptance remains BLOCKED:** no real browser E2E for owner/admin/customer journeys, no two-organization A/B browser/API evidence, no recovery drill, no real commercial backup restore, no verified Google Safe Browsing clearance, and no authenticated customer checkout against real catalog/prices/stock. The CI workflow contains unit/integration checks but no Playwright/Chromium end-to-end suite.
 - **No Vercel deployment or build credit was used.** No production promotion, live database mutation, custom-domain change, paid service, live Onyx/SMS activation, or `main` update occurred.
 - **Next controlled action:** after this checkpoint-only commit, verify the CI run triggered for its exact new head; keep PR #9 open until the integration owner accepts the full-lint limitation and the remaining browser/data/security gates are addressed. Vercel is reserved for the final authorized release upload only.
+
+
+## 2026-12-31 — Google Safe Browsing report, tenant RPC hardening and exact-head verification
+
+- **Google Safe Browsing:** the user submitted the Safe Browsing false-positive/security report and received Google's on-page confirmation **“تم الإرسال بنجاح”**. Record this only as **report submitted / Google review pending**. It is not evidence that Google has cleared the hostname or that Chrome's warning has disappeared. No claim of safe status is made.
+- **Source branch:** `fix/unified-import-quality-approval-current`, PR #9 targeting `security/supabase-definer-execution`. At this checkpoint, the application/security source tested below is `c38e00e83689d5eae330ce8a701fb8538f004077`; the latest branch head after the workflow-filter-only correction is `dac7c3ab51693c8a45cb5274fd8a4d8182d4a241`. PR #9 remains OPEN / NOT MERGED. PR #2 remains OPEN. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- **New P2 security findings from read-only review:**
+  - `public.unbind_user_device(uuid)` previously deleted a target device by user ID without checking that the target profile belonged to `current_org_id()`.
+  - `public.heal_missing_profiles()` previously scanned the global `auth.users` directory but permitted any admin role, including ordinary tenant admins.
+  - `public.system_health_check()` previously returned cross-organization counts to any staff caller.
+- **Implemented source migration:** `supabase/migrations/20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql`. It scopes device deletion and audit attribution to the target profile's organization; limits global Auth profile repair to `system_admin` or `service_role`; scopes health counts to the caller's organization and returns `UNKNOWN` for the global Auth count to non-system-admin staff.
+- **Disposable PostgreSQL test:** `scripts/tenant-security-postgres.sql` proves cross-tenant device unbind is denied without delete/audit side effects, same-tenant unbind still works and audits with its organization, tenant-admin global profile repair is rejected, system-admin repair succeeds, and organization health checks do not reveal another organization's defects.
+- **PostgreSQL 17 run #92:** [52863009389](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863009389), exact source SHA `c38e00e83689d5eae330ce8a701fb8538f004077`: **SUCCESS**. Migration application, import cancellation/commit-race, tenant boundaries, order-price fallback and the new device/profile-repair/health tests all passed on a disposable PostgreSQL 17 service.
+- **Application CI run #260:** [52863009479](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863009479), exact source SHA `c38e00e83689d5eae330ce8a701fb8538f004077`:
+  - configuration/independence **PASS**
+  - recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - unit/integration: **48 test files PASS**
+  - focused lint for safety modules **PASS**
+  - Vite/Nitro build **PASS**
+  - repository-wide lint **FAIL**: 8,218 findings (8,189 errors, 29 warnings). This remains an explicit repository-wide debt; no rules were disabled or bypassed.
+- **Workflow maintenance:** corrected `.github/workflows/import-rpc-postgres.yml` so the new migration and tenant security fixture are included in both push and pull-request path filters. The filter-only correction commit is `dac7c3ab51693c8a45cb5274fd8a4d8182d4a241`; its own exact-head Actions run must be checked separately.
+- **Connected Supabase:** only read-only verification was performed. Project `imrxuwvmgnzbavpdwaty` remains `ACTIVE_HEALTHY`, PostgreSQL 17.12. No migration, DDL, DML, import, or user/device mutation was applied to the connected database.
+- **Business data remains empty:** active products 0, categories 0, prices 0, orders 0; profiles 1; import jobs 12 completed + 1 cancelled; active import locks 0. No fake catalog, price, balance, customer, or order rows were created.
+- **Remaining release blockers:** full repository Lint debt; 45 generic authenticated-executable SECURITY DEFINER Advisor findings still require individual call-site review (do not blanket-revoke RLS helper functions); leaked-password protection remains disabled and unavailable on the Supabase Free plan; authenticated browser acceptance for admin/customer flows is not evidenced; no tenant A/B browser/API evidence; no recovery drill or original commercial-backup restoration; no real catalog/price/stock data; Google Safe Browsing review outcome pending.
+- **Release safety:** no Vercel deployment/build credit used, no Production promotion, no custom-domain change, no paid service or live Onyx/SMS activation, and no merge to `main`.
+- **Next:** verify the Actions run on the workflow-filter commit `dac7c3a...`; then continue targeted function review and browser/data/recovery acceptance. Vercel remains reserved for the final authorized upload only.
