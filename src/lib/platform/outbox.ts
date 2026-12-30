@@ -5,11 +5,7 @@
  * السحب والتأكيد والتعافي والإحصاءات عبر Server Functions محمية بالتحقق
  * من جلسة المستخدم وصفة الموظف.
  */
-import {
-  drainOutboxQueue,
-  recoverOutboxEvents,
-  readOutboxStats,
-} from "./outbox.functions";
+import { drainOutboxQueue, recoverOutboxEvents, readOutboxStats } from "./outbox.functions";
 import type { QueueName } from "./queues";
 
 export interface OutboxEvent {
