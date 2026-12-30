@@ -85,11 +85,11 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     ],
   },
   {
-    // أرصدة المخزون تُحدَّث مباشرة على جدول الأصناف (المصدر الوحيد للمخزون).
+    // إضافة صنف جديد أو تحديث رصيده؛ يمنع الحقول الناقصة التي تُنتج وحدة/رصيدًا افتراضيًا.
     key: "onyx.stock",
-    version: 2,
+    version: 3,
     name: "قالب أرصدة المخزون",
-    description: "تحديث أرصدة الأصناف القائمة بمطابقة رقم الصنف (تحديث لا إنشاء مكرر).",
+    description: "إضافة الأصناف الجديدة أو تحديث القائمة بمفتاح رقم الصنف، مع إلزام الاسم والوحدة والرصيد.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -98,9 +98,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
-      col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"]),
-      col("unit", "الوحدة", ["unit", "الوحده"]),
-      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"], { kind: "number" }),
+      col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
+      col("unit", "الوحدة", ["unit", "الوحده"], { required: true }),
+      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"], { required: true, kind: "number" }),
     ],
   },
   {
