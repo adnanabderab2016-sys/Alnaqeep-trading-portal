@@ -121,3 +121,40 @@ Read-only checks against Supabase project `imrxuwvmgnzbavpdwaty` confirmed:
 - Complete tenant A/B negative-access evidence and Recovery Drill against a separate disposable database.
 - Verify the temporary hostname and login journeys in a real browser without entering the owner's credentials until browser safety checks are clear.
 - Only after those gates pass, review and authorize Production deployment.
+
+---
+
+## Import quality correction — 2026-12-30
+
+### Exact source / code change
+
+- Code revision tested: `fc530a6a709f893adc7a8c7ba35d441ba936b044` on `security/supabase-definer-execution`.
+- PR #2 remains OPEN and NOT MERGED to `main`.
+- Fixed `src/lib/platform/sandbox.ts`: quality key-completeness checks now run on sanitized rows **after** Excel header mapping, rather than comparing raw Arabic column headers against database key name `sku`.
+- Quality validity now counts valid source rows before in-file de-duplication; duplicates are separately reported in the duplicate metric. The selected `update` policy still determines how same-key rows inside one file are collapsed.
+- Added a regression test in `src/lib/__tests__/import-key-matching.test.ts`: a 3-row Excel-like input with one repeated SKU must produce 0 missing keys, 2 unique output rows, 1 in-file duplicate, score >=90, DQS approve, and canApply=true.
+- Removed any-casts added to the import regression path and formatted the touched files. CI focused-lint scope now includes both changed import files.
+
+### Import file evidence — read only
+
+- Resumable upload session: `920d7d5c-af2d-4a1f-9bd4-81998da52891`.
+- File: `الاصناف .xlsx`, 53,094 bytes, one completed chunk.
+- Verified SHA-256: `4cebb42d5cbd08cf2f9df8009a81dc75bcf0f5645861930a441a266591af9ef6`.
+- Prior import job: `25ab364a-5fa5-4484-bdc1-d3f5f22d24f7`, table `products`, status `completed`, error marker `dry_run`, rows_read=534, rows_inserted=0, rows_updated=0, rows_failed=0.
+- The current preview database has 0 products, 0 categories, 0 product_prices, 0 orders, and 0 order_items. The dry-run job is the only completed import job; no row was added by this operation.
+- The user confirmed all 534 unique item codes are new relative to the current catalog. The file contains 639 source rows, with 105 repeated keys within the file; those internal duplicates remain subject to the selected `update` policy and are not 105 existing database products.
+
+### Test and deployment evidence
+
+- CI run `52646759519` on code SHA `781dfcc2311865100ef9c2b842b840c7e6b6d42b`: configuration/independence checks, recovery/admin contracts, TypeScript, all 31 test files / 267 tests, focused lint, and build passed. Repository-wide lint failed with 8,133 findings (8,104 errors / 29 warnings), predominantly Prettier debt and existing `no-explicit-any`; this failure was not hidden.
+- CI run `52647072968` on `fc530a6a709f893adc7a8c7ba35d441ba936b044`: configuration/independence, recovery/admin contracts, and TypeScript passed; all 267 tests passed. At the time of this checkpoint append, repository-wide lint and the expanded focused lint including the changed import files had not yet produced final results. Do not report those pending steps as passes.
+- Vercel Preview `dpl_8KJVgYKSZXvfq4SCHffq6RH1amb6` is READY on `fc530a6a709f893adc7a8c7ba35d441ba936b044`.
+- Free project alias `https://alnaqeep-trading-portal.vercel.app` was reassigned to that READY Preview deployment. Vercel web-fetch checks returned HTTP 200 for `/`, `/auth`, `/admin/data-center`, and `/manifest.webmanifest`.
+- These HTTP checks verify deployment routing and SSR responses, not an authenticated human browser session or a completed customer/admin interaction test.
+
+### Current decision / next action
+
+- No product rows have yet been written. No production promotion or merge to `main` was performed.
+- After the updated preview is opened in an authenticated browser, reselect the same source file if the local browser file state was lost, run validation again, verify 0 missing SKU keys and a true 534-new / 0-update preview, then execute the normal audited import flow. The same SHA is already present in the completed resumable upload record and the prior job is dry-run only.
+- Do not override a DQS hold manually. The synthetic regression test passes at 95%; the actual spreadsheet must be revalidated by the deployed parser before approval.
+- Production blockers remain: real catalog restoration/application, full lint debt, second-tenant A/B isolation evidence, Recovery Drill, leaked-password protection, individual SECURITY DEFINER review, and authenticated browser acceptance.
