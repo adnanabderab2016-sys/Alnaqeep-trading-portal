@@ -80,7 +80,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
-      col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], { kind: "number" }),
+      col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], {
+        kind: "number",
+      }),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
       col("price_retail", "سعر التجزئة", ["priceretail", "التجزئه", "قطاعي"], { kind: "number" }),
     ],
@@ -228,7 +230,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("customer_code", "رقم العميل", ["customercode", "رقمالعميل", "كودالعميل"], { required: true }),
-      col("full_name", "اسم العميل", ["customername", "اسمالعميل", "name"], { required: true }),
+      col("full_name", "اسم العميل", ["customername", "اسمالعميل", "name"], {
+        required: true,
+      }),
       col("account_no", "رقم الحساب", ["accountno", "رقمالحساب"]),
       col("customer_group", "المجموعة", ["group", "المجموعه"]),
       col("city", "المدينة", ["city", "المدينه"]),
