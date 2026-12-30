@@ -156,7 +156,7 @@ export interface StockSyncPreview {
   unchanged: number;
   unmatched: number;
   ambiguous: number;
-  sample_unmatched: { sku: string; qty: number }[];
+  sample_unmatched: { sku: string; qty: number | null; reason?: "quantity_missing" | "product_not_found" }[];
   sample_ambiguous: { sku: string; qty: number; products: number }[];
   sample_changes: { sku: string; name: string; old: number; new: number }[];
 }
