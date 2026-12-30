@@ -266,6 +266,51 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
   },
 ];
 
+/**
+ * Every import template that writes to products must expose the three explicit
+ * customer price tiers. Older/custom stock templates may predate these fields;
+ * extending them here keeps the MappingReview dropdown consistent.
+ *
+ * A generic source column named "السعر" is intentionally NOT auto-mapped:
+ * the user must choose exactly one tier in the review screen.
+ */
+export function withProductPriceTierColumns(template: TemplateDef): TemplateDef {
+  if (template.targetTable !== "products") return template;
+
+  const additions: TemplateColumn[] = [
+    {
+      field: "price_wholesale_wholesale",
+      label: "السعر الأساسي",
+      aliases: ["السعر الأساسي", "سعر الأساس", "جملة الجملة", "base price", "basic price"],
+      kind: "number",
+    },
+    {
+      field: "price_wholesale",
+      label: "سعر الجملة",
+      aliases: ["سعر الجملة", "سعر الموزع", "الجملة", "wholesale price", "distributor price"],
+      kind: "number",
+    },
+    {
+      field: "price_retail",
+      label: "سعر التجزئة",
+      aliases: ["سعر التجزئة", "سعر المستهلك", "قطاعي", "retail price", "consumer price"],
+      kind: "number",
+    },
+  ];
+
+  const existing = new Set(template.columns.map((column) => column.field));
+  const missing = additions.filter((column) => !existing.has(column.field));
+  if (!missing.length) return template;
+
+  return {
+    ...template,
+    columns: [
+      ...template.columns,
+      ...missing.map((column) => ({ ...column, aliases: [...column.aliases] })),
+    ],
+  };
+}
+
 export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {
   draft: "مسودة",
   active: "مفعّل",

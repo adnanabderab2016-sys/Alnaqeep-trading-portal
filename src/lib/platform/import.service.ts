@@ -50,7 +50,7 @@ import {
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
 import { runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, templatesRepo, type TemplateDef } from "./templates";
+import { buildAutoTemplate, detectTemplate, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
   readonly code: string;
@@ -141,18 +141,21 @@ export function buildMappingPlan(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): MappingPlan {
-  const allowed = template.columns.map((c) => c.field);
+  const mappingTemplate = withProductPriceTierColumns(template);
+  const allowed = mappingTemplate.columns.map((c) => c.field);
   const extraAliases: Record<string, string[]> = {};
-  for (const c of template.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
+  for (const c of mappingTemplate.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
   const { matches, map, unmatched } = matchHeaders(headers, { allowed, extraAliases, learned });
   const used = new Set(Object.values(map));
   return {
-    template,
+    template: mappingTemplate,
     matches,
     map,
     unmatched,
-    missingRequired: template.columns.filter((c) => c.required && !used.has(c.field)).map((c) => c.field),
-    fields: template.columns.map((c) => ({
+    missingRequired: mappingTemplate.columns
+      .filter((c) => c.required && !used.has(c.field))
+      .map((c) => c.field),
+    fields: mappingTemplate.columns.map((c) => ({
       field: c.field,
       label: c.label || officialLabel(c.field) || c.field,
       required: !!c.required,
@@ -191,11 +194,16 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
       "تعذّر التعرف على أي حقل معروف داخل أعمدة الملف — راجع شاشة ربط الأعمدة واربط الأعمدة يدويًا.",
     );
   }
+  // Keep the visible mapping options and the sandbox's allowed fields identical,
+  // including all three price tiers for legacy/custom product stock templates.
+  const effectiveTemplate = withProductPriceTierColumns(chosen);
   const policy =
-    policyOverride ?? chosen.duplicatePolicy ?? duplicatePolicyFor(config, chosen.targetTable);
+    policyOverride ??
+    effectiveTemplate.duplicatePolicy ??
+    duplicatePolicyFor(config, effectiveTemplate.targetTable);
 
   return runSandbox({
-    template: chosen,
+    template: effectiveTemplate,
     headers: parsed.headers,
     rawRows: parsed.rows,
     policy,

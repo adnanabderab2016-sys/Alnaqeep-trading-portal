@@ -11,7 +11,7 @@ import {
   coerceValue,
 } from "@/lib/platform/fields";
 import { aoaToTable } from "@/lib/platform/readers";
-import { BUILTIN_TEMPLATES, mapHeaders, applyTemplate } from "@/lib/platform/templates";
+import { BUILTIN_TEMPLATES, mapHeaders, applyTemplate, withProductPriceTierColumns } from "@/lib/platform/templates";
 
 describe("قاموس الحقول الرسمي", () => {
   it("يوفر قالب أرصدة المخزون خيارات ربط واضحة لفئات السعر", () => {
@@ -35,6 +35,30 @@ describe("قاموس الحقول الرسمي", () => {
       { "رقم الصنف": "sku", السعر: "price_wholesale" },
     );
     expect(mapped.price_wholesale).toBe(11400);
+  });
+
+  it("adds the three price choices to legacy product stock templates and maps 11,400 only to the selected tier", () => {
+    const stock = BUILTIN_TEMPLATES.find((t) => t.key === "onyx.stock")!;
+    const legacyTemplate = {
+      ...stock,
+      columns: stock.columns.filter((column) => !column.field.startsWith("price_")),
+    };
+    const normalized = withProductPriceTierColumns(legacyTemplate);
+    const fields = normalized.columns.map((column) => column.field);
+
+    expect(fields).toContain("price_wholesale_wholesale");
+    expect(fields).toContain("price_wholesale");
+    expect(fields).toContain("price_retail");
+
+    const mapped = applyTemplate(
+      normalized,
+      { "رقم الصنف": "10101010", "السعر": "١١٤٠٠" },
+      { "رقم الصنف": "sku", "السعر": "price_wholesale" },
+    );
+    expect(mapped.sku).toBe("10101010");
+    expect(mapped.price_wholesale).toBe(11400);
+    expect(mapped.price_wholesale_wholesale).toBeUndefined();
+    expect(mapped.price_retail).toBeUndefined();
   });
 
   it("لا توجد معرّفات مكررة", () => {

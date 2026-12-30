@@ -329,7 +329,31 @@ function ImportTab() {
         <Card title="2) القالب والسياسة" icon={<Layers className="w-4 h-4" />}>
           <label className="text-xs font-bold">القالب</label>
           <select
-            value={templateKey} onChange={(e) => { setTemplateKey(e.target.value); setSandbox(null); }}
+            value={templateKey}
+            onChange={(e) => {
+              const nextKey = e.target.value;
+              setTemplateKey(nextKey);
+              setSandbox(null);
+              setPreview(null);
+              setCategoryPlan(null);
+              if (!parsed) return;
+
+              const nextTemplate = nextKey
+                ? templates.find((candidate) => candidate.key === nextKey)
+                : detectTemplate(templates, parsed.headers, learned)?.template
+                  ?? buildAutoTemplate(templates, parsed.headers, learned)
+                  ?? undefined;
+
+              if (!nextTemplate) {
+                setPlan(null);
+                setMapping({});
+                return;
+              }
+
+              const nextPlan = buildMappingPlan(nextTemplate, parsed.headers, learned);
+              setPlan(nextPlan);
+              setMapping(nextPlan.map);
+            }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">كشف تلقائي حسب الأعمدة</option>
