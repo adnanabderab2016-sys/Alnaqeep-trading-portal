@@ -4,6 +4,9 @@ on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
+  # Verify the exact review-branch SHA instead of relying only on PR merge commits.
+  push:
+    branches: [security/supabase-definer-execution]
   workflow_dispatch:
 
 permissions:
@@ -84,8 +87,15 @@ jobs:
           src/lib/platform/onyx-stock-quantity.ts
           src/lib/__tests__/onyx-stock-quantity-safety.test.ts
           src/lib/platform/product-prices.ts
+          src/lib/platform/mapping-memory.ts
+          src/components/import/MappingReview.tsx
+          src/lib/__tests__/universal-import.test.ts
           src/lib/__tests__/product-prices.test.ts
           src/lib/stock-status.ts
+
+      - name: Verify import-service formatting
+        if: ${{ !cancelled() }}
+        run: bunx prettier --check src/lib/platform/import.service.ts
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
