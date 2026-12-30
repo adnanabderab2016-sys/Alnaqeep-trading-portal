@@ -23,6 +23,7 @@ export interface OperationalProductRow {
   sku: unknown;
   name?: unknown;
   stock: number;
+  stock_known?: boolean | null;
 }
 
 export interface StockMatchChange {
@@ -39,7 +40,7 @@ export interface StockMatchResult {
   matched: number;
   willUpdate: number;
   unchanged: number;
-  unmatched: { sku: string; qty: number }[];
+  unmatched: { sku: string; qty: number | null; reason?: "product_not_found" | "quantity_missing" }[];
   ambiguous: { sku: string; qty: number; products: number }[];
   changes: StockMatchChange[];
 }
@@ -67,20 +68,27 @@ export function matchStock(
     if (l) (loose.get(l) ?? loose.set(l, []).get(l)!).push(p);
   }
 
-  // تجميع الكميات لكل مفتاح تجاري (كل المخازن).
+  // Aggregate all warehouses. If any current warehouse snapshot omits
+  // quantity, the SKU is not safe to reconcile: do not sum only known parts.
   const totals = new Map<string, { raw: string; qty: number }>();
+  const incomplete = new Map<string, string>();
   for (const r of analytical) {
     const key = matchCode(r.sku);
     if (!key) continue;
+    const raw = String(r.sku ?? "").trim();
     const q = toQty(r.quantity);
-    if (q == null) continue;
+    if (q == null) {
+      incomplete.set(key, raw);
+      continue;
+    }
     const cur = totals.get(key);
     if (cur) cur.qty += q;
-    else totals.set(key, { raw: String(r.sku ?? "").trim(), qty: q });
+    else totals.set(key, { raw, qty: q });
   }
 
+  const keys = new Set([...totals.keys(), ...incomplete.keys()]);
   const out: StockMatchResult = {
-    analyticalSkus: totals.size,
+    analyticalSkus: keys.size,
     matched: 0,
     willUpdate: 0,
     unchanged: 0,
@@ -89,7 +97,19 @@ export function matchStock(
     changes: [],
   };
 
-  for (const [key, { raw, qty }] of totals) {
+  for (const key of keys) {
+    if (incomplete.has(key)) {
+      out.unmatched.push({
+        sku: incomplete.get(key) ?? key,
+        qty: null,
+        reason: "quantity_missing",
+      });
+      continue;
+    }
+
+    const entry = totals.get(key);
+    if (!entry) continue;
+    const { raw, qty } = entry;
     let hits = exact.get(key) ?? [];
     let via: "exact" | "loose" = "exact";
     if (!hits.length) {
@@ -97,25 +117,26 @@ export function matchStock(
       via = "loose";
     }
     if (!hits.length) {
-      out.unmatched.push({ sku: raw, qty });
+      out.unmatched.push({ sku: raw, qty, reason: "product_not_found" });
       continue;
     }
     if (hits.length > 1) {
       out.ambiguous.push({ sku: raw, qty, products: hits.length });
       continue;
     }
-    const p = hits[0];
+
+    const product = hits[0];
     out.matched++;
-    const from = Number(p.stock ?? 0);
-    if (from === qty) {
+    const from = Number(product.stock ?? 0);
+    if (from === qty && product.stock_known === true) {
       out.unchanged++;
       continue;
     }
     out.willUpdate++;
     out.changes.push({
-      productId: p.id,
-      sku: String(p.sku ?? ""),
-      name: String(p.name ?? ""),
+      productId: product.id,
+      sku: String(product.sku ?? ""),
+      name: String(product.name ?? ""),
       from,
       to: qty,
       via,
