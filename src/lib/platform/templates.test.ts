@@ -25,9 +25,7 @@ const catalogHeaders = [
 
 describe("semantic import template detection", () => {
   it("routes a 13-column item master to products.master, not stock balances", () => {
-    expect(detectTemplate(BUILTIN_TEMPLATES, catalogHeaders)?.template.key).toBe(
-      "products.master",
-    );
+    expect(detectTemplate(BUILTIN_TEMPLATES, catalogHeaders)?.template.key).toBe("products.master");
     expect(buildAutoTemplate(BUILTIN_TEMPLATES, catalogHeaders)?.key).not.toContain("onyx.stock");
   });
 
@@ -40,9 +38,13 @@ describe("semantic import template detection", () => {
   });
 
   it("selects the stock template only when an explicit balance header exists", () => {
-    expect(
-      detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد"])?.template.key,
-    ).toBe("onyx.stock");
+    const detected = detectTemplate(BUILTIN_TEMPLATES, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "الوحدة",
+      "الرصيد",
+    ]);
+    expect(detected?.template.key).toBe("onyx.stock");
   });
 
   it("keeps an auto-detected partial stock template under the update-only guard", () => {
@@ -58,12 +60,14 @@ describe("semantic import template detection", () => {
   });
 
   it("requires both an explicit movement date and movement type", () => {
-    expect(
-      detectTemplate(
-        BUILTIN_TEMPLATES,
-        ["رقم الصنف", "تاريخ الحركة", "نوع الحركة", "وارد", "منصرف"],
-      )?.template.key,
-    ).toBe("onyx.movements");
+    const detected = detectTemplate(BUILTIN_TEMPLATES, [
+      "رقم الصنف",
+      "تاريخ الحركة",
+      "نوع الحركة",
+      "وارد",
+      "منصرف",
+    ]);
+    expect(detected?.template.key).toBe("onyx.movements");
   });
 
   it("requires an explicit warehouse identity for warehouse snapshots", () => {
