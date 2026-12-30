@@ -200,3 +200,43 @@ Read-only checks against Supabase project `imrxuwvmgnzbavpdwaty` confirmed:
 - New run `52648033999` was pending when checked for SHA `d051338...`; no pass is recorded for the new template version/test changes until the run returns.
 - PR #2 remains OPEN and NOT MERGED. No Production deployment promotion, production DB write, paid service, live Onyx or WhatsApp integration was performed.
 - Remaining blockers: full repository lint debt; complete CI for latest template hardening; real spreadsheet validation/approval and authenticated import action; product pricing/category data; two-tenant authorization evidence; recovery drill; leaked-password protection and individual SECURITY DEFINER review; authenticated browser/customer checkout acceptance.
+
+
+---
+
+## Release gate update — 2026-12-30
+
+### Latest code changes
+
+- Latest application/test source head before this checkpoint append: `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8`.
+- Corrected `src/lib/platform/templates.ts`: `onyx.movements` now requires a SKU, movement date, and movement type; a two-column SKU/balance file can no longer be misclassified as stock movements.
+- Added regression coverage for both safe routing decisions:
+  - SKU + name + unit + stock selects `onyx.stock`.
+  - The actual catalog workbook's header set selects `products.master`, not the stock template.
+  - The SKU + balance-only file does not get routed to a product or movement template.
+- Formatting corrections applied to the focused lint files.
+- Previous CI run `52648195555` failed on one test assertion and focused Prettier findings. The assertion exposed weak movement-template matching rather than a stock-template bug; the matching rule and regression test have been corrected.
+- CI run `52650366573` on prior test-fix head `ffb1886fd5018f43335d09f9d41d4d4eb58f56a0` was observed in progress; it is not a pass. The final source head `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8` still needs its own completed CI result.
+- Vercel deployment for `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8` was QUEUED at the last observation. It is Preview only.
+
+### Corrected source-file interpretation
+
+- Completed upload session: `920d7d5c-af2d-4a1f-9bd4-81998da52891`.
+- File: `الاصناف .xlsx`, 53,094 bytes, SHA-256 `4cebb42d5cbd08cf2f9df8009a81dc75bcf0f5645861930a441a266591af9ef6`.
+- The stored workbook has 639 source rows and 534 distinct item codes, including 105 repeated item-code rows within the file.
+- Its headers include item code, item name, unit, package, main unit, group codes, sub-groups, item type, and `التكلفة الأولية`. It has **no stock-balance column and no wholesale/retail sale-price columns**.
+- The old dry-run job `25ab364a-5fa5-4484-bdc1-d3f5f22d24f7` used stock template v2 and recorded the old false missing-key DQS (62%, 639 missing SKU keys). It completed as `mode=dry_run`: 534 rows read, 0 inserted, 0 updated, 0 failed. No product rows were written.
+- Correct current routing is the generic `products.master` template, which can map SKU/name/unit only. `التكلفة الأولية` must not be treated as a customer sale price, and missing stock must not be represented as a confirmed on-hand quantity.
+- The product table currently defaults stock to 0 and has no stock-known flag. The safe business decision is to keep this file out of a stock/price commit until stock and tier sale prices are supplied or a separately tested, explicit unknown-stock workflow exists.
+- The server-side `create_order` RPC rejects an order with `price_missing` if a matching approved price row is absent. Therefore empty `product_prices` is a real checkout blocker, not merely a display issue.
+
+### Release blockers re-confirmed
+
+1. Catalog/stock/prices not committed; current counts remain products=0, categories=0, product_prices=0, orders=0.
+2. The uploaded workbook is a product master list, not an inventory/price file.
+3. One completed CI run on older SHA failed; the later fix run was still in progress, and latest head still requires a completed exact-source verification.
+4. Repository-wide lint debt remains unresolved and must not be represented as passing.
+5. Supabase Security Advisor: 44 authenticated-executable SECURITY DEFINER functions and leaked-password protection disabled. Functions require individual review; this is not grounds for blanket revocation because RLS/RPC paths depend on some helper functions.
+6. Full tenant A/B allow/deny evidence, isolated recovery drill, and authenticated owner/admin/customer browser acceptance remain outstanding.
+
+No Production deployment, PR merge, production database write, invented price/stock, or paid-service change was made.
