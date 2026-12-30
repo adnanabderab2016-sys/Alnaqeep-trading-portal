@@ -59,6 +59,37 @@ describe("product import publication safety", () => {
     });
   });
 
+  it("keeps stable safety columns for a mixed existing/new batch", () => {
+    const existing = {
+      sku: "OLD-1",
+      name: "منتج قائم",
+      is_active: true,
+      is_customer_visible: true,
+    };
+    const added = {
+      sku: "NEW-3",
+      name: "منتج جديد",
+      unit: "كيس",
+    };
+    const result = stageUnsafeNewProducts([existing, added], new Set(["OLD-1"]));
+
+    expect(result.rows[0]).toMatchObject({
+      sku: "OLD-1",
+      stock_known: null,
+      is_active: true,
+      is_customer_visible: true,
+    });
+    expect(result.rows[1]).toMatchObject({
+      sku: "NEW-3",
+      stock_known: false,
+      is_active: false,
+      is_customer_visible: false,
+    });
+    expect(Object.keys(result.rows[0] ?? {}).sort()).toEqual(
+      Object.keys(result.rows[1] ?? {}).sort(),
+    );
+  });
+
   it("does not stage a new product only when stock and all customer tiers are present", () => {
     const result = stageUnsafeNewProducts([completeCommercialRow], new Set());
 
