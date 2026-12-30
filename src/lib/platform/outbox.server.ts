@@ -62,11 +62,7 @@ async function acknowledge(
 
 async function recordFailure(eventId: string, error: unknown): Promise<"dead" | "retry"> {
   const message =
-    error instanceof Error
-      ? error.message
-      : typeof error === "string"
-        ? error
-        : "unknown_error";
+    error instanceof Error ? error.message : typeof error === "string" ? error : "unknown_error";
   const { data, error: rpcError } = await supabaseAdmin.rpc("outbox_fail", {
     _id: eventId,
     _error: message.slice(0, 500),
