@@ -93,6 +93,14 @@ CREATE TABLE public.categories (
   organization_id text NOT NULL
 );
 
+CREATE TABLE public.product_prices (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  sku text NOT NULL UNIQUE,
+  name text NOT NULL,
+  organization_id text NOT NULL,
+  price numeric
+);
+
 CREATE TABLE public.test_import_trigger_control (
   id integer PRIMARY KEY,
   sleep_seconds numeric NOT NULL
