@@ -55,12 +55,7 @@ describe("قالب أرصدة المخزون", () => {
   });
 
   it("يوجه ملف الصنف المكتمل إلى قالب أرصدة المخزون", () => {
-    const hit = detectTemplate(BUILTIN_TEMPLATES, [
-      "رقم الصنف",
-      "اسم الصنف",
-      "الوحدة",
-      "الرصيد",
-    ]);
+    const hit = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد"]);
     expect(hit?.template.key).toBe("onyx.stock");
     expect(hit?.template.targetTable).toBe("products");
   });
@@ -97,7 +92,7 @@ describe("قالب أرصدة المخزون", () => {
   it("يرفض صفوف الأصناف الجديدة التي تفتقد الاسم أو الوحدة أو الرصيد", () => {
     const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
     const rawRows = [
-      { "رقم الصنف": 10101003, "اسم الصنف": "قمح", "الوحدة": "", "الرصيد": "" },
+      { "رقم الصنف": 10101003, "اسم الصنف": "قمح", الوحدة: "", الرصيد: "" },
     ];
     const headers = Object.keys(rawRows[0]!);
     const sandbox = runSandbox({
