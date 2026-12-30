@@ -160,7 +160,7 @@ export interface PreviewLine {
   locked: boolean;
   /** هل سيُطبَّق فعليًا عند الاعتماد */
   willApply: boolean;
-  skipReason?: "locked" | "no_rule" | "unchanged" | "missing_base";
+  skipReason?: "locked" | "no_rule" | "unchanged" | "missing_basis" | "invalid_result";
 }
 
 export interface PreviewOptions {
@@ -190,19 +190,24 @@ export function previewPricing(
         opts.fallbackToBase && tier !== "wholesale_wholesale" && basePrice > 0
           ? basePrice
           : currentPrice;
-      // A base-based rule must never turn a missing base into a zero sale price.
-      const missingBase = !!rule && rule.mode !== "fixed" && rule.basis === "base" && basePrice <= 0;
-      const nextPrice = missingBase ? currentPrice : rule ? computePrice(rule, t) : fallback;
+      // Never apply a calculated rule if its selected basis is unavailable.
+      const missingBasis = !!rule && rule.mode !== "fixed" && basisValue(t, tier, rule.basis) <= 0;
+      const calculated = rule ? computePrice(rule, t) : fallback;
+      // Zero/negative sale prices are invalid, even when a fixed/delta rule produced them.
+      const invalidResult = !!rule && !missingBasis && (!Number.isFinite(calculated) || calculated <= 0);
+      const nextPrice = missingBasis || invalidResult ? currentPrice : calculated;
       const changed = Math.abs(nextPrice - currentPrice) >= 0.005;
       const skipReason = locked
         ? "locked"
-        : missingBase
-          ? "missing_base"
-          : !rule && nextPrice === currentPrice
-            ? "no_rule"
-            : !changed
-              ? "unchanged"
-              : undefined;
+        : missingBasis
+          ? "missing_basis"
+          : invalidResult
+            ? "invalid_result"
+            : !rule && nextPrice === currentPrice
+              ? "no_rule"
+              : !changed
+                ? "unchanged"
+                : undefined;
       out.push({
         productId: t.productId,
         name: t.name,
@@ -268,7 +273,8 @@ export interface PreviewSummary {
   locked: number;
   unchanged: number;
   noRule: number;
-  missingBase: number;
+  missingBasis: number;
+  invalidResults: number;
   increases: number;
   decreases: number;
 }
@@ -276,7 +282,7 @@ export interface PreviewSummary {
 export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary {
   const s: PreviewSummary = {
     total: lines.length, willApply: 0, locked: 0, unchanged: 0,
-    noRule: 0, missingBase: 0, increases: 0, decreases: 0,
+    noRule: 0, missingBasis: 0, invalidResults: 0, increases: 0, decreases: 0,
   };
   for (const l of lines) {
     if (l.willApply) {
@@ -286,7 +292,8 @@ export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary 
     } else if (l.skipReason === "locked") s.locked++;
     else if (l.skipReason === "unchanged") s.unchanged++;
     else if (l.skipReason === "no_rule") s.noRule++;
-    else if (l.skipReason === "missing_base") s.missingBase++;
+    else if (l.skipReason === "missing_basis") s.missingBasis++;
+    else if (l.skipReason === "invalid_result") s.invalidResults++;
   }
   return s;
 }
