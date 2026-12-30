@@ -175,19 +175,52 @@ export function ProductsTab() {
         if (!name) continue;
         const catName = String(r["التصنيف"] ?? r["category"] ?? "").trim();
         const cat = (cats ?? []).find((c: any) => c.name === catName);
+        const id = r["ID"] || r["id"];
+        const rawStock = r["المخزون"] ?? r["stock"];
+        const stockAmount = Number(rawStock);
+        const hasExplicitStock =
+          rawStock !== undefined &&
+          rawStock !== null &&
+          rawStock !== "" &&
+          Number.isFinite(stockAmount) &&
+          stockAmount >= 0;
+        const tierPrices: Record<Tier, number> = {
+          wholesale_wholesale: Number(r[TIER_LABEL.wholesale_wholesale]),
+          wholesale: Number(r[TIER_LABEL.wholesale]),
+          retail: Number(r[TIER_LABEL.retail]),
+        };
+        const hasCompletePrices = ALL_TIERS.every(
+          (tier) => Number.isFinite(tierPrices[tier]) && tierPrices[tier] > 0,
+        );
+        const commerciallyReady = hasExplicitStock && hasCompletePrices;
         const payload: any = {
           name,
           description: r["الوصف"] ?? r["description"] ?? null,
           sku: r["رقم الصنف"] ?? r["SKU"] ?? r["sku"] ?? null,
           barcode: r["الباركود"] ?? r["barcode"] ?? null,
           unit: r["الوحدة"] ?? r["unit"] ?? "قطعة",
-          stock: Number(r["المخزون"] ?? r["stock"] ?? 0),
           low_stock_threshold: Number(r["حد التنبيه"] ?? 5),
-          is_active: Number(r["نشط"] ?? 1) === 1,
           is_featured: Number(r["مميز"] ?? 0) === 1,
           category_id: cat?.id ?? null,
+          ...(hasExplicitStock
+            ? { stock: stockAmount, stock_known: true }
+            : id
+              ? {}
+              : { stock: 0, stock_known: false }),
+          ...(!id
+            ? {
+                is_active: commerciallyReady && Number(r["نشط"] ?? 1) === 1,
+                is_customer_visible: commerciallyReady,
+              }
+            : {}),
         };
-        const id = r["ID"] || r["id"];
+        if (id && r["نشط"] != null) {
+          payload.is_active = Number(r["نشط"]) === 1;
+        }
+        if (id && r["ظاهر للعميل"] != null) {
+          payload.is_customer_visible =
+            commerciallyReady && ["1", "true", "نعم"].includes(String(r["ظاهر للعميل"]).toLowerCase());
+        }
         let productId = id;
         if (id) {
           await productsRepo.update(id, payload);
@@ -196,12 +229,22 @@ export function ProductsTab() {
           productId = created?.id;
         }
         if (productId) {
-          const priceRows = [
-            { product_id: productId, tier: "wholesale_wholesale" as Tier, price: Number(r[TIER_LABEL.wholesale_wholesale] ?? 0) },
-            { product_id: productId, tier: "wholesale" as Tier, price: Number(r[TIER_LABEL.wholesale] ?? 0) },
-            { product_id: productId, tier: "retail" as Tier, price: Number(r[TIER_LABEL.retail] ?? 0) },
-          ];
-          await runImportJob({ client: supabase, table: "product_prices", rows: priceRows, source: "ui", notes: "catalog:product_import" });
+          const priceRows = ALL_TIERS
+            .map((tier) => ({
+              product_id: productId,
+              tier,
+              price: tierPrices[tier],
+            }))
+            .filter((row) => Number.isFinite(row.price) && row.price > 0);
+          if (priceRows.length) {
+            await runImportJob({
+              client: supabase,
+              table: "product_prices",
+              rows: priceRows,
+              source: "ui",
+              notes: "catalog:product_import",
+            });
+          }
         }
         matched++;
       }
