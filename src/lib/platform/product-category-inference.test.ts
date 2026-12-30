@@ -192,7 +192,13 @@ describe("product category hierarchy inference", () => {
 
   it("blocks a persisted category identity when its parent path conflicts with the inferred hierarchy", () => {
     const existing: ExistingProductCategory[] = [
-      { id: "group-101", name: "القمح", parent_id: null, sort_order: 101, sku_category_key: "group:101" },
+      {
+        id: "group-101",
+        name: "القمح",
+        parent_id: null,
+        sort_order: 101,
+        sku_category_key: "group:101",
+      },
       {
         id: "wrong-child",
         name: "القمح",
