@@ -343,6 +343,24 @@ export type ChunkWriter = (
   baseIndex: number,
 ) => Promise<{ inserted: number; updated: number; failedRows: Array<{ row: number; reason: string; raw: any }> }>;
 
+const ROW_ISOLATION_ERROR_CODES = new Set([
+  "22P02", // invalid_text_representation
+  "22001", // string_data_right_truncation
+  "22003", // numeric_value_out_of_range
+  "22007", // invalid_datetime_format
+  "22008", // datetime_field_overflow
+  "23502", // not_null_violation
+  "23503", // foreign_key_violation
+  "23505", // unique_violation
+  "23514", // check_violation
+]);
+
+/** Only isolate row/data constraint failures; global SQL, auth and network errors must fail fast. */
+export function isRowIsolationError(error: unknown): boolean {
+  if (typeof error !== "object" || error === null || !("code" in error)) return false;
+  return ROW_ISOLATION_ERROR_CODES.has(String((error as { code?: unknown }).code));
+}
+
 /**
  * كتابة دفعة فشلت دفعة واحدة عبر التقسيم الثنائي حتى الصف الواحد.
  * الهدف: صف واحد مخالف (نوع بيانات، قيد) لا يُسقط مئات الصفوف السليمة.
@@ -369,6 +387,7 @@ async function writeWithIsolation(
       failedRows: [],
     };
   }
+  if (!isRowIsolationError(error)) throw error;
   if (chunk.length === 1) {
     return {
       inserted: 0,
@@ -578,9 +597,9 @@ export async function runImportJob<T extends Record<string, any>>(
         inserted += Number((data as any)?.inserted ?? 0);
         updated += Number((data as any)?.updated ?? 0);
       } catch (chunkErr: any) {
-        if (strict) throw chunkErr;
-        // عزل الصفوف المعطوبة: بدل إسقاط الدفعة كاملة نقسّمها حتى الصف الواحد،
-        // فتُكتب كل الصفوف السليمة ويُسجَّل الصف المخالف وحده.
+        if (strict || !isRowIsolationError(chunkErr)) throw chunkErr;
+        // لا تقسّم الدفعة عند خطأ SQL عام أو صلاحيات أو شبكة؛ التقسيم مخصص
+        // لأخطاء الصف/القيود فقط، وإلا يتحول خطأ واحد إلى مئات الطلبات الفاشلة.
         const res = await writeWithIsolation(client, table, chunk, onConflict, i, signal);
         inserted += res.inserted;
         updated += res.updated;
