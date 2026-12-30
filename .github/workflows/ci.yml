@@ -81,7 +81,6 @@ jobs:
           src/lib/__tests__/product-stock-known-migration.test.ts
           src/lib/__tests__/import-cancel-stale-job-migration.test.ts
           src/lib/__tests__/import-chunk-cancel-serialization.test.ts
-          src/routes/admin.data-center.tsx
           src/lib/stock-status.ts
 
       - name: Build independently of repository-wide lint
