@@ -47,10 +47,12 @@ export function MappingReview({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-          <CheckCircle2 className="w-3.5 h-3.5" /> مرتبط: {Object.keys(value).length}
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>مرتبط: {Object.keys(value).length}</span>
         </span>
         <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <MinusCircle className="w-3.5 h-3.5" /> متجاهَل: {plan.matches.length - Object.keys(value).length}
+          <MinusCircle className="w-3.5 h-3.5" />
+          <span>متجاهَل: {plan.matches.length - Object.keys(value).length}</span>
         </span>
         {missing.length > 0 && (
           <span className="inline-flex items-center gap-1 text-destructive font-bold">
@@ -99,7 +101,13 @@ export function MappingReview({
                       <span
                         className={
                           "inline-flex items-center gap-1 font-bold " +
-                          (pct >= 90 ? "text-emerald-700" : pct >= 75 ? "text-amber-600" : "text-muted-foreground")
+                          (
+                            pct >= 90
+                              ? "text-emerald-700"
+                              : pct >= 75
+                                ? "text-amber-600"
+                                : "text-muted-foreground"
+                          )
                         }
                       >
                         <Sparkles className="w-3 h-3" />
@@ -118,13 +126,18 @@ export function MappingReview({
 
       {plan.fields.some((field) => field.field.startsWith("price_")) && (
         <p className="text-[11px] text-amber-700">
-          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة: السعر الأساسي أو سعر الجملة أو سعر التجزئة.
-          لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
+          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة: السعر الأساسي أو سعر الجملة
+          أو سعر التجزئة. لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
         </p>
       )}
       <p className="text-[11px] text-muted-foreground">
-        يعتمد النظام أسماء الحقول الرسمية فقط ({plan.fields.slice(0, 4).map((f) => officialLabel(f.field)).join("، ")}…)
-        بغض النظر عن مسميات الأعمدة في ملف المصدر. أي تعديل يدوي هنا يُحفظ ويُطبَّق تلقائيًا في الاستيرادات القادمة.
+        يعتمد النظام أسماء الحقول الرسمية فقط (
+        {plan.fields
+          .slice(0, 4)
+          .map((f) => officialLabel(f.field))
+          .join("، ")}
+        …) بغض النظر عن مسميات الأعمدة في ملف المصدر. أي تعديل يدوي هنا يُحفظ ويُطبَّق تلقائيًا في
+        الاستيرادات القادمة.
       </p>
     </div>
   );
