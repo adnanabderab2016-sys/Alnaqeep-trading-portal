@@ -36,6 +36,10 @@ describe("known-stock database safeguards", () => {
     expect(stockTemplate).toMatch(
       /col\("quantity",\s*"الكمية",\s*\["quantity",\s*"الكميه",\s*"الرصيد"\],\s*\{\s*kind:\s*"number",\s*required:\s*true\s*\}\s*\)/,
     );
+    expect(onyxStockMigration).toContain("old_stock_known");
+    expect(onyxStockMigration).toContain(
+      "stock_known = coalesce((c->>'old_stock_known')::boolean, false)",
+    );
   });
 
   it("requires explicitly known stock and positive customer-tier price at order creation", () => {
