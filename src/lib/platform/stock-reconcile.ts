@@ -40,7 +40,11 @@ export interface StockMatchResult {
   matched: number;
   willUpdate: number;
   unchanged: number;
-  unmatched: { sku: string; qty: number | null; reason?: "product_not_found" | "quantity_missing" }[];
+  unmatched: {
+    sku: string;
+    qty: number | null;
+    reason?: "product_not_found" | "quantity_missing";
+  }[];
   ambiguous: { sku: string; qty: number; products: number }[];
   changes: StockMatchChange[];
 }
@@ -156,21 +160,43 @@ export interface StockSyncPreview {
   unchanged: number;
   unmatched: number;
   ambiguous: number;
-  sample_unmatched: { sku: string; qty: number | null; reason?: "quantity_missing" | "product_not_found" }[];
+  sample_unmatched: {
+    sku: string;
+    qty: number | null;
+    reason?: "quantity_missing" | "product_not_found";
+  }[];
   sample_ambiguous: { sku: string; qty: number; products: number }[];
   sample_changes: { sku: string; name: string; old: number; new: number }[];
+}
+
+function firstRpcRecord(data: unknown): Record<string, unknown> | null {
+  const candidate = Array.isArray(data) ? data[0] : data;
+  if (typeof candidate !== "object" || candidate === null || Array.isArray(candidate)) {
+    return null;
+  }
+  return candidate as Record<string, unknown>;
+}
+
+export interface StockSyncApplyResult {
+  snapshot_id: string;
+  updated: number;
+  unchanged: number;
+  unmatched: number;
+  ambiguous: number;
+  matched: number;
+  changes: StockMatchChange[];
 }
 
 export async function previewStockSync(): Promise<StockSyncPreview | null> {
   const { data, error } = await supabase.rpc("preview_ai_stock_sync");
   if (error) throw error;
-  return ((data as any[]) ?? [])[0] ?? null;
+  return firstRpcRecord(data) as unknown as StockSyncPreview | null;
 }
 
-export async function applyStockSync() {
+export async function applyStockSync(): Promise<StockSyncApplyResult | null> {
   const { data, error } = await supabase.rpc("apply_ai_stock_sync");
   if (error) throw error;
-  return ((data as any[]) ?? [])[0] ?? null;
+  return firstRpcRecord(data) as unknown as StockSyncApplyResult | null;
 }
 
 export async function rollbackStockSync(snapshotId: string) {
