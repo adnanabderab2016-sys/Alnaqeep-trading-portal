@@ -2,7 +2,7 @@
  * Server-only Transactional Outbox worker.
  *
  * All queue mutation RPCs are called through the service-role client here.
- * Browser callers must go through outbox.functions.ts, which verifies staff
+ * Browser callers must go through outbox.functions.ts, which verifies administrator
  * identity before loading this module.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -61,7 +61,12 @@ async function acknowledge(
 }
 
 async function recordFailure(eventId: string, error: unknown): Promise<"dead" | "retry"> {
-  const message = error instanceof Error ? error.message : typeof error === "string" ? error : "unknown_error";
+  const message =
+    error instanceof Error
+      ? error.message
+      : typeof error === "string"
+        ? error
+        : "unknown_error";
   const { data, error: rpcError } = await supabaseAdmin.rpc("outbox_fail", {
     _id: eventId,
     _error: message.slice(0, 500),
@@ -127,7 +132,7 @@ export async function drainQueueWithServiceRole(
     _queue: queue,
     _limit: claimLimit,
     _lease_seconds: budget.leaseSeconds,
-    _worker: `staff-${userId.slice(0, 8)}-${queue}`,
+    _worker: `admin-${userId.slice(0, 8)}-${queue}`,
   } as never);
   if (error) throw new Error("outbox_claim_failed");
 
@@ -169,7 +174,10 @@ export async function recoverStuckEventsWithServiceRole(): Promise<{
 }> {
   const { data, error } = await supabaseAdmin.rpc("outbox_recover_stuck" as never);
   if (error) throw new Error("outbox_recovery_failed");
-  const row = (Array.isArray(data) ? data[0] : data) as { recovered?: number; dead?: number } | null;
+  const row = (Array.isArray(data) ? data[0] : data) as {
+    recovered?: number;
+    dead?: number;
+  } | null;
   return {
     recovered: Number(row?.recovered ?? 0),
     dead: Number(row?.dead ?? 0),
