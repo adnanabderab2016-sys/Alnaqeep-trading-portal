@@ -360,3 +360,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - GitHub CI run `52658989283` on `8527a1a`: config/independence, recovery/admin contracts, and TypeScript passed; unit/integration tests passed; repository-wide lint and focused lint/build were pending at checkpoint time. The previous CI on `0c1125d` failed because repository-wide lint reported 8,114 issues (8,085 errors / 29 warnings) and focused lint found one Prettier wrapping issue in `src/lib/platform/outbox.server.ts`; that single focused issue was fixed in `8527a1a`. Do not call full lint passed until the final run reports it.
 - Live Supabase project `imrxuwvmgnzbavpdwaty` remains untouched: migrations 115/116 and 111–114 are not applied. Import task `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` still reads 534, inserted/updated/failed=0, cursor=0, lock=`products`, snapshots=1. Latest counts: products=1, categories=0, product_prices=0, orders=0. No new business data or price/stock was inserted.
 - Do not retry the workbook yet. The file lacks verified on-hand stock and customer sale prices for all required tiers. No Production deploy, PR merge, paid-plan change, or custom-domain action was performed.
+
+
+## Final verification result for import recovery — 2026-12-30
+
+- Tested application/source SHA: `8527a1a2304c0e1f1c8bd2bc62efee5060bc19b9`.
+- PostgreSQL 17.12 disposable integration run `52658989257`: **SUCCESS** — migrations applied; chunk-vs-cancel race; zero-write cancellation; snapshot guard against legacy committed rows; matching lock release; audit record; post-cancel write rejection; tenant boundary; disposable DB cleanup.
+- GitHub CI run `52658989283` on the same source SHA: configuration/independence **PASS**; recovery/admin contracts **PASS**; TypeScript **PASS**; unit/integration tests **PASS**; focused lint for new safety modules **PASS**; Build **PASS**. Repository-wide lint **FAIL** remains due legacy repository debt (the check is retained and not suppressed). Therefore full CI is not a green release gate.
+- The latest PR head after this checkpoint append may be documentation-only; the exact verified application code SHA remains `8527a1a`. PR #2 stays OPEN / NOT MERGED; `main` unchanged.
+- Live Supabase state is unchanged: migrations 111–116 have not been applied. Job `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` remains running with 534 read, zero inserts/updates/failures, cursor 0, and its products lock. The new safe cancellation cannot take effect until approved migrations are applied. Do not manually delete the lock or retry the workbook.
+- No production deployment, database write, real catalog import, pricing/stock invention, paid upgrade, or custom-domain change was performed.
