@@ -124,10 +124,9 @@ export function MappingReview({
 
       {plan.fields.some((field) => field.field.startsWith("price_")) && (
         <p className="text-[11px] text-amber-700">
-          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة.
-          اختر السعر الأساسي أو سعر الجملة
-          أو سعر التجزئة.
-          لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
+          <span className="block">عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة.</span>
+          <span className="block">اختر السعر الأساسي أو سعر الجملة أو سعر التجزئة.</span>
+          <span className="block">لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.</span>
         </p>
       )}
       <p className="text-[11px] text-muted-foreground">
