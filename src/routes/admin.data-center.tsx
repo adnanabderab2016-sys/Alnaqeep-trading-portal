@@ -28,7 +28,7 @@ import { DQS_LABELS } from "@/lib/platform/dqs";
 import type { DuplicateAction } from "@/lib/platform/import-gate.functions";
 import { useSystemConfig, DUPLICATE_POLICY_LABELS, duplicatePolicyFor, type DuplicatePolicy } from "@/lib/config/system-config";
 import {
-  parseImportFile, validateImport, applyImport, canProceedWithImport, loadTemplates, buildMappingPlan, learnedFor,
+  parseImportFile, validateImport, applyImport, canProceedWithImport, isStockBalanceTemplate, loadTemplates, buildMappingPlan, learnedFor,
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
@@ -146,7 +146,7 @@ function ImportTab() {
 
   useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
   const categoryPlanReady = sandbox?.template.targetTable !== "products"
-    || sandbox.template.key === "onyx.stock"
+    || isStockBalanceTemplate(sandbox.template)
     || (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
@@ -224,7 +224,7 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
-    if (sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock") {
+    if (sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template)) {
       if (!categoryPlan) {
         toast.error("انتظر اكتمال معاينة التصنيف التلقائي قبل الاعتماد.");
         return;
@@ -246,7 +246,7 @@ function ImportTab() {
       const { data: u } = await supabase.auth.getUser();
       const res = await applyImport({
         sandbox, parsed, config, file, dryRun,
-        productCategoryPlan: sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock"
+        productCategoryPlan: sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template)
           ? categoryPlan ?? undefined
           : undefined,
         duplicateAction: dupAction,
@@ -304,7 +304,7 @@ function ImportTab() {
   const effective = templateKey
     ? templates.find((t) => t.key === templateKey)
     : undefined;
-  const stockPreviewBlocked = sandbox?.template.key === "onyx.stock"
+  const stockPreviewBlocked = !!sandbox && isStockBalanceTemplate(sandbox.template)
     && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
 
   return (
@@ -467,7 +467,7 @@ function ImportTab() {
               )}
             </Card>
 
-            {sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock" && (
+            {sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && (
               <ProductCategoryPreview
                 rows={sandbox.rows}
                 onPlanChange={onCategoryPlanChange}
