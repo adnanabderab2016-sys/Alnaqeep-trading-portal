@@ -25,8 +25,16 @@ export function validateExistingStockImport(
     const rawSku = row.sku;
     const sku = typeof rawSku === "string" || typeof rawSku === "number" ? String(rawSku).trim() : "";
     const rawStock = row.stock;
-    const numericStock = typeof rawStock === "number" || typeof rawStock === "string" ? Number(rawStock) : Number.NaN;
-    const validStock = rawStock !== "" && rawStock != null && Number.isFinite(numericStock) && numericStock >= 0;
+    const normalizedStock = typeof rawStock === "string" ? rawStock.trim() : rawStock;
+    const numericStock =
+      typeof normalizedStock === "number" || typeof normalizedStock === "string"
+        ? Number(normalizedStock)
+        : Number.NaN;
+    const validStock =
+      normalizedStock !== "" &&
+      normalizedStock != null &&
+      Number.isFinite(numericStock) &&
+      numericStock >= 0;
     if (!sku || !validStock) invalidRows += 1;
     if (sku && !existingSkus.has(sku)) unknown.add(sku);
   }
