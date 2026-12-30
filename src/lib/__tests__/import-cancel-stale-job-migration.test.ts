@@ -15,7 +15,7 @@ const screen = readFileSync(
 
 describe("safe stale import cancellation", () => {
   it("requires an authenticated import administrator in the active organization", () => {
-    expect(migration).toContain("auth.uid() IS NULL OR NOT public.can_run_import(_uid)");
+    expect(migration).toContain("_uid IS NULL OR NOT public.can_run_import(_uid)");
     expect(migration).toContain("organization_id = _org");
     expect(migration).toContain("FOR UPDATE");
   });
