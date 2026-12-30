@@ -640,3 +640,24 @@ No Production deployment, PR merge, production database write, invented price/st
 - Added a regression test using the distinctive `رصيد المخزون` header to ensure the partial auto-template is still classified as update-only. This supplements the existing full-template and 13-column catalog detection tests.
 - The fix is on PR #9's working branch. The preceding workflow for SHA `b2a39593ee8ac88b7508b7b8da2768d21bed383a` had entered TypeScript/unit checks but has been superseded by these new commits; its results must not be used to approve the new head.
 - No database migration, Supabase DDL/DML, stock write, category write, production deployment, or production promotion was performed.
+
+
+## 2026-12-31 — PR #9 exact-head verification and current Supabase read-back
+
+- **Repository / branch:** `adnanabderab2016-sys/Alnaqeep-trading-portal`, branch `fix/unified-import-quality-approval-current`.
+- **PR #9 head tested:** `0060a6c522401c440b06ab39ef5a2a7b3eb41c5e`; base `security/supabase-definer-execution` at `edb345b4bcd37ec27692cbeacd65cf66c0bea80c`. PR remains OPEN, mergeable, with no review threads; not merged. PR #2 and `main` remain untouched.
+- **Exact-head CI run #258:** [52861307279](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52861307279), tested the exact SHA above:
+  - configuration/independence **PASS**
+  - recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - unit/integration tests: **48 test files PASS**
+  - focused lint for new safety modules **PASS**
+  - Vite/Nitro build **PASS**
+  - repository-wide lint **FAIL**: 8,218 findings (8,189 errors, 29 warnings), largely repository-wide formatting/type debt. No lint rule or workflow failure was suppressed.
+- Fixed the remaining focused Prettier errors through style-only commits; the final tested line in `src/lib/platform/templates.ts` follows the formatter's expected multiline-return shape. No functional behavior was altered in these remediation commits.
+- **Current Supabase read-back (read-only; no SQL writes in this session):** project `imrxuwvmgnzbavpdwaty` is `ACTIVE_HEALTHY`, PostgreSQL 17.12. Categories contain `sku_prefix` and `sku_category_key`; tenant-scoped unique indexes exist for `(organization_id, sku_category_key)` and `(organization_id, name)`; composite FK `(organization_id,parent_id) -> categories(organization_id,id)` exists.
+- **Current business-data counts:** active products 0, categories 0, product prices 0, orders 0, profiles 1, user-role rows 2. Import jobs: 12 completed, 1 cancelled; active import locks: 0. No fabricated business rows or balances were added.
+- **Security Advisor:** 45 generic authenticated-executable SECURITY DEFINER warnings remain; inspected functions show internal authorization checks in several sensitive paths, so do not blanket-revoke. Review of every warned function and call-site is still outstanding. Leaked-password protection remains disabled; Supabase documents it as unavailable on the Free plan. No plan upgrade was made.
+- **Release acceptance remains BLOCKED:** no real browser E2E for owner/admin/customer journeys, no two-organization A/B browser/API evidence, no recovery drill, no real commercial backup restore, no verified Google Safe Browsing clearance, and no authenticated customer checkout against real catalog/prices/stock. The CI workflow contains unit/integration checks but no Playwright/Chromium end-to-end suite.
+- **No Vercel deployment or build credit was used.** No production promotion, live database mutation, custom-domain change, paid service, live Onyx/SMS activation, or `main` update occurred.
+- **Next controlled action:** after this checkpoint-only commit, verify the CI run triggered for its exact new head; keep PR #9 open until the integration owner accepts the full-lint limitation and the remaining browser/data/security gates are addressed. Vercel is reserved for the final authorized release upload only.
