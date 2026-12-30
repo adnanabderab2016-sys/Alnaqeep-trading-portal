@@ -287,7 +287,7 @@ e4251833f2d96c75aad628072ae712f863db3ddc860a8ee25fceba641eb9a42f  ./src/lib/__te
 447927cdbedca6cfbe3c791d183feb4a321a4993fe25802c8d92869648092ccc  ./src/lib/__tests__/phase4.data-api.test.ts
 7ea793b77716b70a040002664e6b2608bcdb59d0ac37f39828261e25c95b394d  ./src/lib/__tests__/phase5.ai-onyx.test.ts
 a8317f046d0cc962dffd898de1d15f9219def8238c3bd164caad05a7f1bf5cae  ./src/lib/__tests__/phase5.deterministic-ai.test.ts
-d2101b0af62ddb366a3095cd824f246909bfc8d1f2a32b96f4b2669ef5d7a235  ./src/lib/__tests__/phase6.password-uniqueness.test.ts
+de23e2d8d783f5240e7b14973fa70ee6a3823ab55d39816cec0dc42bb2f68a15  ./src/lib/__tests__/phase6.password-uniqueness.test.ts
 1f6d76451aaf4350a6f9056feff3471cc501e4ba06b93802d3fd6f258ec0db68  ./src/lib/__tests__/phase6.platform.test.ts
 ba1241a35c266ffaef2a96b8806e7fa93e06f7fdaa4bfef8141d7b0161505348  ./src/lib/__tests__/phase7.perf-dr.test.ts
 c8bc18da872365c596532003c1d0a5972a6b215671ce37bba9f917a245aefc9c  ./src/lib/__tests__/phase8.sheets.test.ts
