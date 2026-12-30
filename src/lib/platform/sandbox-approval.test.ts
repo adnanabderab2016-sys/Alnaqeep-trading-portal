@@ -3,9 +3,9 @@ import { canProceedWithImport } from "./sandbox";
 
 describe("human approval gate", () => {
   it("allows imports that passed every gate", () => {
-    expect(
-      canProceedWithImport({ canApply: true, canApplyWithHumanApproval: false }, false),
-    ).toBe(true);
+    expect(canProceedWithImport({ canApply: true, canApplyWithHumanApproval: false }, false)).toBe(
+      true,
+    );
   });
 
   it("allows explicit approval only for a DQS-only review hold", () => {
@@ -15,8 +15,8 @@ describe("human approval gate", () => {
   });
 
   it("does not allow human approval to bypass structural blockers", () => {
-    expect(
-      canProceedWithImport({ canApply: false, canApplyWithHumanApproval: false }, true),
-    ).toBe(false);
+    expect(canProceedWithImport({ canApply: false, canApplyWithHumanApproval: false }, true)).toBe(
+      false,
+    );
   });
 });
