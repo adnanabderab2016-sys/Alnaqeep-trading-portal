@@ -23,7 +23,10 @@ export function validateExistingStockImport(
   const unknown = new Set<string>();
   for (const row of rows) {
     const rawSku = row.sku;
-    const sku = typeof rawSku === "string" || typeof rawSku === "number" ? String(rawSku).trim() : "";
+    const sku =
+      typeof rawSku === "string" || typeof rawSku === "number"
+        ? String(rawSku).trim()
+        : "";
     const rawStock = row.stock;
     const normalizedStock = typeof rawStock === "string" ? rawStock.trim() : rawStock;
     const numericStock =
