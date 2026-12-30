@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_shop/shop/")({
 });
 
 export interface ProductRow {
-  id: string; name: string; sku?: string | null; barcode?: string | null; image_url: string | null; stock: number; unit: string | null;
+  id: string; name: string; sku?: string | null; barcode?: string | null; image_url: string | null; stock: number; stock_known: boolean; unit: string | null;
   is_featured: boolean; category_id: string | null; is_customer_visible?: boolean | null;
   product_prices: { price: number }[];
 }
@@ -78,7 +78,8 @@ function ShopHome() {
     queryFn: async () => {
       let query = supabase
         .from("products")
-        .select("id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+        .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+        .eq("stock_known", true)
         .eq("is_active", true)
         .is("deleted_at", null);
       if (catIds) query = query.in("category_id", catIds.length ? catIds : ["00000000-0000-0000-0000-000000000000"]);
