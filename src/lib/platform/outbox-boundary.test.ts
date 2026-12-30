@@ -18,7 +18,7 @@ describe("transactional outbox privilege boundary", () => {
 
   it("requires a server-authenticated staff check before privileged dispatch", () => {
     expect(serverFunctions).toContain(".middleware([requireSupabaseAuth])");
-    expect(serverFunctions).toContain('rpc("is_staff"');
+    expect(serverFunctions).toContain('rpc("is_admin_any"');
     expect(serverFunctions).toContain('if (error || data !== true) throw new Error("forbidden")');
     expect(serverFunctions).toContain('import("./outbox.server")');
   });
