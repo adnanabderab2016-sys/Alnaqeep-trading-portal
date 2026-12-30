@@ -271,8 +271,8 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
  * customer price tiers. Older/custom stock templates may predate these fields;
  * extending them here keeps the MappingReview dropdown consistent.
  *
- * A generic source column named "السعر" is intentionally NOT auto-mapped:
- * the user must choose exactly one tier in the review screen.
+ * A generic source column named "السعر" defaults to the base tier. Only
+ * explicit wholesale/retail source columns map to those customer tiers.
  */
 export function withProductPriceTierColumns(template: TemplateDef): TemplateDef {
   if (template.targetTable !== "products") return template;
@@ -362,9 +362,7 @@ export function mapGenericPriceHeadersToBase(
       !GENERIC_BASE_PRICE_HEADERS.has(normalizeKey(header)),
   )?.[0];
 
-  const selectedGeneric = genericHeaders.find((header) =>
-    Object.prototype.hasOwnProperty.call(next, header),
-  );
+  const selectedGeneric = genericHeaders[0];
   if (!selectedGeneric || explicitBaseHeader) {
     for (const header of genericHeaders) {
       if (next[header] !== "price_wholesale_wholesale") delete next[header];
