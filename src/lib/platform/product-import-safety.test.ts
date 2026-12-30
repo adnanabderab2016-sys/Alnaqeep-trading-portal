@@ -13,10 +13,7 @@ const completeCommercialRow = {
 
 describe("product import publication safety", () => {
   it("stages a new catalog-only product as inactive and hidden with unknown stock", () => {
-    const result = stageUnsafeNewProducts(
-      [{ sku: "NEW-1", name: "قمح", unit: "كيس" }],
-      new Set(),
-    );
+    const result = stageUnsafeNewProducts([{ sku: "NEW-1", name: "قمح", unit: "كيس" }], new Set());
 
     expect(result.stagedSkus).toEqual(["NEW-1"]);
     expect(result.rows[0]).toMatchObject({
@@ -45,10 +42,7 @@ describe("product import publication safety", () => {
   });
 
   it("marks stock as known when a non-negative quantity is explicitly supplied", () => {
-    const result = stageUnsafeNewProducts(
-      [{ sku: "NEW-2", stock: 0 }],
-      new Set(),
-    );
+    const result = stageUnsafeNewProducts([{ sku: "NEW-2", stock: 0 }], new Set());
 
     expect(result.stockKnownCount).toBe(1);
     expect(result.rows[0]).toMatchObject({
