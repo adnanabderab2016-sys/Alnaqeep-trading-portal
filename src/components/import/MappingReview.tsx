@@ -56,7 +56,8 @@ export function MappingReview({
         </span>
         {missing.length > 0 && (
           <span className="inline-flex items-center gap-1 text-destructive font-bold">
-            <AlertTriangle className="w-3.5 h-3.5" /> حقول إلزامية ناقصة: {missing.map((m) => m.label).join("، ")}
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>حقول إلزامية ناقصة: {missing.map((m) => m.label).join("، ")}</span>
           </span>
         )}
       </div>
@@ -99,16 +100,13 @@ export function MappingReview({
                   <td className="p-2 whitespace-nowrap">
                     {current ? (
                       <span
-                        className={
-                          "inline-flex items-center gap-1 font-bold " +
-                          (
-                            pct >= 90
-                              ? "text-emerald-700"
-                              : pct >= 75
-                                ? "text-amber-600"
-                                : "text-muted-foreground"
-                          )
-                        }
+                        className={`inline-flex items-center gap-1 font-bold ${
+                          pct >= 90
+                            ? "text-emerald-700"
+                            : pct >= 75
+                              ? "text-amber-600"
+                              : "text-muted-foreground"
+                        }`}
                       >
                         <Sparkles className="w-3 h-3" />
                         {pct}% · {m.source ? SOURCE_LABEL[m.source] : "يدوي"}
@@ -126,8 +124,9 @@ export function MappingReview({
 
       {plan.fields.some((field) => field.field.startsWith("price_")) && (
         <p className="text-[11px] text-amber-700">
-          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة: السعر الأساسي أو سعر الجملة
-          أو سعر التجزئة. لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
+          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة.
+          اختر السعر الأساسي أو سعر الجملة أو سعر التجزئة.
+          لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
         </p>
       )}
       <p className="text-[11px] text-muted-foreground">
