@@ -35,6 +35,12 @@ import { checkRateLimit, inspectFile, type SecurityIssue } from "./security";
 import { sha256File } from "./resumable-upload";
 import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
 import { stageUnsafeNewProducts } from "./product-import-safety";
+import {
+  assertImportJobFullyWritten,
+  buildProductPriceInputs,
+  resolveProductPriceInputs,
+  verifyProductPricesPersisted,
+} from "./product-prices";
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
@@ -143,7 +149,7 @@ export function buildMappingPlan(
     missingRequired: template.columns.filter((c) => c.required && !used.has(c.field)).map((c) => c.field),
     fields: template.columns.map((c) => ({
       field: c.field,
-      label: officialLabel(c.field) || c.label,
+      label: c.label || officialLabel(c.field) || c.field,
       required: !!c.required,
     })),
   };
@@ -295,6 +301,18 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   // ---- استيراد مركّب للأصناف: التصنيفات ثم الأصناف ثم الأسعار (مسار موحّد واحد)
   const targetTable = sandbox.template.targetTable;
   const isProducts = targetTable === "products";
+  let productPriceInputs: ReturnType<typeof buildProductPriceInputs> = [];
+  if (isProducts) {
+    try {
+      // Reject ambiguous/malformed prices before any catalog row is written.
+      productPriceInputs = buildProductPriceInputs(sandbox.rows);
+    } catch (error) {
+      throw new ImportPlatformError(
+        "invalid_product_price",
+        error instanceof Error ? error.message : "قيمة سعر غير صالحة؛ لم يتم اعتماد الاستيراد.",
+      );
+    }
+  }
   let rowsToWrite = sandbox.rows as Record<string, any>[];
   if (targetTable === "ai_stock_snapshot") {
     const missingQuantity = rowsToWrite.some((row) => {
@@ -458,64 +476,53 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       });
 
 
-      // أسعار الفئات الثلاث تُكتب عبر نفس المحرك بعد حفظ الأصناف المخفية.
-      if (isProducts && !dryRun) {
-        const TIERS: Record<string, string> = {
-          price_wholesale_wholesale: "wholesale_wholesale",
-          price_wholesale: "wholesale",
-          price_retail: "retail",
-        };
-        const priced = (sandbox.rows as Record<string, any>[]).filter((r) =>
-          Object.keys(TIERS).some((k) => r[k] != null && r[k] !== ""),
+      // Persist only the tier explicitly selected in the mapping screen.
+      // A generic "السعر" column is never copied into every customer tier.
+      if (isProducts && !dryRun && productPriceInputs.length) {
+        const skuValues = Array.from(
+          new Set(productPriceInputs.map((row) => row.sku)),
         );
-        if (priced.length) {
-          const skuValues = Array.from(
-            new Set(priced.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
-          );
-          const skuToId = new Map<string, string>();
-          for (let offset = 0; offset < skuValues.length; offset += 100) {
-            const batch = skuValues.slice(offset, offset + 100);
-            const { data: prods, error: productLookupError } = await supabase
-              .from("products")
-              .select("id, sku")
-              .in("sku", batch)
-              .is("deleted_at", null);
-            if (productLookupError) {
-              throw new ImportPlatformError(
-                "product_price_lookup_failed",
-                "تعذر ربط أسعار البيع بالأصناف المحفوظة.",
-              );
-            }
-            for (const product of prods ?? []) {
-              if (product.sku) skuToId.set(String(product.sku), product.id);
-            }
+        const skuToId = new Map<string, string>();
+        for (let offset = 0; offset < skuValues.length; offset += 100) {
+          const batch = skuValues.slice(offset, offset + 100);
+          const { data: prods, error: productLookupError } = await supabase
+            .from("products")
+            .select("id, sku")
+            .in("sku", batch)
+            .is("deleted_at", null);
+          if (productLookupError) {
+            throw new ImportPlatformError(
+              "product_price_lookup_failed",
+              "تعذر ربط أسعار البيع بالأصناف المحفوظة.",
+            );
           }
-
-          const priceRows: Record<string, any>[] = [];
-          for (const row of priced) {
-            const productId = skuToId.get(String(row.sku ?? "").trim());
-            if (!productId) continue;
-            for (const [column, tier] of Object.entries(TIERS)) {
-              const value = row[column];
-              if (value == null || value === "") continue;
-              const price = Number(value);
-              if (Number.isFinite(price) && price > 0) {
-                priceRows.push({ product_id: productId, tier, price });
-              }
-            }
-          }
-
-          if (priceRows.length) {
-            await runImportJob({
-              client: supabase,
-              table: "product_prices",
-              rows: priceRows,
-              userId: userId ?? null,
-              source,
-              notes: `أسعار الفئات من ${parsed.fileName}`,
-            });
+          for (const product of prods ?? []) {
+            if (product.sku) skuToId.set(String(product.sku).trim(), product.id);
           }
         }
+
+        let priceRows;
+        try {
+          priceRows = resolveProductPriceInputs(productPriceInputs, skuToId);
+        } catch (error) {
+          throw new ImportPlatformError(
+            "product_price_lookup_incomplete",
+            error instanceof Error ? error.message : "تعذر مطابقة كل أسعار البيع بالأصناف.",
+          );
+        }
+
+        const priceResult = await runImportJob({
+          client: supabase,
+          table: "product_prices",
+          rows: priceRows,
+          userId: userId ?? null,
+          source,
+          notes: `أسعار الفئات المعتمدة من ${parsed.fileName}`,
+          strict: true,
+        });
+        assertImportJobFullyWritten(priceResult, priceRows.length, "اعتماد أسعار الأصناف");
+        await verifyProductPricesPersisted(supabase, priceRows);
+      }
 
         // Verify the persisted database state, not the spreadsheet preview, before
         // publishing any new product. Each SKU remains hidden unless all three

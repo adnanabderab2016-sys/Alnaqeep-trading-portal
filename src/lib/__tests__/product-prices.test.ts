@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   assertImportJobFullyWritten,
   assertProductPricesPersisted,
+  buildProductPriceInputs,
+  resolveProductPriceInputs,
   type ProductPriceRow,
 } from "@/lib/platform/product-prices";
 import type { ImportJobResult } from "@/lib/import-upsert";
@@ -25,6 +27,39 @@ const prices: ProductPriceRow[] = [
 ];
 
 describe("product price persistence guards", () => {
+  it("turns a mapped 11,400 source value into one explicit wholesale tier", () => {
+    const inputs = buildProductPriceInputs([
+      { sku: "A-114", price_wholesale: 11400 },
+    ]);
+    expect(inputs).toEqual([{ sku: "A-114", tier: "wholesale", price: 11400 }]);
+    expect(resolveProductPriceInputs(inputs, new Map([["A-114", "product-114"]]))).toEqual([
+      { product_id: "product-114", tier: "wholesale", price: 11400 },
+    ]);
+  });
+
+  it("does not duplicate one generic price across other customer tiers", () => {
+    const inputs = buildProductPriceInputs([
+      { sku: "A-114", price_wholesale_wholesale: 11400 },
+    ]);
+    expect(inputs).toHaveLength(1);
+    expect(inputs[0]?.tier).toBe("wholesale_wholesale");
+  });
+
+  it("rejects invalid prices before the catalog write can begin", () => {
+    expect(() => buildProductPriceInputs([
+      { sku: "A-114", price_wholesale: 0 },
+    ])).toThrow(/أكبر من صفر/);
+    expect(() => buildProductPriceInputs([
+      { sku: "A-114", price_retail: "غير رقمي" },
+    ])).toThrow(/أكبر من صفر/);
+  });
+
+  it("rejects a price row whose saved product id cannot be resolved", () => {
+    const inputs = buildProductPriceInputs([
+      { sku: "MISSING", price_retail: 12000 },
+    ]);
+    expect(() => resolveProductPriceInputs(inputs, new Map())).toThrow(/لم يُعثر على الصنف/);
+  });
   it("accepts a complete import result", () => {
     expect(() => assertImportJobFullyWritten(baseResult, 3, "حفظ الأسعار")).not.toThrow();
   });

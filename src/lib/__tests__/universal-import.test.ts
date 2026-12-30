@@ -11,9 +11,32 @@ import {
   coerceValue,
 } from "@/lib/platform/fields";
 import { aoaToTable } from "@/lib/platform/readers";
-import { BUILTIN_TEMPLATES, mapHeaders } from "@/lib/platform/templates";
+import { BUILTIN_TEMPLATES, mapHeaders, applyTemplate } from "@/lib/platform/templates";
 
 describe("قاموس الحقول الرسمي", () => {
+  it("يوفر قالب أرصدة المخزون خيارات ربط واضحة لفئات السعر", () => {
+    const stock = BUILTIN_TEMPLATES.find((t) => t.key === "onyx.stock")!;
+    const fields = stock.columns.map((column) => column.field);
+    expect(stock.version).toBe(4);
+    expect(fields).toContain("price_wholesale_wholesale");
+    expect(fields).toContain("price_wholesale");
+    expect(fields).toContain("price_retail");
+
+    const headers = ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"];
+    const { map, unmatched } = mapHeaders(stock, headers);
+    expect(map["رقم الصنف"]).toBe("sku");
+    expect(map["الرصيد"]).toBe("stock");
+    expect(map["السعر"]).toBeUndefined();
+    expect(unmatched).toContain("السعر");
+
+    const mapped = applyTemplate(
+      stock,
+      { "رقم الصنف": "A-114", "السعر": "١١٤٠٠" },
+      { "رقم الصنف": "sku", "السعر": "price_wholesale" },
+    );
+    expect(mapped.price_wholesale).toBe(11400);
+  });
+
   it("لا توجد معرّفات مكررة", () => {
     const ids = FIELD_DICTIONARY.map((f) => f.field);
     expect(new Set(ids).size).toBe(ids.length);

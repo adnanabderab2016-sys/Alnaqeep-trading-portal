@@ -116,6 +116,12 @@ export function MappingReview({
         </table>
       </div>
 
+      {plan.fields.some((field) => field.field.startsWith("price_")) && (
+        <p className="text-[11px] text-amber-700">
+          عند وجود عمود عام باسم «السعر»، اربطه بفئة البيع الصحيحة: السعر الأساسي أو سعر الجملة أو سعر التجزئة.
+          لا يوزّع النظام قيمة واحدة على بقية الفئات تلقائيًا.
+        </p>
+      )}
       <p className="text-[11px] text-muted-foreground">
         يعتمد النظام أسماء الحقول الرسمية فقط ({plan.fields.slice(0, 4).map((f) => officialLabel(f.field)).join("، ")}…)
         بغض النظر عن مسميات الأعمدة في ملف المصدر. أي تعديل يدوي هنا يُحفظ ويُطبَّق تلقائيًا في الاستيرادات القادمة.

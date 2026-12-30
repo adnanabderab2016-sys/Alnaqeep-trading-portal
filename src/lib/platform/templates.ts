@@ -90,8 +90,8 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
   {
     // إضافة صنف جديد أو تحديث رصيده؛ يمنع الحقول الناقصة التي تُنتج وحدة/رصيدًا افتراضيًا.
     key: "onyx.stock",
-    version: 3,
-    name: "قالب أرصدة المخزون",
+    version: 4,
+    name: "قالب أرصدة المخزون والتسعيرات",
     description:
       "إضافة الأصناف الجديدة أو تحديث القائمة بمفتاح رقم الصنف، مع إلزام الاسم والوحدة والرصيد.",
     erpSource: "generic",
@@ -112,6 +112,24 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
           required: true,
           kind: "number",
         },
+      ),
+      col(
+        "price_wholesale_wholesale",
+        "السعر — الأساسي",
+        ["السعر الأساسي", "سعر الأساس", "جملة الجملة", "base price", "basic price"],
+        { kind: "number" },
+      ),
+      col(
+        "price_wholesale",
+        "السعر — الجملة",
+        ["سعر الجملة", "سعر الموزع", "الجملة", "wholesale price", "distributor price"],
+        { kind: "number" },
+      ),
+      col(
+        "price_retail",
+        "السعر — التجزئة",
+        ["سعر التجزئة", "سعر المستهلك", "قطاعي", "retail price", "consumer price"],
+        { kind: "number" },
       ),
     ],
   },
@@ -284,8 +302,8 @@ export function applyTemplate(
     const def = template.columns.find((c) => c.field === field);
     const v = row[h];
     if (def?.kind === "number" && v !== "" && v != null) {
-      const n = Number(String(v).replace(/,/g, ""));
-      out[field] = Number.isFinite(n) ? n : null;
+      const n = coerceValue(field, v);
+      out[field] = typeof n === "number" && Number.isFinite(n) ? n : null;
       continue;
     }
     const coerced = def?.kind ? v : coerceValue(field, v);
@@ -424,8 +442,10 @@ export const templatesRepo = {
     const out = [...BUILTIN_TEMPLATES];
     for (const t of latest.values()) {
       const i = out.findIndex((b) => b.key === t.key);
-      if (i >= 0) out[i] = t;
-      else out.push(t);
+      if (i >= 0) {
+        // A stale stored copy must not hide a newer built-in template version.
+        if (t.version >= out[i]!.version) out[i] = t;
+      } else out.push(t);
     }
     return out;
   },

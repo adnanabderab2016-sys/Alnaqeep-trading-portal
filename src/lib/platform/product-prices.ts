@@ -2,12 +2,75 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tier } from "@/hooks/use-auth";
 import type { Database } from "@/integrations/supabase/types";
 import type { ImportJobResult } from "@/lib/import-upsert";
+import { coerceValue } from "./fields";
 
 export type ProductPriceRow = {
   product_id: string;
   tier: Tier;
   price: number;
 };
+
+export type ProductPriceInput = {
+  sku: string;
+  tier: Tier;
+  price: number;
+};
+
+const PRICE_SOURCE_FIELDS: ReadonlyArray<{
+  field: string;
+  tier: Tier;
+  label: string;
+}> = [
+  { field: "price_wholesale_wholesale", tier: "wholesale_wholesale", label: "السعر الأساسي" },
+  { field: "price_wholesale", tier: "wholesale", label: "سعر الجملة" },
+  { field: "price_retail", tier: "retail", label: "سعر التجزئة" },
+];
+
+/**
+ * Extract only explicitly mapped tier prices. A single generic source price
+ * must be assigned to one of the three tier fields in the mapping screen.
+ */
+export function buildProductPriceInputs(
+  rows: readonly Record<string, unknown>[],
+): ProductPriceInput[] {
+  const inputs: ProductPriceInput[] = [];
+
+  for (const row of rows) {
+    for (const source of PRICE_SOURCE_FIELDS) {
+      const raw = row[source.field];
+      if (raw === null || raw === undefined || raw === "") continue;
+
+      const sku = String(row.sku ?? "").trim();
+      if (!sku) {
+        throw new Error(`لا يمكن اعتماد ${source.label} بدون رقم صنف مطابق.`);
+      }
+
+      const coerced = coerceValue(source.field, raw);
+      const price = typeof coerced === "number" ? coerced : Number(coerced);
+      if (!Number.isFinite(price) || price <= 0) {
+        throw new Error(`قيمة ${source.label} للصنف ${sku} غير صالحة؛ يجب أن تكون أكبر من صفر.`);
+      }
+
+      inputs.push({ sku, tier: source.tier, price });
+    }
+  }
+
+  return inputs;
+}
+
+/** Resolve each explicit SKU/tier price to the saved product id; never drop silently. */
+export function resolveProductPriceInputs(
+  inputs: readonly ProductPriceInput[],
+  productIdsBySku: ReadonlyMap<string, string>,
+): ProductPriceRow[] {
+  return inputs.map((input) => {
+    const productId = productIdsBySku.get(input.sku);
+    if (!productId) {
+      throw new Error(`لم يُعثر على الصنف ${input.sku} لحفظ ${input.tier}؛ أُوقف اعتماد الأسعار.`);
+    }
+    return { product_id: productId, tier: input.tier, price: input.price };
+  });
+}
 
 /**
  * A bulk import can finish its job record while individual rows failed.
