@@ -678,7 +678,13 @@ export function validateProductCategoryPlan(
     }
     const digits = skuDigits(assignment.sku);
     if (!digits || !digits.startsWith(node.skuPrefix)) {
-      errors.push("رمز الصنف " + assignment.sku + " لا يطابق بادئة التصنيف " + node.skuPrefix + ".");
+      errors.push(
+        "رمز الصنف " +
+          assignment.sku +
+          " لا يطابق بادئة التصنيف " +
+          node.skuPrefix +
+          ".",
+      );
     }
     if (node.parentKey) {
       const parent = byKey.get(node.parentKey);
