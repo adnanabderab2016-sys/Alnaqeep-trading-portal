@@ -171,3 +171,14 @@
 - Vercel project is still `live=false`; latest verified Preview remains an earlier code SHA `8527a1a`, not the current Onyx-fix HEAD. New build is rate-limited on the free plan. No paid upgrade or Production promotion.
 - Do NOT retry `الاصناف .xlsx` yet: it has no verified physical stock balance and no real customer-tier sale prices. Products must remain hidden drafts until required business facts exist. No fabricated prices/stock were inserted.
 - Remaining release gates: repo-wide lint debt; deploy a Preview for current SHA when free build budget allows; authenticated owner/admin/customer browser and tenant A/B authorization evidence; Recovery Drill; leaked-password protection and function-by-function SECURITY DEFINER review; source data for stock and customer sale tiers. Do not mark production-ready until these are evidenced.
+
+
+## استئناف 2026-12-30 — حالة الإصلاح الأخيرة
+
+- المستودع الوحيد: `adnanabderab2016-sys/Alnaqeep-trading-portal`. PR #2 مفتوح وغير مدمج؛ `main` لم يتغير.
+- SHA التطبيق الحالي محل التحقق: `ce555fe9b03de29edc5eec978cf408ccbec4041d`. تم إصلاح `any` في قارئ التحقق من الأسعار باستخدام `SupabaseClient<Database>`.
+- اختبار PostgreSQL 17.12 للاستيراد على SHA التطبيق: SUCCESS (`52663786702`). CI العام أعيد تشغيله على SHA التطبيق وما زال IN_PROGRESS عند آخر قراءة؛ لا تُعامل TypeScript/الاختبارات/Lint/Build كنجاح قبل اكتمال التشغيل.
+- Vercel Preview على SHA التطبيق: READY — `https://alnaqeep-trading-portal-k3nk9xje3-aghbari-technologies1.vercel.app`. لا يزال Preview وليس Production.
+- النطاق المجاني الثابت `alnaqeep-trading-portal.vercel.app` موثق ومتحقق داخل Vercel، لكنه ما زال يشير إلى Preview أقدم؛ لا تعِد توجيهه قبل إكمال الاختبارات والقبول الأمني.
+- تحذير Chrome الأحمر لم يثبت زواله. افحص النطاق في Google Safe Browsing Transparency Report وSearch Console Security Issues، ولا تدخل بيانات المالك/OTP أثناء ظهور التحذير. لا تستخدم `alamri.app`؛ ليس نطاق المستخدم.
+- لا Production، لا دمج، لا تغيير نطاق، لا ترقية مدفوعة، ولا بيانات تجارية وهمية. التفاصيل والأدلة في `docs/checkpoints/security-supabase-definer-execution.md`.
