@@ -229,11 +229,7 @@ export function previewPricing(
  * Base is evaluated first; the resulting canonical base feeds wholesale,
  * then retail. Only changed, unlocked values advance the cascade.
  */
-const PRICING_CASCADE_ORDER: readonly Tier[] = [
-  "wholesale_wholesale",
-  "wholesale",
-  "retail",
-];
+const PRICING_CASCADE_ORDER: readonly Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
 
 export function previewPricingCascade(
   rules: readonly PricingRule[],
