@@ -83,7 +83,14 @@ export function buildQualityReport(input: QualityInput): DataQualityReport {
   if (duplicates) notes.push(`${duplicates} صف مكرر داخل الملف تمت معالجته حسب سياسة التكرار.`);
   if (missingKeyValues) notes.push(`${missingKeyValues} صف بدون قيمة مفتاح كاملة.`);
   const weak = columns.filter((c) => c.fillRate < 0.5 && c.column !== "");
-  if (weak.length) notes.push(`أعمدة منخفضة التعبئة: ${weak.slice(0, 6).map((c) => c.column).join("، ")}`);
+  if (weak.length) {
+    notes.push(
+      `أعمدة منخفضة التعبئة: ${weak
+        .slice(0, 6)
+        .map((c) => c.column)
+        .join("، ")}`,
+    );
+  }
 
   const total = Math.max(rows.length, 1);
   const validityScore = valid.length / total;
