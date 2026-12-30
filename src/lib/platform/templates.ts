@@ -86,11 +86,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
       col("description", "الوصف", ["description", "الوصف"]),
-      col(
-        "unit",
-        "الوحدة",
-        ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"],
-      ),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
