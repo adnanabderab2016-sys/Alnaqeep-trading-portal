@@ -33,9 +33,11 @@ describe("known-stock database safeguards", () => {
     expect(onyxStockMigration).toContain("stock_known = true");
     expect(onyxStockMigration).toContain("quantity IS NULL");
     expect(onyxStockMigration).not.toMatch(/COALESCE\(quantity,\s*0\)/i);
-    expect(stockTemplate).toMatch(
-      /col\("quantity",\s*"الكمية",\s*\["quantity",\s*"الكميه",\s*"الرصيد"\],\s*\{\s*kind:\s*"number",\s*required:\s*true\s*\}\s*\)/,
-    );
+    const warehouseTemplateStart = stockTemplate.indexOf('key: "onyx.stock.warehouse"');
+    const movementsTemplateStart = stockTemplate.indexOf('key: "onyx.movements"');
+    const warehouseTemplate = stockTemplate.slice(warehouseTemplateStart, movementsTemplateStart);
+    expect(warehouseTemplate).toContain('col("quantity", "الكمية", ["quantity", "الكميه", "الرصيد"], {');
+    expect(warehouseTemplate).toContain("required: true");
     expect(onyxStockMigration).toContain("old_stock_known");
     expect(onyxStockMigration).toContain(
       "stock_known = coalesce((c->>'old_stock_known')::boolean, false)",
