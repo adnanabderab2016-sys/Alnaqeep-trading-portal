@@ -106,3 +106,12 @@
 - النطاق المجاني `alnaqeep-trading-portal.vercel.app` موجود وموثّق Verified ضمن المشروع، لكن `live=false` ولا يُعتبر عنوان Production منشوراً.
 - تحقق HTTP للمسارات العامة لم يكتمل في هذه الجلسة: بيئة التنفيذ لم تستطع حل DNS لمضيف Vercel (`curl: Could not resolve host`). لا تسجّل HTTP 200 أو قبول متصفح دون فحص فعلي لاحق.
 - GitHub Actions run `52657050630` على docs HEAD `bb26e009c10ac1917d1b3734f08741442456552b` بقي PENDING ولم يُنشئ Job عند آخر قراءة. لا توجد نتيجة CI نهائية على HEAD الوثائقي؛ آخر كود SHA يبقى `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3`.
+
+ 
+## Atomic import cancellation race fix — 2026-12-30
+
+- Latest base PR head: `ac7ff378226a390f327db008f11a44aa5f689d7c`; this source patch remains on the review branch.
+- Updated the import UPSERT migration so every authenticated chunk locks the owning `import_jobs` row, verifies the table lock belongs to the caller, and refuses to write after cancellation.
+- The same UPSERT transaction now commits inserted/updated counters and a nonzero progress marker before releasing the job-row lock. The cancellation RPC locks that same row; therefore an in-flight chunk completes and becomes non-cancellable, or cancellation commits first and a later chunk is rejected. This closes the old gap between chunk commit and the browser's subsequent progress update.
+- Added regression coverage for the serialization and atomic progress behavior. The test is included in CI focused checks.
+- These are migration/source changes only. No live Supabase migration, lock cleanup, or business-data write was executed. CI and isolated PostgreSQL validation remain required.

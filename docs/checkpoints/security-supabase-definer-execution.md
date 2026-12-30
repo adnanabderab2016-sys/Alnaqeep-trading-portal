@@ -340,3 +340,12 @@ No Production deployment, PR merge, production database write, invented price/st
 - Attempted public HTTP probes for `/`, `/auth`, `/admin/data-center`, and `/shop` could not resolve the Vercel hostname from the execution environment (`curl: Could not resolve host`). Therefore no HTTP 200 or authenticated browser acceptance is claimed.
 - GitHub Actions run `52657050630` for docs HEAD `bb26e009c10ac1917d1b3734f08741442456552b` was PENDING with zero jobs at last read. Previous code-head run on `c6b5ee3` was cancelled by a newer commit; no completed full CI exists for current branch HEAD.
 - This is a verification/environment blocker only: no DNS retry, paid service, Production alias, project environment mutation, database write, or auth attempt was made.
+
+ 
+## Atomic import cancellation race fix — 2026-12-30
+
+- Latest base PR head: `ac7ff378226a390f327db008f11a44aa5f689d7c`; this source patch remains on the review branch.
+- Updated the import UPSERT migration so every authenticated chunk locks the owning `import_jobs` row, verifies the table lock belongs to the caller, and refuses to write after cancellation.
+- The same UPSERT transaction now commits inserted/updated counters and a nonzero progress marker before releasing the job-row lock. The cancellation RPC locks that same row; therefore an in-flight chunk completes and becomes non-cancellable, or cancellation commits first and a later chunk is rejected. This closes the old gap between chunk commit and the browser's subsequent progress update.
+- Added regression coverage for the serialization and atomic progress behavior. The test is included in CI focused checks.
+- These are migration/source changes only. No live Supabase migration, lock cleanup, or business-data write was executed. CI and isolated PostgreSQL validation remain required.
