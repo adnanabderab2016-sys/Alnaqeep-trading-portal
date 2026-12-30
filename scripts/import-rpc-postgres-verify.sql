@@ -41,6 +41,20 @@ BEGIN
     '11111111-1111-4111-8111-111111111111'
   );
 
+  INSERT INTO public.import_snapshots(
+    job_id, table_name, rows_backed_up, payload, organization_id
+  ) VALUES (
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
+    'categories',
+    0,
+    jsonb_build_object(
+      'key_cols', jsonb_build_array('sku'),
+      'keys', jsonb_build_array(jsonb_build_object('sku', 'SAFE-NEW')),
+      'existing', '[]'::jsonb
+    ),
+    'default'
+  );
+
   _result := public.import_cancel_stale_empty_job(
     'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   );
