@@ -8,10 +8,7 @@ const migration = readFileSync(
   ),
   "utf8",
 );
-const screen = readFileSync(
-  new URL("../../routes/admin.import-logs.tsx", import.meta.url),
-  "utf8",
-);
+const screen = readFileSync(new URL("../../routes/admin.import-logs.tsx", import.meta.url), "utf8");
 
 describe("safe stale import cancellation", () => {
   it("requires an authenticated import administrator in the active organization", () => {
