@@ -12,6 +12,7 @@ import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { QuickActions } from "@/components/admin/QuickActions";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useOutboxWorker } from "@/lib/platform/use-outbox-worker";
+import { claimAdminOrderNotification, readAdminOrderInsert } from "@/lib/admin-order-events";
 
 
 
@@ -100,19 +101,32 @@ function AdminLayout() {
     { event: "INSERT", table: "orders" },
     { table: "notifications" },
   ], (payload) => {
-    const row = (payload as { table?: string; new?: Record<string, unknown> } | undefined)?.new;
-    const table = (payload as { table?: string } | undefined)?.table;
-    if (table === "notifications") {
+    const event = payload as { table?: string; source?: string } | null | undefined;
+    if (event?.table === "notifications") {
       qc.invalidateQueries({ queryKey: ["admin-unread"] });
       return;
     }
-    const code = (row?.["order_code"] as string) || "#" + String(row?.["order_number"] ?? "");
+    const order = readAdminOrderInsert(payload);
+    if (!order) {
+      if (!payload || event?.source === "polling") {
+        qc.invalidateQueries({ queryKey: ["admin-unread"] });
+        qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
+        qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      }
+      return;
+    }
+    if (!claimAdminOrderNotification(order.id)) {
+      qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      return;
+    }
+    const code = order.code || (order.number ? `#${order.number}` : "طلب جديد");
     toast.success(`طلب جديد ${code}`);
     playBeep();
     showDesktopNotification(
       "طلب جديد",
       `وصل طلب جديد ${code} — اضغط لعرض التفاصيل`,
-      () => { window.location.href = `/admin/order/${row?.["id"]}`; },
+      () => { window.location.href = `/admin/order/${order.id}`; },
     );
     qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
     qc.invalidateQueries({ queryKey: ["admin-orders"] });

@@ -90,10 +90,10 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
   {
     // إضافة صنف جديد أو تحديث رصيده؛ يمنع الحقول الناقصة التي تُنتج وحدة/رصيدًا افتراضيًا.
     key: "onyx.stock",
-    version: 4,
-    name: "قالب أرصدة المخزون والتسعيرات",
+    version: 5,
+    name: "قالب تحديث أرصدة المخزون والتسعيرات",
     description:
-      "إضافة الأصناف أو تحديث أرصدتها، مع ربط اختياري لسعر الفئة الأساسية أو الجملة أو التجزئة.",
+      "تحديث أرصدة أصناف موجودة فقط؛ لا ينشئ أصنافًا جديدة، مع ربط اختياري لأسعار الفئات.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -436,6 +436,28 @@ export function columnLabel(template: TemplateDef, field: string): string {
   return officialLabel(field) || template.columns.find((c) => c.field === field)?.label || field;
 }
 
+/** قواعد دلالية تمنع توجيه ملف الأصناف إلى قالب رصيد/حركة/مستودع بالخطأ. */
+function hasAnyHeader(headers: readonly string[], aliases: readonly string[]): boolean {
+  const accepted = new Set(aliases.map(normalizeHeader));
+  return headers.some((header) => accepted.has(normalizeHeader(header)));
+}
+const STOCK_BALANCE_HEADERS = [
+  "الرصيد", "الكمية", "الكميه", "كمية المخزون", "رصيد المخزون",
+  "الرصيد الحالي", "الرصيد المتوفر", "الكمية المتوفرة", "الكمية المتاحة",
+  "quantity", "qty", "stock", "balance",
+];
+const MOVEMENT_DATE_HEADERS = ["تاريخ الحركة", "تاريخالحركة", "movement date", "movementdate"];
+const MOVEMENT_TYPE_HEADERS = ["نوع الحركة", "نوعالحركة", "نوعالحركه", "movement type", "movementtype"];
+const WAREHOUSE_HEADERS = ["المخزن", "المستودع", "warehouse", "storehouse"];
+function isSemanticallyCompatibleImportTemplate(template: TemplateDef, headers: readonly string[]): boolean {
+  if (template.key === "onyx.stock") return hasAnyHeader(headers, STOCK_BALANCE_HEADERS);
+  if (template.key === "onyx.movements") {
+    return hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS);
+  }
+  if (template.key === "onyx.stock.warehouse") return hasAnyHeader(headers, WAREHOUSE_HEADERS);
+  return true;
+}
+
 /** اختيار أفضل قالب مطابق لعناوين الملف. */
 export function detectTemplate(
   templates: readonly TemplateDef[],
@@ -445,6 +467,7 @@ export function detectTemplate(
   let best: { template: TemplateDef; score: number } | null = null;
   for (const t of templates) {
     if (t.status !== "active" || t.kind !== "import") continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers)) continue;
     const { map, missingRequired } = mapHeaders(t, headers, learned);
     if (missingRequired.length) continue;
     const score = Object.keys(map).length / Math.max(t.columns.length, 1);
@@ -465,6 +488,7 @@ export function buildAutoTemplate(
   let best: { template: TemplateDef; matched: number } | null = null;
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers)) continue;
     const { map } = mapHeaders(t, headers, learned);
     const matched = new Set(Object.values(map)).size;
     if (matched === 0) continue;

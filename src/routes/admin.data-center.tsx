@@ -28,7 +28,7 @@ import { DQS_LABELS } from "@/lib/platform/dqs";
 import type { DuplicateAction } from "@/lib/platform/import-gate.functions";
 import { useSystemConfig, DUPLICATE_POLICY_LABELS, duplicatePolicyFor, type DuplicatePolicy } from "@/lib/config/system-config";
 import {
-  parseImportFile, validateImport, applyImport, loadTemplates, buildMappingPlan, learnedFor,
+  parseImportFile, validateImport, applyImport, canProceedWithImport, loadTemplates, buildMappingPlan, learnedFor,
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
@@ -149,11 +149,13 @@ function ImportTab() {
     || (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
-    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setCategoryPlan(null); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read");
+    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setCategoryPlan(null); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read"); setHumanApproved(false); setTemplateKey("");
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const onPick = async (f: File) => {
+    setHumanApproved(false);
+    setTemplateKey("");
     setBusy(true);
     setPhase("read");
     try {
@@ -174,8 +176,7 @@ function ImportTab() {
         setUpload("تعذّر الرفع القابل للاستئناف — سيُعالج الملف محليًا.");
       }
       setFile(f); setParsed(p); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setCategoryPlan(null);
-      const t = (templateKey ? templates.find((x) => x.key === templateKey) : undefined)
-        ?? detectTemplate(templates, p.headers)?.template
+      const t = detectTemplate(templates, p.headers)?.template
         ?? buildAutoTemplate(templates, p.headers) ?? undefined;
       if (t) {
         setPhase("map");
@@ -194,6 +195,7 @@ function ImportTab() {
 
   const validate = async () => {
     if (!parsed) return;
+    setHumanApproved(false);
     setBusy(true);
     setPhase("validate");
     setCategoryPlan(null);
@@ -299,6 +301,7 @@ function ImportTab() {
   const effective = templateKey
     ? templates.find((t) => t.key === templateKey)
     : undefined;
+  const stockPreviewBlocked = sandbox?.template.key === "onyx.stock" && (!preview || preview.inserts > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -336,6 +339,7 @@ function ImportTab() {
               setSandbox(null);
               setPreview(null);
               setCategoryPlan(null);
+              setHumanApproved(false);
               if (!parsed) return;
 
               const nextTemplate = nextKey
@@ -366,7 +370,7 @@ function ImportTab() {
 
           <label className="text-xs font-bold mt-3 block">سياسة التكرار</label>
           <select
-            value={policy} onChange={(e) => { setPolicy(e.target.value as DuplicatePolicy); setSandbox(null); }}
+            value={policy} onChange={(e) => { setPolicy(e.target.value as DuplicatePolicy); setSandbox(null); setPreview(null); setCategoryPlan(null); setHumanApproved(false); }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">
@@ -379,7 +383,7 @@ function ImportTab() {
 
           <label className="text-xs font-bold mt-3 block">عند اكتشاف ملف مكرر (SHA-256)</label>
           <select
-            value={dupAction} onChange={(e) => setDupAction(e.target.value as DuplicateAction)}
+            value={dupAction} onChange={(e) => { setDupAction(e.target.value as DuplicateAction); setHumanApproved(false); }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="ignore">تجاهل</option>
@@ -420,7 +424,7 @@ function ImportTab() {
             <MappingReview
               plan={plan}
               value={mapping}
-              onChange={setMapping}
+              onChange={(next) => { setMapping(next); setHumanApproved(false); }}
               sampleRow={parsed?.rows[0]}
             />
           </Card>
@@ -472,6 +476,11 @@ function ImportTab() {
               ) : (
                 <p className="text-xs text-muted-foreground">جارٍ تجهيز المعاينة…</p>
               )}
+              {stockPreviewBlocked && (
+                <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. المعاينة غير مكتملة أو تتضمن أصنافًا جديدة؛ أعد اختيار قالب الأصناف أو صحّح أرقام الأصناف قبل الاعتماد.
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
                   disabled={busy || !categoryPlanReady}
@@ -481,7 +490,7 @@ function ImportTab() {
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !sandbox.canApply || !categoryPlanReady}
+                  disabled={busy || !canProceedWithImport(sandbox, humanApproved) || !categoryPlanReady || stockPreviewBlocked}
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >

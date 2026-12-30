@@ -97,6 +97,10 @@ jobs:
           src/lib/__tests__/universal-import.test.ts
           src/lib/__tests__/product-prices.test.ts
           src/lib/stock-status.ts
+          src/lib/platform/templates.test.ts
+          src/lib/platform/sandbox-approval.test.ts
+          src/lib/admin-order-events.ts
+          src/lib/admin-order-events.test.ts
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}

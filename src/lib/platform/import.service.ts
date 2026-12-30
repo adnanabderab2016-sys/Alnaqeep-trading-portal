@@ -34,7 +34,7 @@ import {
 import { checkRateLimit, inspectFile, type SecurityIssue } from "./security";
 import { sha256File } from "./resumable-upload";
 import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
-import { stageUnsafeNewProducts } from "./product-import-safety";
+import { stageUnsafeNewProducts, validateExistingStockImport } from "./product-import-safety";
 import {
   categoryIdentityKey,
   validateProductCategoryPlan,
@@ -49,7 +49,7 @@ import {
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
-import { runSandbox, type SandboxResult } from "./sandbox";
+import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
 import { buildAutoTemplate, detectTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
@@ -275,7 +275,7 @@ export interface ApplyResult {
  */
 export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
-  if (!dryRun && !sandbox.canApply && !(opts.humanApproved && sandbox.dqs.requiresHumanReview && sandbox.blockers.length === 1)) {
+  if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
   }
   if (sandbox.template.targetTable === "products" && opts.productCategoryPlan) {
@@ -406,6 +406,22 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
       for (const product of existingRows ?? []) {
         if (product.sku) existingSkus.add(String(product.sku).trim());
+      }
+    }
+
+    if (sandbox.template.key === "onyx.stock") {
+      const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
+      if (stockCheck.invalidRows > 0) {
+        throw new ImportPlatformError(
+          "stock_balance_required",
+          `ملف أرصدة المخزون يحتوي على ${stockCheck.invalidRows} صفوف بلا رقم صنف أو برصيد مفقود/غير رقمي/سالب؛ لم تُكتب بيانات.`,
+        );
+      }
+      if (stockCheck.unknownSkus.length > 0) {
+        throw new ImportPlatformError(
+          "stock_new_products_blocked",
+          `قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. ${stockCheck.unknownSkus.length} رقم صنف غير موجود؛ استخدم قالب الأصناف أولًا. لم تُكتب بيانات.`,
+        );
       }
     }
 

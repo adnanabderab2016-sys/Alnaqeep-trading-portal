@@ -3,11 +3,11 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtime } from "@/lib/realtime/channel";
 import { formatMoney } from "@/lib/tiers";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { OrderProgress, STATUS_LABEL, STATUS_BADGE, normalizeStatus } from "@/components/OrderProgress";
 import { ChevronLeft, ClipboardList, BellRing, MailOpen, LayoutGrid, ChevronDown, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
-import { playNewOrderChime, soundEnabled, setSoundEnabled } from "@/lib/ux/alert-sound";
+import { getSoundEnabled, setSoundEnabled } from "@/lib/admin-alerts";
 
 
 const TABS = [
@@ -33,10 +33,8 @@ function AdminOrders() {
   const [view, setView] = useState<"list" | "board">("board");
   const [sound, setSound] = useState(true);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
-  const [flash, setFlash] = useState(false);
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => { setSound(soundEnabled()); }, []);
+  useEffect(() => { setSound(getSoundEnabled()); }, []);
 
   const toggleSection = (key: string) => setCollapsed((c) => ({ ...c, [key]: !c[key] }));
 
@@ -48,22 +46,11 @@ function AdminOrders() {
       .order("created_at", { ascending: false })).data ?? [],
   });
 
-  // Realtime: any change in orders reflects instantly
-  // بند 8: اشتراك موحّد عبر مدير القنوات (منع التكرار + تنظيف مضمون).
-  // بند 10: تنبيه صوتي ومرئي فوري عند وصول طلب جديد.
-  useRealtime("admin-orders-live", [{ table: "orders" }], (payload?: any) => {
+  // AdminShell هو المصدر الوحيد لتنبيه INSERT؛ هذه الصفحة تحدّث القوائم فقط.
+  useRealtime("admin-orders-live", [{ table: "orders" }], () => {
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
     qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
-    if (payload?.eventType === "INSERT") {
-      playNewOrderChime();
-      toast.success("وصل طلب جديد الآن", { description: "تم تحديث قائمة الطلبات لحظيًا" });
-      setFlash(true);
-      if (flashTimer.current) clearTimeout(flashTimer.current);
-      flashTimer.current = setTimeout(() => setFlash(false), 4000);
-    }
   }, [qc]);
-
-  useEffect(() => () => { if (flashTimer.current) clearTimeout(flashTimer.current); }, []);
 
 
   // الانتقال المباشر إلى «طلبات اليوم» عند القدوم من تنبيه لوحة التحكم
@@ -361,12 +348,6 @@ function AdminOrders() {
           )}
         </div>
       </div>
-
-      {flash && (
-        <div className="rounded-2xl border border-primary/50 bg-primary/10 px-4 py-3 text-sm font-bold text-primary flex items-center gap-2 animate-pulse">
-          <BellRing className="w-4 h-4" /> وصل طلب جديد الآن
-        </div>
-      )}
 
 
       {view === "board" ? renderBoard() : (

@@ -37,7 +37,18 @@ export interface SandboxResult {
   /** قرار بوابة درجة الجودة */
   dqs: DqsVerdict;
   canApply: boolean;
+  /** لا يسمح بالاعتماد البشري إلا إذا كان إيقاف DQS هو المانع الوحيد. */
+  canApplyWithHumanApproval: boolean;
   blockers: string[];
+}
+
+
+/** قاعدة موحدة للواجهة والخادم؛ الاعتماد البشري لا يتجاوز أي مانع بنيوي. */
+export function canProceedWithImport(
+  sandbox: Pick<SandboxResult, "canApply" | "canApplyWithHumanApproval">,
+  humanApproved: boolean,
+): boolean {
+  return sandbox.canApply || (humanApproved && sandbox.canApplyWithHumanApproval);
 }
 
 const isEmpty = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
@@ -165,6 +176,9 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
   if (policy === "ask" && dedup.pending.length)
     blockers.push(`${dedup.pending.length} صف مكرر بانتظار قرارك.`);
 
+  const canApplyWithHumanApproval =
+    dqs.requiresHumanReview && blockers.length === 1 && blockers[0] === dqs.message;
+
   return {
     template,
     headers,
@@ -179,6 +193,7 @@ export function runSandbox(opts: SandboxOptions): SandboxResult {
     quality,
     dqs,
     canApply: blockers.length === 0,
+    canApplyWithHumanApproval,
     blockers,
   };
 }
