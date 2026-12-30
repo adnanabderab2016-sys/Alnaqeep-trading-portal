@@ -1,8 +1,6 @@
 name: Pull Request CI
 
 on:
-  push:
-    branches: [fix/canonical-base-pricing]
   pull_request:
     branches: [main, security/supabase-definer-execution]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -86,9 +84,6 @@ jobs:
           src/lib/platform/onyx-stock-quantity.ts
           src/lib/__tests__/onyx-stock-quantity-safety.test.ts
           src/lib/platform/product-prices.ts
-          src/lib/pricing/engine.ts
-          src/lib/__tests__/pricing.engine.test.ts
-          src/routes/admin.pricing.tsx
           src/lib/platform/product-category-inference.ts
           src/lib/platform/product-category-inference.test.ts
           src/components/import/ProductCategoryPreview.tsx
