@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import { normalizeMatchKey, looseMatchKey, cleanKeyValue, compositeKey } from "@/lib/platform/match-key";
 import { normalizeRow, dedupeRows } from "@/lib/import-upsert";
 import { BUILTIN_TEMPLATES, detectTemplate } from "@/lib/platform/templates";
+import { runSandbox } from "@/lib/platform/sandbox";
+import { DEFAULT_SYSTEM_CONFIG } from "@/lib/config/system-config";
 
 describe("تطبيع مفاتيح المطابقة", () => {
   it("يوحّد المسافات الخفية والأرقام العربية وحالة الأحرف", () => {
@@ -44,6 +46,35 @@ describe("قالب أرصدة المخزون", () => {
   it("ملف (رقم الصنف + الرصيد) يُوجَّه إلى جدول الأصناف لا إلى لقطة الذكاء", () => {
     const hit = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "الرصيد"]);
     expect(hit?.template.targetTable).toBe("products");
+  });
+
+  it("يحسب مفتاح الصنف بعد ربط عنوان Excel الرسمي ولا يوقف ملف الأصناف الجديدة خطأً", () => {
+    const template = BUILTIN_TEMPLATES.find((item) => item.key === "onyx.stock")!;
+    const rawRows = [
+      { "رقم الصنف": 10101001, "اسم الصنف": "قمح استرالي", "الوحدة": "كيس", "الرصيد": 12 },
+      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", "الوحدة": "كيس", "الرصيد": 8 },
+      { "رقم الصنف": 10101002, "اسم الصنف": "قمح الخريف", "الوحدة": "كيس", "الرصيد": 9 },
+    ];
+    const headers = Object.keys(rawRows[0]!);
+    const sandbox = runSandbox({
+      template,
+      headers,
+      rawRows,
+      policy: "update",
+      security: DEFAULT_SYSTEM_CONFIG.import.security,
+      qualityMinScore: 0,
+      maxRows: 1000,
+    });
+
+    expect(sandbox.missingRequired).toEqual([]);
+    expect(sandbox.quality.missingKeyValues).toBe(0);
+    expect(sandbox.quality.rowsValid).toBe(3);
+    expect(sandbox.duplicates).toBe(1);
+    expect(sandbox.rows).toHaveLength(2);
+    expect(sandbox.rows.find((row) => row.sku === "10101002")?.stock).toBe(9);
+    expect(sandbox.quality.score).toBeGreaterThanOrEqual(90);
+    expect(sandbox.dqs.decision).toBe("approve");
+    expect(sandbox.canApply).toBe(true);
   });
 
   it("وجود عمود المخزن يوجّه الملف إلى اللقطة التحليلية", () => {
