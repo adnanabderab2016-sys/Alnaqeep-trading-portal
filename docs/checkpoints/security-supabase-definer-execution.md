@@ -301,3 +301,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - Security Advisor still reports 44 authenticated-executable SECURITY DEFINER functions and leaked-password protection disabled. Continue individual review; do not revoke all functions.
 - `docs/execution/ACTIVE_HANDOFF.md` is now the current operational handoff. The acceptance matrix `docs/bolt-source-reconciliation/REMAINING_SCREEN_ACCEPTANCE_MATRIX_2026-10-22.csv` remains absent.
 - No database migration was applied, no production row was inserted or updated, no production deploy/merge/domain change was made, and no paid service was used.
+
+## Final Onyx rollback and customer-visible quantity semantics — 2026-12-30
+
+- Latest application/source SHA for this slice: `22838701234b382c57db6c5cac8c837abf70e`. The current branch head at checkpoint drafting is `80d29084a25c0dc1ed11f495b0aff5ae6f0f91a8`, a documentation-only child that updated ACTIVE_HANDOFF.
+- `20261230011400_harden_verified_onyx_stock_sync.sql` also redefines `rollback_ai_stock_sync` to restore both previous `stock` and previous `stock_known`; legacy snapshots without `old_stock_known` restore as unknown (false), not as verified.
+- `src/routes/admin.ai.stock-sync.tsx` displays missing warehouse quantities as «غير محدد» in preview and includes the cause in exported CSV. The `sample_unmatched` type permits a null quantity and a reason code.
+- Tests in `src/lib/__tests__/product-stock-known-migration.test.ts` assert rollback restores the stock-known marker. Unit coverage also exists in `src/lib/platform/stock-reconcile.test.ts`.
+- Latest CI run `52655681648` targets branch head `80d29084a25c0dc1ed11f495b0aff5ae6f0f91a8`: setup, install, configuration/independence, recovery/admin contract, and TypeScript passed; unit/integration tests were IN_PROGRESS at the last observation. No final test, focused lint, or build result is recorded yet for this SHA.
+- All Onyx/source changes remain unapplied to Supabase project `imrxuwvmgnzbavpdwaty`; direct production DB mutation remains blocked. Current business rows remain products=1, categories=0, product_prices=0, orders=0, profiles=1.
+- No Production promotion, merge to `main`, paid-plan upgrade, or custom-domain operation occurred.
