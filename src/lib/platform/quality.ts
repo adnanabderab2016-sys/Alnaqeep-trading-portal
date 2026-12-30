@@ -29,7 +29,10 @@ export interface DataQualityReport {
 }
 
 export interface QualityInput {
+  /** الصفوف الأصلية لأغراض تحليل تعبئة أعمدة الملف. */
   rows: readonly Record<string, unknown>[];
+  /** الصفوف بعد تطبيق خريطة القالب؛ تُستخدم لحساب اكتمال مفاتيح النظام. */
+  keyRows?: readonly Record<string, unknown>[];
   valid: readonly Record<string, unknown>[];
   rejected: number;
   duplicates: number;
@@ -39,7 +42,7 @@ export interface QualityInput {
 const isEmpty = (v: unknown) => v == null || (typeof v === "string" && v.trim() === "");
 
 export function buildQualityReport(input: QualityInput): DataQualityReport {
-  const { rows, valid, rejected, duplicates, key } = input;
+  const { rows, keyRows = rows, valid, rejected, duplicates, key } = input;
   const cols = new Set<string>();
   for (const r of rows.slice(0, 500)) for (const k of Object.keys(r)) cols.add(k);
 
@@ -69,7 +72,8 @@ export function buildQualityReport(input: QualityInput): DataQualityReport {
 
   let missingKeyValues = 0;
   if (key) {
-    for (const r of rows) {
+    // لا نفحص أسماء الحقول الداخلية داخل عناوين المصدر العربية؛ نستخدم الصفوف المطبّعة.
+    for (const r of keyRows) {
       if (key.cols.some((c) => isEmpty(r[c]))) missingKeyValues++;
     }
   }
