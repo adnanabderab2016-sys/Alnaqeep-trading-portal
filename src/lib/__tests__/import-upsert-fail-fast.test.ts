@@ -12,15 +12,9 @@ describe("import row-error isolation", () => {
   });
 
   it("isolates row-level constraint failures", () => {
-    expect(isRowIsolationError({ code: "23502", message: "not_null_violation" })).toBe(
-      true,
-    );
-    expect(isRowIsolationError({ code: "23503", message: "foreign_key_violation" })).toBe(
-      true,
-    );
-    expect(isRowIsolationError({ code: "23514", message: "check_violation" })).toBe(
-      true,
-    );
+    expect(isRowIsolationError({ code: "23502", message: "not_null_violation" })).toBe(true);
+    expect(isRowIsolationError({ code: "23503", message: "foreign_key_violation" })).toBe(true);
+    expect(isRowIsolationError({ code: "23514", message: "check_violation" })).toBe(true);
   });
 
   it("fails fast when the error has no PostgreSQL row-constraint code", () => {
