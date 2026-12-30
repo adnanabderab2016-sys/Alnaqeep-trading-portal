@@ -215,14 +215,21 @@ export function ProductCategoryPreview({
           </div>
 
           {plan.unassignedProducts.length > 0 && (
-            <div className="rounded-lg border border-amber-300/60 bg-amber-50/40 p-3 text-xs" role="status">
+            <div
+              className="rounded-lg border border-amber-300/60 bg-amber-50/40 p-3 text-xs"
+              role="status"
+            >
               <strong>صفوف لم نتمكن من تصنيفها آليًا ({plan.unassignedProducts.length})</strong>
               <p className="mt-1 text-muted-foreground">
-                لن نخمن لها مجموعة. صحّح رقم الصنف أو غيّر طول البادئة أو عيّن تصنيفًا صريحًا في الملف.
+                لن نخمن لها مجموعة. صحّح رقم الصنف أو غيّر طول البادئة أو عيّن تصنيفًا صريحًا
+                في الملف.
               </p>
               <ul className="mt-2 space-y-1">
                 {plan.unassignedProducts.slice(0, 10).map((item, index) => (
-                  <li key={String(item.sku ?? "بدون") + "-" + index} className="flex flex-wrap gap-2">
+                  <li
+                    key={String(item.sku ?? "بدون") + "-" + index}
+                    className="flex flex-wrap gap-2"
+                  >
                     <span className="font-semibold">{item.sku || "بدون رقم"}</span>
                     <span>{item.name || "اسم غير متوفر"}</span>
                     <span className="text-amber-700">
