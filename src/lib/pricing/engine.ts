@@ -224,6 +224,48 @@ export function previewPricing(
 }
 
 
+/**
+ * Pure cascade preview shared by the admin UI and the persistence path.
+ * Base is evaluated first; the resulting canonical base feeds wholesale,
+ * then retail. Only changed, unlocked values advance the cascade.
+ */
+const PRICING_CASCADE_ORDER: readonly Tier[] = [
+  "wholesale_wholesale",
+  "wholesale",
+  "retail",
+];
+
+export function previewPricingCascade(
+  rules: readonly PricingRule[],
+  targets: readonly PricingTarget[],
+  tiers: readonly Tier[] = PRICING_CASCADE_ORDER,
+): PreviewLine[] {
+  const active = rules.filter((rule) => rule.is_active);
+  const state: PricingTarget[] = targets.map((target) => ({
+    ...target,
+    current: { ...target.current },
+    locked: { ...target.locked },
+  }));
+  const orderedTiers = PRICING_CASCADE_ORDER.filter((tier) => tiers.includes(tier));
+  const all: PreviewLine[] = [];
+
+  for (const tier of orderedTiers) {
+    const lines = previewPricing(active, state, [tier], { fallbackToBase: true });
+    const byId = new Map(state.map((target) => [target.productId, target]));
+
+    for (const line of lines) {
+      all.push(line);
+      if (!line.willApply) continue;
+      const target = byId.get(line.productId);
+      if (!target) continue;
+      target.current[tier] = line.nextPrice;
+      if (tier === "wholesale_wholesale") target.base = line.nextPrice;
+    }
+  }
+
+  return all;
+}
+
 export interface PreviewSummary {
   total: number;
   willApply: number;
