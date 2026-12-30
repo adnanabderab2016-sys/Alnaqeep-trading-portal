@@ -58,12 +58,13 @@ describe("product import publication safety", () => {
     const result = stageUnsafeNewProducts([completeCommercialRow], new Set());
 
     expect(result.stagedSkus).toEqual([]);
+    expect(result.readyToPublishSkus).toEqual(["NEW-1"]);
     expect(result.rows[0]).toMatchObject({
       stock_known: true,
       stock: 25,
+      is_active: false,
+      is_customer_visible: false,
     });
-    expect(result.rows[0]).not.toHaveProperty("is_active", false);
-    expect(result.rows[0]).not.toHaveProperty("is_customer_visible", false);
   });
 
   it("requires all tier prices and rejects zero or non-numeric prices for publication", () => {
