@@ -129,7 +129,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف"], { required: true }),
       col("warehouse", "المخزن", ["warehouse", "المخزن"], { required: true }),
-      col("quantity", "الكمية", ["quantity", "الكميه", "الرصيد"], { kind: "number" }),
+      col("quantity", "الكمية", ["quantity", "الكميه", "الرصيد"], { kind: "number", required: true }),
       col("snapshot_date", "التاريخ", ["snapshotdate", "التاريخ"], { kind: "date" }),
     ],
   },
