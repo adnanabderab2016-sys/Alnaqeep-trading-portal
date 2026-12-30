@@ -215,6 +215,9 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 -- Re-applying this additive migration must remain safe and idempotent.
 \i supabase/migrations/20261230011800_add_sku_category_identity.sql
 \i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
+\i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
+-- Re-applying the tenant-scoped name migration must also remain safe.
+\i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 
 INSERT INTO public.import_jobs(
   id, organization_id, table_name, status, mode, rows_read, updated_at, started_at
