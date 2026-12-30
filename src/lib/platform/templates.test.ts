@@ -3,6 +3,7 @@ import {
   BUILTIN_TEMPLATES,
   buildAutoTemplate,
   detectTemplate,
+  isStockBalanceTemplate,
 } from "./templates";
 
 const catalogHeaders = [
@@ -40,6 +41,12 @@ describe("semantic import template detection", () => {
         "الرصيد",
       ])?.template.key,
     ).toBe("onyx.stock");
+  });
+
+  it("keeps an auto-detected partial stock template under the update-only guard", () => {
+    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "الرصيد"]);
+    expect(automatic?.key).toBe("onyx.stock.auto");
+    expect(isStockBalanceTemplate(automatic!)).toBe(true);
   });
 
   it("does not mistake SKU and balance columns for stock movements", () => {
