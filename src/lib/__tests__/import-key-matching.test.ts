@@ -77,9 +77,7 @@ describe("قالب أرصدة المخزون", () => {
     expect(sandbox.quality.rowsValid).toBe(3);
     expect(sandbox.duplicates).toBe(1);
     expect(sandbox.rows).toHaveLength(2);
-    expect(
-      sandbox.rows.find((row) => String(row.sku) === "10101002")?.stock,
-    ).toBe(9);
+    expect(sandbox.rows.find((row) => String(row.sku) === "10101002")?.stock).toBe(9);
     expect(sandbox.quality.score).toBeGreaterThanOrEqual(90);
     expect(sandbox.dqs.decision).toBe("approve");
     expect(sandbox.canApply).toBe(true);
