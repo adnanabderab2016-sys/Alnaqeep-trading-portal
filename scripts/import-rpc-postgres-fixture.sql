@@ -103,12 +103,18 @@ CREATE TABLE public.products (
 
 CREATE TABLE public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  sku text NOT NULL UNIQUE,
   name text NOT NULL,
-  organization_id text NOT NULL,
-  parent_id uuid REFERENCES public.categories(id),
-  sort_order integer NOT NULL DEFAULT 0
+  image_url text,
+  sort_order integer NOT NULL DEFAULT 0,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  parent_id uuid,
+  organization_id text NOT NULL DEFAULT 'default',
+  CONSTRAINT categories_parent_id_fkey
+    FOREIGN KEY (parent_id) REFERENCES public.categories(id) ON DELETE SET NULL
 );
+
+-- Match the connected database's global name identity index exactly.
+CREATE UNIQUE INDEX categories_name_key ON public.categories(name);
 
 CREATE TABLE public.product_prices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -205,6 +211,8 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011500_cancel_stale_empty_import_jobs.sql
 \i supabase/migrations/20261230011600_serialize_import_chunk_with_cancel.sql
 \i supabase/migrations/20261230011700_preserve_unknown_onyx_stock.sql
+\i supabase/migrations/20261230011800_add_sku_category_identity.sql
+-- Re-applying this additive migration must remain safe and idempotent.
 \i supabase/migrations/20261230011800_add_sku_category_identity.sql
 \i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
 

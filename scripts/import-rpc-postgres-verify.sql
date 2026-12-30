@@ -10,6 +10,8 @@ DECLARE
   _root_retry_id uuid;
   _child_id uuid;
   _other_org_root_id uuid;
+  _delete_root_id uuid;
+  _delete_child_id uuid;
 BEGIN
   SELECT * INTO _job
   FROM public.import_jobs
@@ -110,8 +112,8 @@ BEGIN
     '11111111-1111-4111-8111-111111111111'
   );
 
-  INSERT INTO public.categories(sku, name, organization_id)
-  VALUES ('LEGACY-WRITTEN', 'Previously committed', 'default');
+  INSERT INTO public.categories(name, organization_id)
+  VALUES ('Previously committed', 'default');
 
   INSERT INTO public.import_snapshots(
     job_id, table_name, rows_backed_up, payload, organization_id
@@ -120,8 +122,8 @@ BEGIN
     'categories',
     0,
     jsonb_build_object(
-      'key_cols', jsonb_build_array('sku'),
-      'keys', jsonb_build_array(jsonb_build_object('sku', 'LEGACY-WRITTEN')),
+      'key_cols', jsonb_build_array('name'),
+      'keys', jsonb_build_array(jsonb_build_object('name', 'Previously committed')),
       'existing', '[]'::jsonb
     ),
     'default'
@@ -169,20 +171,20 @@ BEGIN
     RAISE EXCEPTION 'authenticated_cancel_grant_missing';
   END IF;
 
-  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
-  VALUES ('AUTO-GROUP-101', 'القمح', 'default', 101, '101', 'group:101')
+  INSERT INTO public.categories(name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('القمح', 'default', 101, '101', 'group:101')
   ON CONFLICT (organization_id, sku_category_key) DO UPDATE
     SET name = EXCLUDED.name, sort_order = EXCLUDED.sort_order, sku_prefix = EXCLUDED.sku_prefix
   RETURNING id INTO _root_id;
 
-  INSERT INTO public.categories(sku, name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key)
-  VALUES ('AUTO-SUB-10101', 'قمح فاخر', 'default', _root_id, 10101, '10101', 'group:101/subcategory:10101')
+  INSERT INTO public.categories(name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('قمح فاخر', 'default', _root_id, 10101, '10101', 'group:101/subcategory:10101')
   ON CONFLICT (organization_id, sku_category_key) DO UPDATE
     SET parent_id = EXCLUDED.parent_id, name = EXCLUDED.name, sort_order = EXCLUDED.sort_order
   RETURNING id INTO _child_id;
 
-  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
-  VALUES ('AUTO-GROUP-101-RETRY', 'القمح المحدّث', 'default', 101, '101', 'group:101')
+  INSERT INTO public.categories(name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('القمح المحدّث', 'default', 101, '101', 'group:101')
   ON CONFLICT (organization_id, sku_category_key) DO UPDATE
     SET name = EXCLUDED.name
   RETURNING id INTO _root_retry_id;
@@ -198,8 +200,8 @@ BEGIN
     RAISE EXCEPTION 'category_parent_child_link_missing';
   END IF;
 
-  INSERT INTO public.categories(sku, name, organization_id, sort_order, sku_prefix, sku_category_key)
-  VALUES ('OTHER-ORG-GROUP-101', 'القمح', 'other-org', 101, '101', 'group:101')
+  INSERT INTO public.categories(name, organization_id, sort_order, sku_prefix, sku_category_key)
+  VALUES ('قمح مؤسسة أخرى', 'other-org', 101, '101', 'group:101')
   ON CONFLICT (organization_id, sku_category_key) DO UPDATE
     SET name = EXCLUDED.name
   RETURNING id INTO _other_org_root_id;
@@ -207,8 +209,65 @@ BEGIN
   IF _other_org_root_id IS NULL OR _other_org_root_id = _root_id THEN
     RAISE EXCEPTION 'category_identity_not_scoped_to_organization';
   END IF;
+
+  -- Even a valid category id from another tenant must not be accepted as a
+  -- parent. This is enforced by a composite (organization_id, parent_id) FK.
+  BEGIN
+    INSERT INTO public.categories(
+      name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key
+    )
+    VALUES (
+      'تصنيف ابن من مؤسسة أخرى',
+      'other-org',
+      _root_id,
+      10101,
+      '10101',
+      'group:101/subcategory:10101'
+    );
+    RAISE EXCEPTION 'cross_org_parent_reference_was_allowed';
+  EXCEPTION
+    WHEN foreign_key_violation THEN NULL;
+  END;
+
+  -- Deleting a parent must unparent its children without nulling or changing
+  -- the tenant key. This keeps the old SET NULL behavior safely tenant-scoped.
+  INSERT INTO public.categories(
+    name, organization_id, sort_order, sku_prefix, sku_category_key
+  )
+  VALUES (
+    'اختبار جذر الحذف',
+    'delete-org',
+    301,
+    '301',
+    'test-delete:301'
+  )
+  RETURNING id INTO _delete_root_id;
+
+  INSERT INTO public.categories(
+    name, organization_id, parent_id, sort_order, sku_prefix, sku_category_key
+  )
+  VALUES (
+    'اختبار ابن بعد حذف الأب',
+    'delete-org',
+    _delete_root_id,
+    30101,
+    '30101',
+    'test-delete:301/subcategory:30101'
+  )
+  RETURNING id INTO _delete_child_id;
+
+  DELETE FROM public.categories WHERE id = _delete_root_id;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.categories
+    WHERE id = _delete_child_id
+      AND organization_id = 'delete-org'
+      AND parent_id IS NULL
+  ) THEN
+    RAISE EXCEPTION 'category_parent_delete_did_not_preserve_child_tenant';
+  END IF;
 END;
 $$;
 
 SELECT
-  'PASS: PostgreSQL 17 upsert binding, Onyx unknown-stock guard, zero-default removal, serialized cancellation, audit, and tenant boundary' AS verification;
+  'PASS: PostgreSQL 17 import RPC, category identity idempotency, tenant-scoped parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
