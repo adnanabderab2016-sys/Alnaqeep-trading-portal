@@ -62,10 +62,25 @@ export function getStockStatus(
   }
   const stock = Number(product.stock ?? 0);
   if (stock <= 0) {
-    return { key: "out", label: "غير متوفر", cls: "bg-destructive/10 text-destructive ring-destructive/20", threshold };
+    return {
+      key: "out",
+      label: "غير متوفر",
+      cls: "bg-destructive/10 text-destructive ring-destructive/20",
+      threshold,
+    };
   }
   if (stock <= threshold) {
-    return { key: "low", label: "مشارف على النفاد", cls: "bg-amber-100 text-amber-800 ring-amber-200", threshold };
+    return {
+      key: "low",
+      label: "مشارف على النفاد",
+      cls: "bg-amber-100 text-amber-800 ring-amber-200",
+      threshold,
+    };
   }
-  return { key: "in", label: "متوفر", cls: "bg-emerald-100 text-emerald-800 ring-emerald-200", threshold };
+  return {
+    key: "in",
+    label: "متوفر",
+    cls: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+    threshold,
+  };
 }
