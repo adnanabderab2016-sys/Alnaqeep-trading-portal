@@ -146,6 +146,7 @@ function ImportTab() {
 
   useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
   const categoryPlanReady = sandbox?.template.targetTable !== "products"
+    || sandbox.template.key === "onyx.stock"
     || (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
@@ -223,7 +224,7 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
-    if (sandbox.template.targetTable === "products") {
+    if (sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock") {
       if (!categoryPlan) {
         toast.error("انتظر اكتمال معاينة التصنيف التلقائي قبل الاعتماد.");
         return;
@@ -245,7 +246,9 @@ function ImportTab() {
       const { data: u } = await supabase.auth.getUser();
       const res = await applyImport({
         sandbox, parsed, config, file, dryRun,
-        productCategoryPlan: sandbox.template.targetTable === "products" ? categoryPlan ?? undefined : undefined,
+        productCategoryPlan: sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock"
+          ? categoryPlan ?? undefined
+          : undefined,
         duplicateAction: dupAction,
         humanApproved,
         userId: u.user?.id ?? null,
@@ -301,7 +304,8 @@ function ImportTab() {
   const effective = templateKey
     ? templates.find((t) => t.key === templateKey)
     : undefined;
-  const stockPreviewBlocked = sandbox?.template.key === "onyx.stock" && (!preview || preview.inserts > 0);
+  const stockPreviewBlocked = sandbox?.template.key === "onyx.stock"
+    && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -463,7 +467,7 @@ function ImportTab() {
               )}
             </Card>
 
-            {sandbox.template.targetTable === "products" && (
+            {sandbox.template.targetTable === "products" && sandbox.template.key !== "onyx.stock" && (
               <ProductCategoryPreview
                 rows={sandbox.rows}
                 onPlanChange={onCategoryPlanChange}
