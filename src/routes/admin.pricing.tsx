@@ -16,12 +16,32 @@ import type { Tier } from "@/hooks/use-auth";
 import { toast } from "sonner";
 import { logAudit } from "@/lib/audit";
 import {
-  BASIS_LABEL, MODE_LABEL, RULE_BASES, RULE_MODES, RULE_SCOPES, SCOPE_LABEL,
-  canonicalBasePrice, previewPricingCascade, summarizePreview,
-  type PricingRule, type PricingTarget, type RuleBasis, type RuleMode, type RuleScope,
+  BASIS_LABEL,
+  MODE_LABEL,
+  RULE_BASES,
+  RULE_MODES,
+  RULE_SCOPES,
+  SCOPE_LABEL,
+  canonicalBasePrice,
+  previewPricingCascade,
+  summarizePreview,
+  type PricingRule,
+  type PricingTarget,
+  type RuleBasis,
+  type RuleMode,
+  type RuleScope,
 } from "@/lib/pricing/engine";
 import {
-  DollarSign, Plus, Trash2, Play, CheckCircle2, Lock, Unlock, History, Sparkles, Search,
+  DollarSign,
+  Plus,
+  Trash2,
+  Play,
+  CheckCircle2,
+  Lock,
+  Unlock,
+  History,
+  Sparkles,
+  Search,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/pricing")({
