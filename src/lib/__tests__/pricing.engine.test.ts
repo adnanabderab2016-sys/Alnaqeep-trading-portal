@@ -90,7 +90,39 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
       ["wholesale"],
       { fallbackToBase: true },
     );
-    expect(line).toMatchObject({ nextPrice: 105, willApply: false, skipReason: "missing_base" });
+    expect(line).toMatchObject({ nextPrice: 105, willApply: false, skipReason: "missing_basis" });
+  });
+
+  it("blocks rules when the selected cost basis is unavailable", () => {
+    const targetWithoutCost = {
+      ...baseOnlyTarget,
+      cost: null,
+      current: { wholesale_wholesale: 11400, wholesale: 10500, retail: 13000 },
+    };
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "cost", value: 15 })],
+      [targetWithoutCost],
+      ["wholesale"],
+    );
+    expect(line).toMatchObject({
+      nextPrice: 10500,
+      willApply: false,
+      skipReason: "missing_basis",
+    });
+  });
+
+  it("blocks zero-price results instead of writing an unusable sale price", () => {
+    const [line] = previewPricing(
+      [rule({ tier: "wholesale", basis: "base", mode: "markup_percent", value: -100 })],
+      [baseOnlyTarget],
+      ["wholesale"],
+      { fallbackToBase: true },
+    );
+    expect(line).toMatchObject({
+      nextPrice: 0,
+      willApply: false,
+      skipReason: "invalid_result",
+    });
   });
 
   it("uses the imported base price as the fallback for wholesale and retail", () => {
