@@ -146,9 +146,7 @@ describe("existing-product stock import guard", () => {
   });
 
   it("rejects a balance row for an SKU absent from the active catalog", () => {
-    expect(
-      validateExistingStockImport([{ sku: "NEW-1", stock: 12 }], new Set()),
-    ).toEqual({
+    expect(validateExistingStockImport([{ sku: "NEW-1", stock: 12 }], new Set())).toEqual({
       invalidRows: 0,
       unknownSkus: ["NEW-1"],
     });
