@@ -332,3 +332,11 @@ No Production deployment, PR merge, production database write, invented price/st
 - Updated import logs UI to call the RPC and surface errors/results; added generated RPC typing and regression tests.
 - Migration `20261230011500_cancel_stale_empty_import_jobs.sql` is source-only and NOT applied to Supabase. No database write/lock changes were made. The stale task remains until isolated DB validation and approved release.
 - CI on prior head `bb26e009c10ac1917d1b3734f08741442456552b`: TypeScript/291 tests/Build passed; full lint (8,140) and focused lint (297 Prettier) failed. No result is claimed for this new SHA.
+
+## Free preview and HTTP verification result — 2026-12-30
+
+- Vercel deployment `dpl_49mTNeG42rXu4jw3ceFJKLQ3zcz9` is READY Preview (`target=null`) on SHA `e6f0601d1dc4957c6c8cf1f751428626845ec29f`. URL: `https://alnaqeep-trading-portal-gfpoc4ijw-aghbari-technologies1.vercel.app`. It contains the application source from code head `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3` plus documentation.
+- Vercel project remains `live=false`. The free verified project domain `alnaqeep-trading-portal.vercel.app` is attached but has not been promoted to Production.
+- Attempted public HTTP probes for `/`, `/auth`, `/admin/data-center`, and `/shop` could not resolve the Vercel hostname from the execution environment (`curl: Could not resolve host`). Therefore no HTTP 200 or authenticated browser acceptance is claimed.
+- GitHub Actions run `52657050630` for docs HEAD `bb26e009c10ac1917d1b3734f08741442456552b` was PENDING with zero jobs at last read. Previous code-head run on `c6b5ee3` was cancelled by a newer commit; no completed full CI exists for current branch HEAD.
+- This is a verification/environment blocker only: no DNS retry, paid service, Production alias, project environment mutation, database write, or auth attempt was made.
