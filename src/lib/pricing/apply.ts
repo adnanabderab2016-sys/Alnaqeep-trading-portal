@@ -29,6 +29,9 @@ export async function applyPricingLines(
   opts: { source?: string; reason?: string } = {},
 ): Promise<ApplyPricingResult> {
   const toApply = lines.filter((l) => l.willApply);
+  if (toApply.some((line) => !Number.isFinite(line.nextPrice) || line.nextPrice <= 0)) {
+    throw new Error("رُفض تطبيق التسعير: يجب أن يكون كل سعر بيع موجبًا وصالحًا.");
+  }
   const batchId = crypto.randomUUID();
   if (!toApply.length) return { applied: 0, batchId, lines: [] };
 
