@@ -27,7 +27,7 @@ type Preview = {
   unchanged: number;
   unmatched: number;
   ambiguous: number;
-  sample_unmatched: Array<{ sku: string; qty: number }>;
+  sample_unmatched: Array<{ sku: string; qty: number | null; reason?: "quantity_missing" | "product_not_found" }>;
   sample_ambiguous: Array<{ sku: string; qty: number; products: number }>;
   sample_changes: Array<{ sku: string; name: string; old: number; new: number }>;
 };
@@ -111,12 +111,12 @@ function StockSyncPage() {
   const downloadPreviewReport = () => {
     if (!preview) return;
     const rows = [
-      ...preview.sample_changes.map((r) => ({ نوع: "سيتم تحديثه", SKU: r.sku, الاسم: r.name, الحالي: r.old, الجديد: r.new, "عدد المطابقات": 1 })),
-      ...preview.sample_unmatched.map((r) => ({ نوع: "غير مطابق", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty, "عدد المطابقات": 0 })),
-      ...preview.sample_ambiguous.map((r) => ({ نوع: "غير فريد (مُتخطى)", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty, "عدد المطابقات": r.products })),
+      ...preview.sample_changes.map((r) => ({ نوع: "سيتم تحديثه", SKU: r.sku, الاسم: r.name, الحالي: r.old, الجديد: r.new, "عدد المطابقات": 1, السبب: "كمية موثوقة" })),
+      ...preview.sample_unmatched.map((r) => ({ نوع: "غير قابل للمزامنة", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty == null ? "غير محدد" : r.qty, "عدد المطابقات": 0, السبب: r.reason === "quantity_missing" ? "كمية مفقودة من لقطة مستودع" : "لا يوجد صنف مطابق" })),
+      ...preview.sample_ambiguous.map((r) => ({ نوع: "غير فريد (مُتخطى)", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty, "عدد المطابقات": r.products, السبب: "أكثر من منتج مطابق" })),
     ];
     downloadCsv(`stock-sync-preview-${Date.now()}.csv`,
-      toCsv(rows, ["نوع", "رقم الصنف", "الاسم", "الحالي", "الجديد", "عدد المطابقات"]));
+      toCsv(rows, ["نوع", "رقم الصنف", "الاسم", "الحالي", "الجديد", "عدد المطابقات", "السبب"]));
   };
 
   const downloadResultReport = () => {
