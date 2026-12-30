@@ -163,6 +163,7 @@ BEGIN
   EXCEPTION
     WHEN SQLSTATE 'P0002' THEN NULL;
   END;
+  PERFORM set_config('app.test_org', 'default', true);
 
   IF has_function_privilege('anon', 'public.import_cancel_stale_empty_job(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'anon_can_execute_cancel_rpc';
