@@ -688,3 +688,30 @@ No Production deployment, PR merge, production database write, invented price/st
 - **Remaining release blockers:** full repository Lint debt; 45 generic authenticated-executable SECURITY DEFINER Advisor findings still require individual call-site review (do not blanket-revoke RLS helper functions); leaked-password protection remains disabled and unavailable on the Supabase Free plan; authenticated browser acceptance for admin/customer flows is not evidenced; no tenant A/B browser/API evidence; no recovery drill or original commercial-backup restoration; no real catalog/price/stock data; Google Safe Browsing review outcome pending.
 - **Release safety:** no Vercel deployment/build credit used, no Production promotion, no custom-domain change, no paid service or live Onyx/SMS activation, and no merge to `main`.
 - **Next:** verify the Actions run on the workflow-filter commit `dac7c3a...`; then continue targeted function review and browser/data/recovery acceptance. Vercel remains reserved for the final authorized upload only.
+
+
+---
+
+## 2026-12-31 — Exact-head completion and SECURITY DEFINER audit continuation
+
+### Exact current PR-head verification
+- PR #9 head checked: `38e548d87a13159bb6193b95139a976b5b45ccfc`; PR #9 remains OPEN, mergeable and unmerged against `security/supabase-definer-execution`.
+- PostgreSQL 17 run [#52863359064](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863359064), job `163650232886`, checked out exact head `38e548d...`: **SUCCESS**. Migration application, import cancel/commit race, zero-write cancellation/audit/lock-release boundaries, customer pricing fallback/tier overrides, and tenant device/profile-repair/health RPC assertions all passed.
+- Application CI run [#52863358996](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863358996), job `163650236455`, checked out exact head `38e548d...`: **FAIL** only at repository-wide lint. Configuration/independence, recovery/admin runtime contracts, TypeScript, all unit/integration tests (48 files), focused safety lint, and Vite/Nitro build passed. Full lint remains **8,218 findings (8,189 errors / 29 warnings)**; not waived or suppressed.
+- GitHub checkout log confirmed the CI job used exactly `38e548d...`; no pending status was treated as pass.
+
+### Read-only Supabase SECURITY DEFINER audit
+- Security Advisor snapshot observed 45 authenticated-executable SECURITY DEFINER warnings. Read-only catalog inspection found 93 SECURITY DEFINER functions in `public`.
+- For all 45 Advisor-listed functions, `authenticated` has EXECUTE and `anon` does not. The reviewed definitions are owned by `postgres` and pin `search_path=public, pg_temp`; pinning the path does not replace per-function authorization or tenant predicates.
+- 13 helper functions are referenced by 193 function-to-RLS-policy dependencies. This includes `current_org_id` (78), `is_admin_any` (41), `is_staff` (31), `has_role` (16), `can_run_import` (8), and catalog/order/price/stock permission helpers. Do **not** blanket-revoke `EXECUTE`: it would break policies. Any helper exposure change must validate direct-RPC caller behavior and every policy callsite.
+- High-impact definition review covered order create/confirmation, stock sync/rollback, Onyx preview/apply, import lock/snapshot/upsert/finalize/cancel/undo, device register/approve, profile archive/restore, and restore-point create/delete/restore. Reviewed write paths generally validate caller capability and scope mutations to `current_org_id()`; this is static definition review, not browser-level proof.
+- Three live functions remain release blockers and are covered by the PR migration: `unbind_user_device` (cross-tenant delete), `heal_missing_profiles` (global Auth scan reachable by tenant admins), and `system_health_check` (global counts returned to tenant staff). The migration remains **NOT APPLIED** to connected live Supabase.
+- No function grants, definitions, RLS policies, tables, or business data were changed by this audit. All SQL executed in this step was read-only.
+
+### Operational and release state
+- Google Safe Browsing report submission was confirmed by the on-page “تم الإرسال بنجاح” message. Status remains **report submitted / Google review pending**; no browser-warning clearance is claimed.
+- Connected Supabase project `imrxuwvmgnzbavpdwaty` remains on the previous live function definitions. No DDL/DML, production migration, import, profile/device mutation, or backup restore was performed.
+- Business data remains absent (0 products, 0 categories, 0 product prices, 0 orders); no demo rows were inserted.
+- No Vercel deployment/build quota was consumed. No custom-domain change, paid upgrade, live Onyx activation, or Production promotion occurred.
+- PR #9 remains OPEN and unmerged; `main` remains unchanged.
+- Remaining gates: resolve repository-wide lint debt; finish function-by-function callsite validation; apply the hardened migration only after an approved backup/recovery window; authenticated browser acceptance; tenant A/B proof; Recovery Drill; restore the real commercial data and reconcile product/price/stock counts.
