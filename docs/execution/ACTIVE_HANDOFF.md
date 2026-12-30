@@ -157,3 +157,17 @@
 - Onyx stock reconciliation preserves NULL and reports `unknown_in_onyx`; it no longer compares unknown as zero.
 - PostgreSQL 17 disposable fixture now asserts default removal, missing/null/negative rejection, and acceptance of explicitly supplied zero. Unit coverage checks parser and reconciliation. Application and DB checks remain tied to the new exact SHA and are not yet marked passed.
 - No live Supabase changes or business-data writes were made.
+
+
+## Production database repair and final test result — 2026-12-30
+
+- Verified application/source SHA: `815f516c0ffecb07476192dc4f0e57197e4544b5`; follow-up focused-test formatting SHA and current PR HEAD: `3bbf9b548fc0ad180138db9646505546864a80ce`. PR #2 remains OPEN / NOT MERGED; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Applied all seven reviewed migrations to Supabase project `imrxuwvmgnzbavpdwaty`, in order: import parameter binding; stock-known flag; require known stock for order creation/deduction; verified Onyx sync; safe stale-empty cancellation; chunk/cancel serialization; preserve unknown Onyx quantity (drop the synthetic zero default). Remote migration history confirms versions `20261230021236` through `20261230021317`.
+- The stale import task `03efc447-c86b-4ee3-b0b9-f72ff00d36e1` was safely cancelled through the new authenticated RPC after live read-only checks: 534 read, 0 inserted, 0 updated, 0 failed, cursor 0; snapshot 500 keys had 0 matches in existing products. Confirmed status `cancelled`, no `products` lock remains, and audit event `import_cancelled_stale_empty` records `locks_released=1`.
+- Live catalog counts after cancellation: products=1 (preserved existing row), categories=0, product_prices=0, orders=0. No catalog/business row was created or modified by this incident.
+- Live column verification: `products.stock_known` is NOT NULL DEFAULT false; `ai_stock_snapshot.quantity` has no default and NULL remains unknown.
+- Disposable PostgreSQL 17 CI run `52660792325` on the exact current PR head `3bbf9b548fc0ad180138db9646505546864a80ce`: **SUCCESS**. It applied all test migrations and passed the chunk-vs-cancel race, Onyx missing/null/negative quantity rejection, explicit-zero acceptance, legacy-snapshot cancellation refusal, zero-write cancellation, audit, exact lock release and tenant-boundary checks.
+- Pull Request CI run `52660792215` on the same exact PR head: configuration/independence **PASS**; recovery/admin runtime contracts **PASS**; TypeScript **PASS**; unit/integration tests **PASS**; focused lint **PASS**; build **PASS**. Repository-wide lint **FAIL** remains with 8,087 errors and 29 warnings (8,116 total); the legacy backlog was not disabled or relabelled as success.
+- Vercel project is still `live=false`; latest verified Preview remains an earlier code SHA `8527a1a`, not the current Onyx-fix HEAD. New build is rate-limited on the free plan. No paid upgrade or Production promotion.
+- Do NOT retry `الاصناف .xlsx` yet: it has no verified physical stock balance and no real customer-tier sale prices. Products must remain hidden drafts until required business facts exist. No fabricated prices/stock were inserted.
+- Remaining release gates: repo-wide lint debt; deploy a Preview for current SHA when free build budget allows; authenticated owner/admin/customer browser and tenant A/B authorization evidence; Recovery Drill; leaked-password protection and function-by-function SECURITY DEFINER review; source data for stock and customer sale tiers. Do not mark production-ready until these are evidenced.
