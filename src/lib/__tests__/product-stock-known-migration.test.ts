@@ -15,7 +15,7 @@ const onyxStockMigration = readFileSync(
   "utf8",
 );
 const stockTemplate = readFileSync(
-  new URL("../../platform/templates.ts", import.meta.url),
+  new URL("../platform/templates.ts", import.meta.url),
   "utf8",
 );
 
