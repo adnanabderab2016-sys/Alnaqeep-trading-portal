@@ -405,3 +405,31 @@ No Production deployment, PR merge, production database write, invented price/st
 - Vercel project is still `live=false`; latest verified Preview remains an earlier code SHA `8527a1a`, not the current Onyx-fix HEAD. New build is rate-limited on the free plan. No paid upgrade or Production promotion.
 - Do NOT retry `الاصناف .xlsx` yet: it has no verified physical stock balance and no real customer-tier sale prices. Products must remain hidden drafts until required business facts exist. No fabricated prices/stock were inserted.
 - Remaining release gates: repo-wide lint debt; deploy a Preview for current SHA when free build budget allows; authenticated owner/admin/customer browser and tenant A/B authorization evidence; Recovery Drill; leaked-password protection and function-by-function SECURITY DEFINER review; source data for stock and customer sale tiers. Do not mark production-ready until these are evidenced.
+
+
+## Price guard lint correction and browser-warning review — 2026-12-30
+
+### Exact current source
+- Updated source/PR head: `ce555fe9b03de29edc5eec978cf408ccbec4041d` on `security/supabase-definer-execution`; PR #2 remains OPEN / NOT MERGED; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Changed only `src/lib/platform/product-prices.ts`: the authenticated read-back verifier now accepts `SupabaseClient<Database>` rather than explicit `any`, using the generated Supabase database schema. The three product-price verification assertions and read-back query are otherwise unchanged.
+- New file blob SHA: `2e372d301cd85e89e98a663256704110e316070e`.
+- Previous exact-head CI run `52662155851` on `bb5c159c02679cf04f122dd5c5e1c6242e5e1c10`: config/runtime checks, TypeScript, unit/integration (including 7 price-persistence tests), and Build passed; full repository lint failed; focused lint failed at `src/lib/platform/product-prices.ts:69:11` because of explicit `any`. PostgreSQL 17 Import RPC run `52662155823` succeeded. These results do NOT certify the new SHA.
+- A new CI run had not appeared in the initial immediate lookup for `ce555fe...`; Vercel status was PENDING at that read. No test is marked PASS on the new SHA until its exact-SHA run completes.
+
+### Free domain and deployment status
+- Project: `alnaqeep-trading-portal`, project ID `prj_BTqMExcicbcBETuslGJP1p0273L8`; `live=false`.
+- Free verified project hostname: `alnaqeep-trading-portal.vercel.app`. It currently resolves to old Preview deployment `dpl_7KKKmo4ptBKg5v1ZgVPGhoFGDVtm`, source SHA `7d38ebcfa539dab3bca4c2c4bce0cc780c79de65`; do not treat it as the current PR build or as Production.
+- Latest READY Preview at this checkpoint read: `dpl_7RypV5wA6ugRvi3ykC9ZPjx86Vj3`, URL `https://alnaqeep-trading-portal-g91pk7y1m-aghbari-technologies1.vercel.app`, source commit `e4566c64896d66bb0015084e11bd1acf95378f60`, target=null (Preview). It predates the current branch head.
+- The current PR head Vercel status was associated with the free-plan build rate limit; no paid upgrade was made. No alias reassignment, Production deployment/promotion, or custom-domain change was performed.
+
+### Chrome / Google Safe Browsing warning
+- The user's red `خطر` browser warning was treated as a browser reputation/security warning, not a UI badge. CSS, changing visible text, or changing the preview URL does not clear a Safe Browsing finding.
+- Public Google Safe Browsing Transparency Report / Search Console information was consulted, but the live status of `alnaqeep-trading-portal.vercel.app` could not be authoritatively retrieved in this session. Do not claim the hostname is clean or the warning is cleared. The exact domain should be checked in the Transparency Report and, if verified in Search Console, its Security Issues report; request review only after any listed issue is fixed.
+- No owner password or OTP was entered, requested, stored, or tested during this check. Keep owner sign-in blocked while Chrome displays a red danger interstitial; do not bypass it.
+- No external domain such as `alamri.app` is owned/authorized for this project. Continue using only the Vercel-provided free hostname pending a user-owned domain.
+
+### Next controlled actions
+1. Check completed TypeScript, unit/integration, focused lint and Build results for exact SHA `ce555fe...`; fix any typed-client inference errors without weakening lint.
+2. Continue full lint backlog remediation without disabling repository-wide lint.
+3. Obtain authoritative Safe Browsing status for the exact free hostname; remediate and request Google review if Google lists an issue. Do not use real credentials before the warning is cleared.
+4. Keep the stable alias and Production untouched until the current tested build, authenticated browser journeys, tenant A/B evidence, recovery drill, security review, and real price/stock data gates are complete.
