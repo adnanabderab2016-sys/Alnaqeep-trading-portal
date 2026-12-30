@@ -537,3 +537,15 @@ No Production deployment, PR merge, production database write, invented price/st
   2. Once Vercel's free build quota resets, create one Preview from the exact fully tested application SHA and verify it before sharing.
   3. Apply migrations 118/119 only to an isolated authorized test DB first; any live DB change requires the agreed backup/recovery gate and explicit authorization.
   4. Treat repository-wide lint as outstanding work; resolve the legacy backlog incrementally rather than suppressing the check or applying a broad unreviewed autofix.
+
+
+## 2026-12-30 — Direct read-only Supabase verification after pricing merge
+
+- Supabase project `imrxuwvmgnzbavpdwaty` reports `ACTIVE_HEALTHY`, PostgreSQL `17.12`.
+- `list_migrations` confirms the applied history currently ends at `20261230021317_preserve_unknown_onyx_stock`; migrations `20261230011800_add_sku_category_identity.sql` and `20261230011900_use_base_price_fallback_for_customer_orders.sql` are absent.
+- A read-only SQL verification against the connected project returned:
+  - `categories.sku_category_key`: absent.
+  - `categories.sku_prefix`: absent.
+  - `create_order(jsonb,text)` contains `base_price_fallback`: false.
+- This confirms the category identity and customer order base-price fallback are not active in the connected DB. No DDL/DML, migration, row update, import, or lock change was performed.
+- The source and disposable PG17 tests remain valid evidence only for the branch code/migration behavior. Do not describe these features as live-enabled or permit customers to rely on the base fallback until a separately authorized migration path is completed and verified.
