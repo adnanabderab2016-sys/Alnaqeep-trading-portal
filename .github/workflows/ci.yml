@@ -64,6 +64,8 @@ jobs:
           src/lib/security/temp-password.ts
           src/lib/__tests__/phase6.password-uniqueness.test.ts
           src/lib/__tests__/temp-password.test.ts
+          src/lib/platform/sandbox.ts
+          src/lib/__tests__/import-key-matching.test.ts
 
       - name: Build independently of repository-wide lint
         if: ${{ !cancelled() }}
