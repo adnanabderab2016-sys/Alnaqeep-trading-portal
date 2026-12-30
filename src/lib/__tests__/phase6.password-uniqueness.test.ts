@@ -22,14 +22,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         // read-then-write collision from a different account.
         const fingerprintOwner = rows.find(
           (existing) =>
-            existing.fingerprint === row.fingerprint &&
-            existing.subject !== row.subject,
+            existing.fingerprint === row.fingerprint && existing.subject !== row.subject,
         );
         if (fingerprintOwner) return { error: { code: "23505" } };
 
-        const subjectIndex = rows.findIndex(
-          (existing) => existing.subject === row.subject,
-        );
+        const subjectIndex = rows.findIndex((existing) => existing.subject === row.subject);
         if (subjectIndex >= 0) rows[subjectIndex] = row;
         else rows.push(row);
 
