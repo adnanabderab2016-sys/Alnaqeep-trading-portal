@@ -1,7 +1,8 @@
 /**
  * المرحلة 4 — عامل الطوابير داخل جلسة الإدارة
  * -------------------------------------------
- * يعمل داخل لوحة التحكم فقط (جلسة موظف مخوّل)، ويحترم ميزانية كل طابور:
+ * يعمل داخل لوحة التحكم فقط. جميع عمليات الطابور تُنفَّذ في Server Functions
+ * تتحقق من صفة الموظف، ولا تستدعي المتصفح دوال service_role مباشرة.
  *  • عند الإقلاع: تشغيل تعافي الأحداث العالقة مرة واحدة.
  *  • ثم دورة سحب دورية لكل طابور بمعدل قراءته الخاص.
  *  • يتوقف عند مغادرة الصفحة أو انقطاع الشبكة، ويستأنف عند العودة.
@@ -9,15 +10,12 @@
 import { useEffect, useRef } from "react";
 import { QUEUES, queueBudget, type QueueName } from "./queues";
 import { drainQueue, recoverStuckEvents } from "./outbox";
-import { registerPlatformConsumers } from "./consumers";
 
 export function useOutboxWorker(enabled: boolean): void {
   const running = useRef(false);
 
   useEffect(() => {
     if (!enabled || typeof window === "undefined") return;
-    registerPlatformConsumers();
-
     let stopped = false;
     const timers: ReturnType<typeof setInterval>[] = [];
 
