@@ -47,7 +47,6 @@ export function normalizeHeader(s: unknown): string {
   return normalizeKey(s);
 }
 
-
 const col = (
   field: string,
   label: string,
@@ -79,7 +78,12 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
-      col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], { kind: "number" }),
+      col(
+        "price_wholesale_wholesale",
+        "السعر الأساسي",
+        ["pricewholesalewholesale", "جملهالجمله"],
+        { kind: "number" },
+      ),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
       col("price_retail", "سعر التجزئة", ["priceretail", "التجزئه", "قطاعي"], { kind: "number" }),
     ],
@@ -89,7 +93,8 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     key: "onyx.stock",
     version: 3,
     name: "قالب أرصدة المخزون",
-    description: "إضافة الأصناف الجديدة أو تحديث القائمة بمفتاح رقم الصنف، مع إلزام الاسم والوحدة والرصيد.",
+    description:
+      "إضافة الأصناف الجديدة أو تحديث القائمة بمفتاح رقم الصنف، مع إلزام الاسم والوحدة والرصيد.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -104,7 +109,10 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
         "stock",
         "الرصيد",
         ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"],
-        { required: true, kind: "number" },
+        {
+          required: true,
+          kind: "number",
+        },
       ),
     ],
   },
@@ -138,8 +146,8 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف"], { required: true }),
-      col("movement_date", "تاريخ الحركة", ["movementdate", "التاريخ"], { kind: "date" }),
-      col("movement_type", "نوع الحركة", ["movementtype", "نوعالحركه", "البيان"]),
+      col("movement_date", "تاريخ الحركة", ["movementdate", "التاريخ"], { kind: "date", required: true }),
+      col("movement_type", "نوع الحركة", ["movementtype", "نوعالحركه", "البيان"], { required: true }),
       col("qty_in", "وارد", ["qtyin", "وارد"], { kind: "number" }),
       col("qty_out", "منصرف", ["qtyout", "منصرف", "صادر"], { kind: "number" }),
       col("balance", "الرصيد", ["balance", "الرصيد"], { kind: "number" }),
@@ -205,7 +213,6 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     ],
   },
   {
-
     // بيانات العملاء تُحدَّث مباشرة على جدول العملاء — بالرقم التجاري لا المعرّف الداخلي.
     key: "customers.master",
     version: 1,
@@ -219,7 +226,12 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     duplicatePolicy: "update",
     columns: [
       col("customer_code", "رقم العميل", ["customercode", "رقمالعميل", "كودالعميل"], { required: true }),
-      col("full_name", "اسم العميل", ["customername", "اسمالعميل", "name"], { required: true }),
+      col(
+        "full_name",
+        "اسم العميل",
+        ["customername", "اسمالعميل", "name"],
+        { required: true },
+      ),
       col("account_no", "رقم الحساب", ["accountno", "رقمالحساب"]),
       col("customer_group", "المجموعة", ["group", "المجموعه"]),
       col("city", "المدينة", ["city", "المدينه"]),
@@ -229,8 +241,6 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     ],
   },
 ];
-
-
 
 export const TEMPLATE_STATUS_LABELS: Record<TemplateStatus, string> = {
   draft: "مسودة",
