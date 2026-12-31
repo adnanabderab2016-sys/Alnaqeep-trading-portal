@@ -204,9 +204,13 @@ export async function verifyProductPricesPersisted(
 /** Deterministic UUID for an import price chunk; identical retries replay instead of duplicating audit rows. */
 export async function createProductPriceImportBatchId(
   fileHash: string | null | undefined,
+  fileVersion: number,
   batchIndex: number,
   rows: readonly ProductPriceRow[],
 ): Promise<string> {
+  if (!Number.isSafeInteger(fileVersion) || fileVersion < 1) {
+    throw new Error("رقم نسخة ملف الاستيراد غير صالح.");
+  }
   if (!Number.isSafeInteger(batchIndex) || batchIndex < 0) {
     throw new Error("رقم دفعة الأسعار غير صالح.");
   }
@@ -224,6 +228,7 @@ export async function createProductPriceImportBatchId(
   const identity = JSON.stringify({
     purpose: "product-price-import-v1",
     fileHash: fileHash ?? null,
+    fileVersion,
     batchIndex,
     rows: canonicalRows,
   });

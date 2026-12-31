@@ -95,14 +95,16 @@ describe("product price persistence guards", () => {
 
   it("derives a stable, distinct UUID for an identical price-import chunk", async () => {
     const rows = [{ product_id: "product-1", tier: "wholesale_wholesale" as const, price: 11400 }];
-    const first = await createProductPriceImportBatchId("file-sha", 0, rows);
-    const replay = await createProductPriceImportBatchId("file-sha", 0, rows);
-    const changed = await createProductPriceImportBatchId("file-sha", 0, [
+    const first = await createProductPriceImportBatchId("file-sha", 1, 0, rows);
+    const replay = await createProductPriceImportBatchId("file-sha", 1, 0, rows);
+    const nextVersion = await createProductPriceImportBatchId("file-sha", 2, 0, rows);
+    const changed = await createProductPriceImportBatchId("file-sha", 1, 0, [
       { ...rows[0]!, price: 11500 },
     ]);
 
     expect(first).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
     expect(replay).toBe(first);
+    expect(nextVersion).not.toBe(first);
     expect(changed).not.toBe(first);
   });
 

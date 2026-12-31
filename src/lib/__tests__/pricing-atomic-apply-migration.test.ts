@@ -86,6 +86,8 @@ describe("atomic pricing persistence", () => {
     expect(importPriceMigration).toContain("pricing_stale_preview");
     expect(importPriceService).toContain('_source: "import"');
     expect(importPriceService).toContain("createProductPriceImportBatchId");
+    expect(importPriceService).toContain("gate?.version ?? 1");
+    expect(importPriceService).toContain("fileVersion");
   });
 
   it("blocks generic SECURITY DEFINER import writes to prices without price-edit permission", () => {

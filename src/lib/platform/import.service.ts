@@ -791,6 +791,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           const batchRows = priceRows.slice(offset, offset + priceChunkSize);
           const batchId = await createProductPriceImportBatchId(
             parsed.hash,
+            gate?.version ?? 1,
             batchIndex,
             batchRows,
           );
