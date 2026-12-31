@@ -375,5 +375,128 @@ BEGIN
 END;
 $$;
 
+
+DO $stock_known_import$
+DECLARE
+  _result jsonb;
+BEGIN
+  -- Pre-existing legacy products have numeric balances but no verified marker.
+  INSERT INTO public.products(sku, name, organization_id, stock, stock_known)
+  VALUES
+    ('LEGACY-EXPLICIT', 'Legacy item', 'default', 0, false),
+    ('LEGACY-KEEP', 'Verified item', 'default', 86, true);
+
+  INSERT INTO public.import_jobs(
+    id, organization_id, table_name, status, mode, user_id
+  ) VALUES (
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    'default',
+    'products',
+    'running',
+    'apply',
+    '11111111-1111-4111-8111-111111111111'
+  );
+  INSERT INTO public.import_locks(organization_id, table_name, job_id, locked_by)
+  VALUES (
+    'default',
+    'products',
+    'ffffffff-ffff-4fff-8fff-ffffffffffff',
+    '11111111-1111-4111-8111-111111111111'
+  );
+
+  -- Compatibility with old clients: explicit stock is trusted server-side,
+  -- even when the caller does not send stock_known.
+  _result := public.import_upsert_chunk(
+    'products',
+    '[{"sku":"LEGACY-EXPLICIT","name":"Legacy item","stock":86}]'::jsonb,
+    'sku'
+  );
+  IF (_result->>'updated')::integer <> 1 OR NOT EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku='LEGACY-EXPLICIT' AND stock=86 AND stock_known IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'explicit_legacy_stock_not_marked_known: %', _result;
+  END IF;
+
+  -- A catalog-only update must not erase a previously verified balance.
+  _result := public.import_upsert_chunk(
+    'products',
+    '[{"sku":"LEGACY-EXPLICIT","name":"Catalog-only rename"}]'::jsonb,
+    'sku'
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku='LEGACY-EXPLICIT'
+      AND name='Catalog-only rename'
+      AND stock=86
+      AND stock_known IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'catalog_only_import_changed_known_stock';
+  END IF;
+
+  -- New products without an explicit balance remain unknown, regardless of
+  -- any client-supplied stock_known flag.
+  _result := public.import_upsert_chunk(
+    'products',
+    '[{"sku":"NEW-UNKNOWN","name":"Unknown balance","stock_known":true}]'::jsonb,
+    'sku'
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku='NEW-UNKNOWN' AND stock_known IS FALSE
+  ) THEN
+    RAISE EXCEPTION 'client_stock_known_flag_was_trusted';
+  END IF;
+
+  -- Explicit zero is a known zero, not missing stock.
+  _result := public.import_upsert_chunk(
+    'products',
+    '[{"sku":"KNOWN-ZERO","name":"Zero balance","stock":0}]'::jsonb,
+    'sku'
+  );
+  IF NOT EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku='KNOWN-ZERO' AND stock=0 AND stock_known IS TRUE
+  ) THEN
+    RAISE EXCEPTION 'explicit_zero_not_marked_known';
+  END IF;
+
+  BEGIN
+    PERFORM public.import_upsert_chunk(
+      'products',
+      '[{"sku":"NEGATIVE-STOCK","name":"Invalid","stock":-1}]'::jsonb,
+      'sku'
+    );
+    RAISE EXCEPTION 'negative_product_stock_was_allowed';
+  EXCEPTION
+    WHEN SQLSTATE '22023' THEN
+      IF SQLERRM <> 'product_stock_quantity_invalid' THEN RAISE; END IF;
+  END;
+
+  BEGIN
+    PERFORM public.import_upsert_chunk(
+      'products',
+      '[{"sku":"INVALID-STOCK","name":"Invalid","stock":"not-a-number"}]'::jsonb,
+      'sku'
+    );
+    RAISE EXCEPTION 'non_numeric_product_stock_was_allowed';
+  EXCEPTION
+    WHEN SQLSTATE '22023' THEN
+      IF SQLERRM <> 'product_stock_quantity_invalid' THEN RAISE; END IF;
+  END;
+
+  IF EXISTS (
+    SELECT 1 FROM public.products
+    WHERE sku IN ('NEGATIVE-STOCK','INVALID-STOCK')
+  ) THEN
+    RAISE EXCEPTION 'invalid_stock_product_was_persisted';
+  END IF;
+
+  DELETE FROM public.import_locks
+  WHERE job_id='ffffffff-ffff-4fff-8fff-ffffffffffff';
+END;
+$stock_known_import$;
+
+
 SELECT
   'PASS: PostgreSQL 17 import RPC, tenant-scoped category identity and names, parent FK, safe parent deletion, Onyx stock, pricing fallback, audit and tenant boundaries' AS verification;
