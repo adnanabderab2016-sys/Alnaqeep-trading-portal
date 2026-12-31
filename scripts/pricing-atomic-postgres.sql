@@ -299,11 +299,17 @@ $pricing_atomic$;
 SELECT
   'PASS: PostgreSQL 17 atomic pricing batch and verified inventory quick-edit boundary' AS verification;
 
+-- The disposable fixture has a two-second insert-delay trigger for the
+-- cancellation race test. Disable it for deterministic bulk fixture loading only.
+ALTER TABLE public.products DISABLE TRIGGER test_delay_product_insert;
+
 -- One file covering more than 500 product-tier rows must remain one transaction.
 INSERT INTO public.products(id, sku, name, organization_id)
 SELECT gen_random_uuid(), 'BULK-PRICE-' || lpad(g::text, 4, '0'),
        'Bulk price fixture ' || g, 'default'
 FROM generate_series(1, 501) AS g;
+
+ALTER TABLE public.products ENABLE TRIGGER test_delay_product_insert;
 
 DO $bulk_price_batch$
 DECLARE

@@ -432,6 +432,17 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       );
     }
 
+    const pricedSkus = new Set(productPriceInputs.map((row) => row.sku));
+    const missingPriceRows = sandbox.rows
+      .map((row) => String(row.sku ?? "").trim())
+      .filter((sku) => !sku || !pricedSkus.has(sku));
+    if (missingPriceRows.length) {
+      throw new ImportPlatformError(
+        "price_only_missing_prices",
+        `يوجد ${missingPriceRows.length} صفوف بلا سعر بيع صالح. لم يتم اعتماد أي سعر؛ أكمل عمود السعر في كل صف.`,
+      );
+    }
+
     const skuValues = [...new Set(productPriceInputs.map((row) => row.sku))];
     const existingProducts: { id: string; sku: string | null }[] = [];
     for (let offset = 0; offset < 100000; offset += 1000) {
