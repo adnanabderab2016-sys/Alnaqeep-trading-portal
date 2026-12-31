@@ -54,7 +54,7 @@ import {
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
 import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, isPriceOnlyTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
+import { applyTemplate, buildAutoTemplate, detectTemplate, isPriceOnlyTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 const PRIVATE_IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   gate_failed: "تعذر التحقق من بوابة الاستيراد قبل البدء. لم تبدأ كتابة البيانات؛ راجع مرجع الدعم.",
@@ -362,10 +362,18 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const targetTable = sandbox.template.targetTable;
   const isProducts = targetTable === "products";
   let productPriceInputs: ReturnType<typeof buildProductPriceInputs> = [];
+  let priceInputRows: Record<string, unknown>[] = sandbox.rows;
   if (isProducts) {
     try {
-      // Reject ambiguous/malformed prices before any catalog row is written.
-      productPriceInputs = buildProductPriceInputs(sandbox.rows);
+      // Validate the original workbook rows before sandbox duplicate policy can
+      // collapse repeated SKUs. Identical SKU/tier prices dedupe safely; any
+      // conflicting amount is rejected before a catalog or price write.
+      if (isPriceOnlyTemplate(sandbox.template)) {
+        priceInputRows = parsed.rows.map((row) =>
+          applyTemplate(sandbox.template, row, sandbox.headerMap),
+        );
+      }
+      productPriceInputs = buildProductPriceInputs(priceInputRows);
     } catch (error) {
       throw new ImportPlatformError(
         "invalid_product_price",
@@ -435,7 +443,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
     // Identical duplicate SKU/tier values are safely deduplicated by
     // buildProductPriceInputs; conflicting values fail before this branch.
-    const missingPriceRows = sandbox.rows.filter((row) => !hasExplicitSalePrice(row));
+    const missingPriceRows = priceInputRows.filter((row) => !hasExplicitSalePrice(row));
     if (missingPriceRows.length) {
       throw new ImportPlatformError(
         "price_only_missing_prices",
