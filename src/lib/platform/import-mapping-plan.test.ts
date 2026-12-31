@@ -7,7 +7,11 @@ describe("product import mapping plan — canonical base price", () => {
   it("maps base_price and price_wholesale_of_wholesale as the base tier and keeps explicit tier columns separate", () => {
     const stockTemplate = BUILTIN_TEMPLATES.find((template) => template.key === "onyx.stock");
     expect(stockTemplate).toBeDefined();
-    const basePricePlan = buildMappingPlan(stockTemplate!, ["رقم الصنف", "اسم الصنف", "base_price"]);
+    const basePricePlan = buildMappingPlan(stockTemplate!, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "base_price",
+    ]);
     const wholesaleOfWholesalePlan = buildMappingPlan(stockTemplate!, [
       "رقم الصنف",
       "اسم الصنف",

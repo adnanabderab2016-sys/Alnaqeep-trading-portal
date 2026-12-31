@@ -72,7 +72,9 @@ describe("atomic pricing persistence", () => {
     expect(importPriceMigration).toContain("_rows jsonb");
     expect(importPriceMigration).toContain("_source text");
     expect(importPriceMigration).toContain("_reason text");
-    expect(importPriceMigration).toContain("CREATE TABLE IF NOT EXISTS public.pricing_apply_batches");
+    expect(importPriceMigration).toContain(
+      "CREATE TABLE IF NOT EXISTS public.pricing_apply_batches",
+    );
     expect(importPriceMigration).toContain("NOTIFY pgrst, 'reload schema'");
   });
 

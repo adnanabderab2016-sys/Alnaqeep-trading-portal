@@ -66,7 +66,9 @@ export function buildProductPriceInputs(
   for (const [rowIndex, row] of rows.entries()) {
     for (const source of PRICE_SOURCE_FIELDS) {
       const raw = row[source.field];
-      if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) continue;
+      if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) {
+        continue;
+      }
 
       const sourceRow = rowIndex + 2;
       const sku = String(row.sku ?? "").trim();
