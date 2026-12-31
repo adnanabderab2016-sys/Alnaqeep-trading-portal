@@ -19,6 +19,10 @@ const importPriceService = readFileSync(
   new URL("../platform/product-prices.ts", import.meta.url),
   "utf8",
 );
+const importOrchestrator = readFileSync(
+  new URL("../platform/import.service.ts", import.meta.url),
+  "utf8",
+);
 const applyModule = readFileSync(new URL("../pricing/apply.ts", import.meta.url), "utf8");
 const quickEdit = readFileSync(
   new URL("../../components/admin/QuickEditPanel.tsx", import.meta.url),
@@ -86,7 +90,7 @@ describe("atomic pricing persistence", () => {
     expect(importPriceMigration).toContain("pricing_stale_preview");
     expect(importPriceService).toContain('_source: "import"');
     expect(importPriceService).toContain("createProductPriceImportBatchId");
-    expect(importPriceService).toContain("gate?.version ?? 1");
+    expect(importOrchestrator).toContain("gate?.version ?? 1");
     expect(importPriceService).toContain("fileVersion");
   });
 
