@@ -33,6 +33,17 @@ describe("product import mapping plan — canonical base price", () => {
     ]);
   });
 
+  it("offers a price-only mapping for SKU plus sale price without requiring name, unit or stock", () => {
+    const priceTemplate = BUILTIN_TEMPLATES.find((template) => template.key === "products.prices");
+    expect(priceTemplate).toBeDefined();
+    const plan = buildMappingPlan(priceTemplate!, ["رقم الصنف", "السعر"]);
+    expect(plan.map["رقم الصنف"]).toBe("sku");
+    expect(plan.map["السعر"]).toBe("price_wholesale_wholesale");
+    expect(plan.missingRequired).toEqual([]);
+    expect(plan.fields.find((field) => field.field === "sku")?.required).toBe(true);
+    expect(plan.fields.find((field) => field.field === "name")?.required).toBeFalsy();
+  });
+
   it("auto-selects the generic imported price as the first visible base-price option", () => {
     const stockTemplate = BUILTIN_TEMPLATES.find((template) => template.key === "onyx.stock");
     expect(stockTemplate).toBeDefined();

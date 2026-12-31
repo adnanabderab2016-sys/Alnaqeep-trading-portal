@@ -3,6 +3,7 @@ import {
   BUILTIN_TEMPLATES,
   buildAutoTemplate,
   detectTemplate,
+  isPriceOnlyTemplate,
   isStockBalanceTemplate,
   mapHeaders,
 } from "./templates";
@@ -35,6 +36,20 @@ describe("semantic import template detection", () => {
     const { map } = mapHeaders(template!, ["رقم الصنف", "اسم الصنف", "العبوه", "رقم الباركود"]);
     expect(map["العبوه"]).toBe("unit");
     expect(map["رقم الباركود"]).toBe("barcode");
+  });
+
+  it("routes SKU plus sale price to an existing-products-only price template", () => {
+    const headers = ["رقم الصنف", "السعر"];
+    const detected = detectTemplate(BUILTIN_TEMPLATES, headers);
+    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, headers);
+    expect(detected?.template.key).toBe("products.prices");
+    expect(automatic?.key).toBe("products.prices.auto");
+    expect(isPriceOnlyTemplate(automatic!)).toBe(true);
+  });
+
+  it("keeps stock workbooks out of the price-only template", () => {
+    const detected = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"]);
+    expect(detected?.template.key).toBe("onyx.stock");
   });
 
   it("selects the stock template only when an explicit balance header exists", () => {

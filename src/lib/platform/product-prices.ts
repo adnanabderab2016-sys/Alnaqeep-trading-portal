@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tier } from "@/hooks/use-auth";
 import type { Database } from "@/integrations/supabase/types";
 import type { ImportJobResult } from "@/lib/import-upsert";
-import { coerceValue } from "./fields";
+import { coerceValue, normalizeKey } from "./fields";
 
 export type ProductPriceRow = {
   product_id: string;
@@ -15,6 +15,52 @@ export type ProductPriceInput = {
   tier: Tier;
   price: number;
 };
+
+export type ExistingProductIdentity = { id: string; sku: string | null };
+
+/** Match every requested SKU to one active existing product; unresolved or ambiguous identities fail closed. */
+export function matchPriceImportSkusToExistingProducts(
+  requestedSkus: readonly string[],
+  products: readonly ExistingProductIdentity[],
+): { productIdsBySku: Map<string, string>; missingSkus: string[] } {
+  const exact = new Map<string, string>();
+  const normalized = new Map<string, string>();
+  const ambiguous = new Set<string>();
+
+  for (const product of products) {
+    const sku = String(product.sku ?? "").trim();
+    if (!sku) continue;
+    const previousExact = exact.get(sku);
+    if (previousExact && previousExact !== product.id) {
+      throw new Error(`رقم الصنف «${sku}» غير فريد في الكتالوج؛ أوقفنا استيراد الأسعار.`);
+    }
+    exact.set(sku, product.id);
+
+    const key = normalizeKey(sku);
+    if (!key) continue;
+    const previous = normalized.get(key);
+    if (previous && previous !== product.id) ambiguous.add(key);
+    else normalized.set(key, product.id);
+  }
+
+  const productIdsBySku = new Map<string, string>();
+  const missingSkus: string[] = [];
+  for (const rawSku of requestedSkus) {
+    const sku = String(rawSku).trim();
+    if (!sku || productIdsBySku.has(sku)) continue;
+    const exactId = exact.get(sku);
+    if (exactId) {
+      productIdsBySku.set(sku, exactId);
+      continue;
+    }
+    const key = normalizeKey(sku);
+    const normalizedId = key && !ambiguous.has(key) ? normalized.get(key) : undefined;
+    if (normalizedId) productIdsBySku.set(sku, normalizedId);
+    else missingSkus.push(sku);
+  }
+
+  return { productIdsBySku, missingSkus };
+}
 
 export type EffectiveTierPriceState = {
   prices: Record<Tier, number>;
@@ -249,6 +295,8 @@ export async function createProductPriceImportBatchId(
   ].join("-");
 }
 
+export const MAX_PRICING_BATCH_ROWS = 2000;
+
 export type ImportedPriceBatchResult = {
   applied: number;
   replayed: boolean;
@@ -261,8 +309,8 @@ export async function applyImportedProductPriceBatch(
   rows: readonly ProductPriceRow[],
   reason: string,
 ): Promise<ImportedPriceBatchResult> {
-  if (!rows.length || rows.length > 500) {
-    throw new Error("دفعة الأسعار يجب أن تحتوي من 1 إلى 500 صف.");
+  if (!rows.length || rows.length > MAX_PRICING_BATCH_ROWS) {
+    throw new Error(`دفعة الأسعار يجب أن تحتوي من 1 إلى ${MAX_PRICING_BATCH_ROWS} صف.`);
   }
   const rpcRows = rows.map((row) => ({
     product_id: row.product_id,

@@ -15,6 +15,13 @@ const importPriceMigration = readFileSync(
   ),
   "utf8",
 );
+const expandedPriceBatchMigration = readFileSync(
+  new URL(
+    "../../../supabase/migrations/20270101020000_expand_atomic_pricing_batch_to_2000_rows.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
 const importPriceService = readFileSync(
   new URL("../platform/product-prices.ts", import.meta.url),
   "utf8",
@@ -66,6 +73,20 @@ describe("atomic pricing persistence", () => {
     expect(migration).toContain(
       "GRANT EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)",
     );
+  });
+
+  it("supports a full catalogue price file in one 2,000-row atomic transaction", () => {
+    expect(expandedPriceBatchMigration).toContain("row_count <= 2000");
+    expect(expandedPriceBatchMigration).toContain("jsonb_array_length(_rows) > 2000");
+    expect(importPriceService).toContain("MAX_PRICING_BATCH_ROWS");
+  });
+
+  it("routes SKU-and-price-only Excel imports through existing products without catalogue writes", () => {
+    expect(importOrchestrator).toContain("isPriceOnlyTemplate(sandbox.template)");
+    expect(importOrchestrator).toContain('table_name: "product_prices"');
+    expect(importOrchestrator).toContain("no_catalog_or_stock_writes: true");
+    expect(importOrchestrator).toContain("matchPriceImportSkusToExistingProducts");
+    expect(importOrchestrator).toContain("verifyProductPricesPersisted(supabase, priceRows)");
   });
 
   it("installs the exact RPC signature and refreshes PostgREST schema cache", () => {

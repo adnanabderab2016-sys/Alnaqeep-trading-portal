@@ -28,7 +28,7 @@ import { DQS_LABELS } from "@/lib/platform/dqs";
 import type { DuplicateAction } from "@/lib/platform/import-gate.functions";
 import { useSystemConfig, DUPLICATE_POLICY_LABELS, duplicatePolicyFor, type DuplicatePolicy } from "@/lib/config/system-config";
 import {
-  parseImportFile, validateImport, applyImport, canProceedWithImport, isStockBalanceTemplate, loadTemplates, buildMappingPlan, learnedFor,
+  parseImportFile, validateImport, applyImport, canProceedWithImport, isPriceOnlyTemplate, isStockBalanceTemplate, loadTemplates, buildMappingPlan, learnedFor,
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
@@ -148,6 +148,7 @@ function ImportTab() {
   useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
   const categoryPlanReady = sandbox?.template.targetTable !== "products"
     || isStockBalanceTemplate(sandbox.template)
+    || isPriceOnlyTemplate(sandbox.template)
     || (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
@@ -225,7 +226,7 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
-    if (sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template)) {
+    if (sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && !isPriceOnlyTemplate(sandbox.template)) {
       if (!categoryPlan) {
         toast.error("انتظر اكتمال معاينة التصنيف التلقائي قبل الاعتماد.");
         return;
@@ -247,7 +248,7 @@ function ImportTab() {
       const { data: u } = await supabase.auth.getUser();
       const res = await applyImport({
         sandbox, parsed, config, file, dryRun,
-        productCategoryPlan: sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template)
+        productCategoryPlan: sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && !isPriceOnlyTemplate(sandbox.template)
           ? categoryPlan ?? undefined
           : undefined,
         duplicateAction: dupAction,
@@ -491,11 +492,17 @@ function ImportTab() {
               )}
             </Card>
 
-            {sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && (
+            {sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && !isPriceOnlyTemplate(sandbox.template) && (
               <ProductCategoryPreview
                 rows={sandbox.rows}
                 onPlanChange={onCategoryPlanChange}
               />
+            )}
+
+            {isPriceOnlyTemplate(sandbox.template) && (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+                <b>استيراد أسعار فقط:</b> سيحدّث النظام أسعار الأصناف الموجودة برقم الصنف، ولن يغيّر الأسماء أو التصنيفات أو أرصدة المخزون، ولن ينشئ أصنافًا جديدة.
+              </div>
             )}
 
             <Card title="المعاينة والاعتماد — البيانات الفعلية" icon={<FileSpreadsheet className="w-4 h-4" />}>

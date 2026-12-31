@@ -312,6 +312,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261231020000_mark_product_stock_known_from_explicit_import.sql
 \i supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql
 \i supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql
+\i supabase/migrations/20270101020000_expand_atomic_pricing_batch_to_2000_rows.sql
 -- Re-applying the tenant-scoped name migration must also remain safe.
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 

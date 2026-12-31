@@ -299,6 +299,83 @@ $pricing_atomic$;
 SELECT
   'PASS: PostgreSQL 17 atomic pricing batch and verified inventory quick-edit boundary' AS verification;
 
+-- One file covering more than 500 product-tier rows must remain one transaction.
+INSERT INTO public.products(id, sku, name, organization_id)
+SELECT gen_random_uuid(), 'BULK-PRICE-' || lpad(g::text, 4, '0'),
+       'Bulk price fixture ' || g, 'default'
+FROM generate_series(1, 501) AS g;
+
+DO $bulk_price_batch$
+DECLARE
+  _rows jsonb;
+  _applied integer;
+  _replayed boolean;
+  _batch uuid := 'abababab-0000-4000-8000-000000000501';
+  _during_prices integer;
+  _during_logs integer;
+  _during_batches integer;
+BEGIN
+  SELECT jsonb_agg(jsonb_build_object(
+    'product_id', p.id,
+    'tier', 'retail',
+    'new_price', 42
+  ) ORDER BY p.sku)
+  INTO _rows
+  FROM public.products p
+  WHERE p.sku LIKE 'BULK-PRICE-%';
+
+  IF jsonb_array_length(_rows) <> 501 THEN
+    RAISE EXCEPTION 'bulk_price_fixture_row_count_invalid';
+  END IF;
+
+  BEGIN
+    SELECT r.applied, r.replayed INTO _applied, _replayed
+    FROM public.apply_pricing_batch(
+      _batch,
+      _rows,
+      'postgres_fixture',
+      'one file atomic batch over 500 rows'
+    ) r;
+
+    IF _applied <> 501 OR _replayed IS TRUE THEN
+      RAISE EXCEPTION 'bulk_price_batch_apply_invalid: %, %', _applied, _replayed;
+    END IF;
+
+    SELECT count(*) INTO _during_prices
+    FROM public.product_prices pp
+    JOIN public.products p ON p.id=pp.product_id
+    WHERE p.sku LIKE 'BULK-PRICE-%' AND pp.tier='retail';
+    SELECT count(*) INTO _during_logs
+    FROM public.price_change_log WHERE batch_id=_batch;
+    SELECT count(*) INTO _during_batches
+    FROM public.pricing_apply_batches WHERE batch_id=_batch;
+
+    IF _during_prices <> 501 OR _during_logs <> 501 OR _during_batches <> 1 THEN
+      RAISE EXCEPTION 'bulk_price_batch_side_effect_counts_invalid: %, %, %',
+        _during_prices, _during_logs, _during_batches;
+    END IF;
+
+    RAISE EXCEPTION USING ERRCODE='PZ501', MESSAGE='ROLLBACK_BULK_PRICE_BATCH_TEST';
+  EXCEPTION WHEN SQLSTATE 'PZ501' THEN
+    NULL;
+  END;
+
+  IF EXISTS (
+    SELECT 1 FROM public.product_prices pp
+    JOIN public.products p ON p.id=pp.product_id
+    WHERE p.sku LIKE 'BULK-PRICE-%'
+  ) THEN
+    RAISE EXCEPTION 'bulk_price_test_rollback_left_prices';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.price_change_log WHERE batch_id=_batch) THEN
+    RAISE EXCEPTION 'bulk_price_test_rollback_left_change_log';
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.pricing_apply_batches WHERE batch_id=_batch) THEN
+    RAISE EXCEPTION 'bulk_price_test_rollback_left_batch';
+  END IF;
+END;
+$bulk_price_batch$;
+
 -- Final-SHA verification rerun marker: no SQL behavior changed.
 -- 2026-12-31 checkpoint: price-import RPC signature, missing-tier baseline,
 -- audited history, deterministic retry/version identity are covered by PG17.

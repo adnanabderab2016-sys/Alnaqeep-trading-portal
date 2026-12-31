@@ -102,6 +102,7 @@ jobs:
           src/lib/platform/product-category-inference.test.ts
           src/components/import/ProductCategoryPreview.tsx
           src/components/import/MappingReview.tsx
+          src/routes/admin.data-center.tsx
           src/lib/__tests__/universal-import.test.ts
           src/lib/__tests__/product-prices.test.ts
           src/lib/pricing/apply.ts

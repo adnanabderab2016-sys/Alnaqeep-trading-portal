@@ -45,6 +45,7 @@ import {
   applyImportedProductPriceBatch,
   buildProductPriceInputs,
   createProductPriceImportBatchId,
+  matchPriceImportSkusToExistingProducts,
   resolveProductPriceInputs,
   verifyProductPricesPersisted,
 } from "./product-prices";
@@ -52,7 +53,7 @@ import {
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
 import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
+import { buildAutoTemplate, detectTemplate, isPriceOnlyTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 const PRIVATE_IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   gate_failed: "تعذر التحقق من بوابة الاستيراد قبل البدء. لم تبدأ كتابة البيانات؛ راجع مرجع الدعم.",
@@ -414,6 +415,213 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     IMPORT_KEYS[targetTable]?.cols ?? [],
   );
 
+  // Price-only workbooks resolve every SKU to an existing product, then commit
+  // the entire file through one idempotent atomic pricing transaction. No
+  // product, category, unit, or stock data is written by this path.
+  if (isPriceOnlyTemplate(sandbox.template)) {
+    if (!productPriceInputs.length) {
+      throw new ImportPlatformError(
+        "price_only_empty",
+        "لم يتم العثور على أي سعر بيع صالح في الملف. اربط عمود السعر الأساسي أو أحد مستويات البيع قبل الاعتماد.",
+      );
+    }
+    if (sandbox.duplicates > 0 || sandbox.rejected.length > 0) {
+      throw new ImportPlatformError(
+        "price_only_rows_rejected",
+        `ملف الأسعار يحتوي على ${sandbox.duplicates} صفوف مكررة و${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الملف أولاً حتى لا يتم اعتماد جزء من الأسعار فقط.`,
+      );
+    }
+
+    const skuValues = [...new Set(productPriceInputs.map((row) => row.sku))];
+    const existingProducts: { id: string; sku: string | null }[] = [];
+    for (let offset = 0; offset < 100000; offset += 1000) {
+      const { data: productsPage, error: productLookupError } = await supabase
+        .from("products")
+        .select("id,sku")
+        .is("deleted_at", null)
+        .order("sku")
+        .range(offset, offset + 999);
+      if (productLookupError) {
+        throw new ImportPlatformError(
+          "price_only_catalog_lookup_failed",
+          "تعذر قراءة فهرس الأصناف للتحقق من أرقام الملف؛ لم تُكتب أي أسعار.",
+        );
+      }
+      existingProducts.push(...(productsPage ?? []));
+      if ((productsPage ?? []).length < 1000) break;
+      if (offset === 99000) {
+        throw new ImportPlatformError(
+          "price_only_catalog_limit",
+          "تجاوز فهرس الأصناف حد القراءة الآمن؛ أوقفنا الاعتماد دون كتابة.",
+        );
+      }
+    }
+
+    const { productIdsBySku, missingSkus } =
+      matchPriceImportSkusToExistingProducts(skuValues, existingProducts);
+    if (missingSkus.length) {
+      throw new ImportPlatformError(
+        "price_only_unknown_skus",
+        `أرقام الأصناف التالية غير موجودة في الكتالوج (${missingSkus.length}): ${missingSkus.slice(0, 20).join("، ")}. لم يتم اعتماد أي سعر؛ هذا القالب يحدّث الأصناف الموجودة فقط.`,
+      );
+    }
+
+    let priceRows: ReturnType<typeof resolveProductPriceInputs>;
+    try {
+      priceRows = resolveProductPriceInputs(productPriceInputs, productIdsBySku);
+    } catch (error) {
+      throw new ImportPlatformError(
+        "product_price_lookup_incomplete",
+        error instanceof Error ? error.message : "تعذر ربط كل أسعار البيع بالأصناف الموجودة.",
+      );
+    }
+    if (priceRows.length > 2000) {
+      throw new ImportPlatformError(
+        "price_only_batch_too_large",
+        `يحتوي الملف على ${priceRows.length} قيمة سعر. الحد الآمن للدفعة الذرية الواحدة هو 2000 قيمة؛ قسّم الملف إلى ملفات أصغر دون تغيير أرقام الأصناف.`,
+      );
+    }
+    const distinctProducts = new Set(priceRows.map((row) => row.product_id));
+    if (dryRun) {
+      return {
+        gate,
+        jobId: null,
+        inserted: 0,
+        updated: 0,
+        failed: 0,
+        read: parsed.rows.length,
+        durationMs: 0,
+        status: "dry_run",
+        qualityScore: sandbox.quality.score,
+        failedChunkOffsets: [],
+        stagedProducts: 0,
+        stockKnownProducts: 0,
+        publishedProducts: 0,
+        pricingRowsWritten: 0,
+        pricingBatchIds: [],
+        pricingBatchesReplayed: 0,
+      };
+    }
+
+    const jobStartedAt = Date.now();
+    const jobMeta = {
+      notes: notes ?? "استيراد أسعار بيع فقط — لا تغيير في بيانات الأصناف أو المخزون",
+      template: { key: sandbox.template.key, version: sandbox.template.version, erp: sandbox.template.erpSource },
+      quality: sandbox.quality,
+      dqs: sandbox.dqs,
+      file_hash: parsed.hash,
+      explicit_price_rows: priceRows.length,
+      products_matched: distinctProducts.size,
+      pricing_mode: "existing_products_only",
+    };
+    const { data: priceJob, error: priceJobError } = await supabase
+      .from("import_jobs")
+      .insert({
+        user_id: userId ?? null,
+        source,
+        table_name: "product_prices",
+        file_name: parsed.fileName,
+        file_size: parsed.size,
+        file_hash: parsed.hash,
+        status: "running",
+        mode: "apply",
+        strict: true,
+        chunk_size: priceRows.length,
+        rows_read: parsed.rows.length,
+        rows_skipped: sandbox.rejected.length,
+        rows_duplicated: sandbox.duplicates,
+        started_at: new Date().toISOString(),
+        meta: jobMeta as any,
+      })
+      .select("id")
+      .single();
+    if (priceJobError || !priceJob?.id) {
+      throw new ImportPlatformError(
+        "price_only_job_create_failed",
+        "تعذر إنشاء سجل مهمة استيراد الأسعار؛ لم يتم تنفيذ أي كتابة.",
+      );
+    }
+
+    try {
+      // One idempotent database transaction covers the complete file.
+      const batchId = await createProductPriceImportBatchId(parsed.hash, 1, 0, priceRows);
+      const batchResult = await applyImportedProductPriceBatch(
+        supabase,
+        batchId,
+        priceRows,
+        `استيراد أسعار بيع فقط من ${parsed.fileName}`,
+      );
+      if (batchResult.applied !== priceRows.length) {
+        throw new Error("لم تؤكد قاعدة البيانات اعتماد كل قيم الأسعار في الملف.");
+      }
+      await verifyProductPricesPersisted(supabase, priceRows);
+
+      const durationMs = Date.now() - jobStartedAt;
+      const { error: jobFinalizeError } = await supabase
+        .from("import_jobs")
+        .update({
+          status: "completed",
+          finished_at: new Date().toISOString(),
+          duration_ms: durationMs,
+          rows_updated: distinctProducts.size,
+          rows_inserted: 0,
+          rows_failed: 0,
+          error_summary: null,
+          meta: {
+            ...jobMeta,
+            pricing_rows_verified: batchResult.applied,
+            pricing_batch_id: batchId,
+            pricing_batch_replayed: batchResult.replayed,
+          } as any,
+        })
+        .eq("id", priceJob.id);
+      if (jobFinalizeError) {
+        throw new Error(`تم حفظ الأسعار لكن تعذر إنهاء سجل المهمة: ${jobFinalizeError.message}`);
+      }
+
+      await logAudit("import.prices_only.apply", "import_jobs", priceJob.id, {
+        file: parsed.fileName,
+        products_updated: distinctProducts.size,
+        price_rows_verified: batchResult.applied,
+        batch_id: batchId,
+        batch_replayed: batchResult.replayed,
+        no_catalog_or_stock_writes: true,
+      }).catch(() => undefined);
+
+      return {
+        gate,
+        jobId: priceJob.id,
+        inserted: 0,
+        updated: distinctProducts.size,
+        failed: 0,
+        read: parsed.rows.length,
+        durationMs,
+        status: "completed",
+        qualityScore: sandbox.quality.score,
+        failedChunkOffsets: [],
+        stagedProducts: 0,
+        stockKnownProducts: 0,
+        publishedProducts: 0,
+        pricingRowsWritten: batchResult.applied,
+        pricingBatchIds: [batchId],
+        pricingBatchesReplayed: batchResult.replayed ? 1 : 0,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await supabase
+        .from("import_jobs")
+        .update({
+          status: "failed",
+          finished_at: new Date().toISOString(),
+          duration_ms: Date.now() - jobStartedAt,
+          rows_failed: priceRows.length,
+          error_summary: message.slice(0, 1800),
+          meta: { ...jobMeta, error: message.slice(0, 1800) } as any,
+        })
+        .eq("id", priceJob.id);
+      throw new ImportPlatformError("product_price_apply_failed", message);
+    }
+  }
 
   if (isProducts) {
     // Resolve existing SKUs before staging. A lookup failure must stop the import:

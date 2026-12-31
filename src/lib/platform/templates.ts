@@ -34,6 +34,13 @@ export function isStockBalanceTemplate(
   );
 }
 
+/** Price-only imports update existing product prices and never write catalogue or stock fields. */
+export function isPriceOnlyTemplate(
+  template: Pick<TemplateDef, "key" | "targetTable">,
+): boolean {
+  return template.targetTable === "products" && template.key.startsWith("products.prices");
+}
+
 export interface TemplateDef {
   key: string;
   version: number;
@@ -71,6 +78,24 @@ const col = (
  * القوالب مجرد ملفات مساعدة: الاستيراد ينجح بدونها عبر الكشف التلقائي.
  */
 export const BUILTIN_TEMPLATES: TemplateDef[] = [
+  {
+    key: "products.prices",
+    version: 1,
+    name: "استيراد أسعار الأصناف الحالية فقط",
+    description: "يحدّث أسعار البيع للأصناف الموجودة برقم الصنف فقط؛ لا ينشئ أصنافًا ولا يغيّر الاسم أو التصنيف أو المخزون.",
+    erpSource: "generic",
+    kind: "import",
+    targetTable: "products",
+    status: "active",
+    builtIn: true,
+    duplicatePolicy: "update",
+    columns: [
+      col("sku", "رقم الصنف", ["sku", "رقم الصنف", "كود الصنف", "رقم المادة", "item code", "item number", "product code"], { required: true }),
+      col("price_wholesale_wholesale", "السعر الأساسي — السعر المستورد", ["السعر", "سعر البيع", "السعر الأساسي", "السعر الاساسي", "سعر الأساس", "base price", "basic price", "price", "selling price", "sale price", "unit price", "sell_price_1"], { kind: "number" }),
+      col("price_wholesale", "سعر الجملة", ["سعر الجملة", "سعر الموزع", "wholesale price", "distributor price", "price2"], { kind: "number" }),
+      col("price_retail", "سعر التجزئة", ["سعر التجزئة", "سعر المستهلك", "retail price", "consumer price", "price3"], { kind: "number" }),
+    ],
+  },
   {
     key: "products.master",
     version: 1,
@@ -509,6 +534,11 @@ function isSemanticallyCompatibleImportTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): boolean {
+  if (isPriceOnlyTemplate(template)) {
+    if (hasAnyHeader(headers, STOCK_BALANCE_HEADERS)) return false;
+    const mappedFields = Object.values(mapHeaders(template, headers, learned).map);
+    return mappedFields.includes("sku") && mappedFields.some((field) => field.startsWith("price_"));
+  }
   if (template.key === "onyx.stock") {
     const mapping = mapHeaders(template, headers, learned).map;
     return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && Object.values(mapping).includes("stock");
@@ -547,6 +577,18 @@ export function detectTemplate(
         score: Object.keys(stockMapping.map).length / Math.max(stockTemplate.columns.length, 1),
       };
     }
+  }
+
+  // A price-only workbook takes the safer existing-products-only path.
+  const pricesTemplate = templates.find(
+    (template) => template.key === "products.prices" && template.status === "active" && template.kind === "import",
+  );
+  if (pricesTemplate && isSemanticallyCompatibleImportTemplate(pricesTemplate, headers, learned)) {
+    return {
+      template: pricesTemplate,
+      score: Object.keys(mapHeaders(pricesTemplate, headers, learned).map).length /
+        Math.max(pricesTemplate.columns.length, 1),
+    };
   }
 
   let best: { template: TemplateDef; score: number } | null = null;
@@ -590,6 +632,24 @@ export function buildAutoTemplate(
         })),
       };
     }
+  }
+
+  const pricesTemplate = templates.find(
+    (template) => template.key === "products.prices" && template.status !== "archived" && template.kind === "import",
+  );
+  if (pricesTemplate && isSemanticallyCompatibleImportTemplate(pricesTemplate, headers, learned)) {
+    const { map } = mapHeaders(pricesTemplate, headers, learned);
+    const used = new Set(Object.values(map));
+    return {
+      ...pricesTemplate,
+      key: "products.prices.auto",
+      name: "كشف تلقائي — استيراد أسعار الأصناف الحالية فقط",
+      builtIn: false,
+      columns: pricesTemplate.columns.map((column) => ({
+        ...column,
+        required: !!column.required && used.has(column.field),
+      })),
+    };
   }
 
   let best: { template: TemplateDef; matched: number } | null = null;

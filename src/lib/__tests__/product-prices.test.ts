@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   assertImportJobFullyWritten,
+  MAX_PRICING_BATCH_ROWS,
+  matchPriceImportSkusToExistingProducts,
   assertProductPricesPersisted,
   buildProductPriceInputs,
   createProductPriceImportBatchId,
@@ -29,6 +31,23 @@ const prices: ProductPriceRow[] = [
 ];
 
 describe("product price persistence guards", () => {
+  it("supports one atomic file batch for up to 2,000 product-tier prices", () => {
+    expect(MAX_PRICING_BATCH_ROWS).toBe(2000);
+  });
+
+  it("matches exact and Arabic-digit SKUs only to existing products", () => {
+    const result = matchPriceImportSkusToExistingProducts(
+      ["10101001", "١٠١٠١٠٠٢", "MISSING"],
+      [
+        { id: "product-1", sku: "10101001" },
+        { id: "product-2", sku: "10101002" },
+      ],
+    );
+    expect(result.productIdsBySku.get("10101001")).toBe("product-1");
+    expect(result.productIdsBySku.get("١٠١٠١٠٠٢")).toBe("product-2");
+    expect(result.missingSkus).toEqual(["MISSING"]);
+  });
+
   it("uses the canonical base price for absent wholesale and retail rows without persisting overrides", () => {
     expect(resolveEffectiveTierPrices([{ tier: "wholesale_wholesale", price: 11400 }])).toEqual({
       prices: { wholesale_wholesale: 11400, wholesale: 11400, retail: 11400 },
