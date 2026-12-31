@@ -797,3 +797,33 @@ No Production deployment, PR merge, production database write, invented price/st
 - No live inventory/price/category import, authenticated browser E2E, tenant A/B browser acceptance, backup restore drill, or Safe Browsing clearance has been completed. Google report remains submitted / review pending.
 - No Vercel deployment/build quota used, no paid service, no custom domain change.
 - Next safe steps: remediate repository-wide lint debt without disabling rules; obtain/restore real commercial stock and base-price source files under controlled approval; stage and verify imports on an isolated database; schedule separately authorized production migration/restore, browser acceptance, and final release.
+
+
+---
+
+## 2026-12-31 — PR #9 merged into integration branch
+
+### Merge result
+- PR #9 is **CLOSED / MERGED** into `security/supabase-definer-execution`.
+- Merge commit: `c40b2630be4c1407e0955456e008f79f3a4f745e`.
+- Merge parents: integration base `edb345b4bcd37ec27692cbeacd65cf66c0bea80c` and verified PR head `0aa54d3d183e76522f832454b570df807b53872e`.
+- Repository `main` remains unchanged at `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. This was intentionally an integration-branch merge only; the P3 main-branch promotion and global ACTIVE_HANDOFF / acceptance-matrix updates remain outstanding.
+
+### Final exact-head evidence before merge (SHA `0aa54d3...`)
+- PostgreSQL 17 run [#52873549893](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52873549893): **SUCCESS**; migrations, import cancellation/race, customer base-price fallback and tier override, and tenant-scoped RPC tests all passed.
+- App CI run [#52873550008](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52873550008):
+  - Configuration/independence **PASS**
+  - Recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - Unit/integration tests **PASS**
+  - Focused lint for changed safety/catalog files **PASS**
+  - Vite/Nitro build **PASS**
+  - Repository-wide lint **FAIL**: 8,221 findings (8,192 errors / 29 warnings). This remains explicitly open cleanup debt; no lint rule was disabled.
+
+### Runtime / release status (unchanged by merge)
+- The base-price dropdown option and generic `السعر` mapping fix, base-price inheritance, SKU group navigation, unknown-stock visibility/order blocks, strict category upsert and stale pending-cart guards are now part of the integration branch.
+- Current live business data remains 537 active/customer-visible products with unknown stock; 0 saved categories, 0 product-price rows and 0 orders. No live data was changed or synthesized.
+- Tenant RPC hardening migration remains unapplied to connected production Supabase; no production migrations/imports, no browser acceptance, no recovery drill and no real catalog/stock/price restore have been performed.
+- Google Safe Browsing report remains submitted / review pending; no clearance claimed.
+- No Vercel deployment/build quota, paid upgrades, custom domain changes or live ERP integrations.
+- Next authorized owner: P3 to review and promote the integration branch to `main`, update global ACTIVE_HANDOFF / acceptance matrix, then carry out the separately approved final release/deployment gates. Do not claim production readiness until those gates are proven.
