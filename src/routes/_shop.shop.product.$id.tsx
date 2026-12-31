@@ -49,9 +49,7 @@ function ProductDetail() {
     (visibility.use_whitelist && !p.is_customer_visible);
 
   if (hiddenByRules) {
-    return (
-      <div className="text-center py-10 text-muted-foreground">المنتج غير متاح حالياً</div>
-    );
+    return <div className="text-center py-10 text-muted-foreground">المنتج غير متاح حالياً</div>;
   }
 
   // السعر لا يُعرض للعميل؛ الخادم يحدد السعر الأساسي أو سعر الفئة عند إرسال الطلب.
