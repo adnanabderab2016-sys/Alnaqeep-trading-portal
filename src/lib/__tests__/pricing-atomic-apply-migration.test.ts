@@ -8,6 +8,17 @@ const migration = readFileSync(
   ),
   "utf8",
 );
+const importPriceMigration = readFileSync(
+  new URL(
+    "../../../supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const importPriceService = readFileSync(
+  new URL("../platform/product-prices.ts", import.meta.url),
+  "utf8",
+);
 const applyModule = readFileSync(new URL("../pricing/apply.ts", import.meta.url), "utf8");
 const quickEdit = readFileSync(
   new URL("../../components/admin/QuickEditPanel.tsx", import.meta.url),
@@ -50,6 +61,23 @@ describe("atomic pricing persistence", () => {
     );
     expect(migration).toContain(
       "GRANT EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)",
+    );
+  });
+
+  it("lets import batches read the locked current price and retains engine stale-preview checks", () => {
+    expect(importPriceMigration).toContain("_has_old_price");
+    expect(importPriceMigration).toContain("IF _has_old_price");
+    expect(importPriceMigration).toContain("pricing_stale_preview");
+    expect(importPriceService).toContain('_source: "import"');
+    expect(importPriceService).toContain("createProductPriceImportBatchId");
+  });
+
+  it("blocks generic SECURITY DEFINER import writes to prices without price-edit permission", () => {
+    expect(importPriceMigration).toContain("_table = 'product_prices'");
+    expect(importPriceMigration).toContain("public.can_edit_prices(auth.uid())");
+    expect(importPriceMigration).toContain("pricing_permission_denied");
+    expect(importPriceMigration).toContain(
+      "GRANT EXECUTE ON FUNCTION public.import_upsert_chunk(text,jsonb,text)",
     );
   });
 

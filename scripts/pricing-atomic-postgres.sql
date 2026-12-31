@@ -222,7 +222,67 @@ BEGIN
     RAISE EXCEPTION 'authenticated_can_read_internal_pricing_batch_table';
   END IF;
 
-  RAISE NOTICE 'PASS: atomic price writes, detailed log, audit, outbox rollback, locked-price guard, stale-preview guard, tenant scope and idempotent replay';
+  -- Import mode omits old_price: the RPC locks the product/price row and
+  -- records the real database value without requiring a client-side pre-read.
+  SELECT r.applied, r.replayed
+    INTO _applied, _replayed
+  FROM public.apply_pricing_batch(
+    '99999999-0000-4000-8000-000000000009',
+    '[{"product_id":"80000000-0000-4000-8000-000000000008","tier":"retail","new_price":80}]'::jsonb,
+    'import',
+    'atomic import price baseline test'
+  ) r;
+  IF _applied <> 1 OR _replayed IS TRUE THEN
+    RAISE EXCEPTION 'pricing_import_without_old_price_failed: %, %', _applied, _replayed;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.price_change_log
+    WHERE batch_id = '99999999-0000-4000-8000-000000000009'
+      AND old_price = 0 AND new_price = 80 AND source = 'import'
+  ) THEN
+    RAISE EXCEPTION 'pricing_import_old_price_baseline_not_logged';
+  END IF;
+
+  -- A later import update records the currently locked database price as old_price.
+  SELECT r.applied, r.replayed
+    INTO _applied, _replayed
+  FROM public.apply_pricing_batch(
+    '99999999-0000-4000-8000-000000000010',
+    '[{"product_id":"80000000-0000-4000-8000-000000000008","tier":"retail","new_price":84}]'::jsonb,
+    'import',
+    'atomic import price baseline test'
+  ) r;
+  IF _applied <> 1 OR _replayed IS TRUE THEN
+    RAISE EXCEPTION 'pricing_import_existing_price_update_failed: %, %', _applied, _replayed;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM public.price_change_log
+    WHERE batch_id = '99999999-0000-4000-8000-000000000010'
+      AND old_price = 80 AND new_price = 84 AND source = 'import'
+  ) THEN
+    RAISE EXCEPTION 'pricing_import_existing_old_price_not_logged';
+  END IF;
+
+  -- Exact retry returns the committed batch and does not add another change log.
+  SELECT r.applied, r.replayed
+    INTO _applied, _replayed
+  FROM public.apply_pricing_batch(
+    '99999999-0000-4000-8000-000000000010',
+    '[{"product_id":"80000000-0000-4000-8000-000000000008","tier":"retail","new_price":84}]'::jsonb,
+    'import',
+    'atomic import price baseline test'
+  ) r;
+  IF _applied <> 1 OR _replayed IS NOT TRUE THEN
+    RAISE EXCEPTION 'pricing_import_retry_not_idempotent: %, %', _applied, _replayed;
+  END IF;
+  IF (
+    SELECT count(*) FROM public.price_change_log
+    WHERE batch_id = '99999999-0000-4000-8000-000000000010'
+  ) <> 1 THEN
+    RAISE EXCEPTION 'pricing_import_retry_duplicated_history';
+  END IF;
+
+  RAISE NOTICE 'PASS: atomic price writes, import baseline reads, detailed change log, audit, outbox rollback, locked-price guard, stale-preview guard, tenant scope and idempotent replay';
 END;
 $pricing_atomic$;
 

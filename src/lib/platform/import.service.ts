@@ -41,8 +41,9 @@ import {
   type ProductCategoryPlan,
 } from "./product-category-inference";
 import {
-  assertImportJobFullyWritten,
+  applyImportedProductPriceBatch,
   buildProductPriceInputs,
+  createProductPriceImportBatchId,
   resolveProductPriceInputs,
   verifyProductPricesPersisted,
 } from "./product-prices";
@@ -58,6 +59,8 @@ const PRIVATE_IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   product_price_lookup_incomplete:
     "تعذر التحقق من اكتمال أسعار البيع؛ ستبقى الأصناف غير المكتملة مخفية.",
   no_rows_written: "لم تُحفظ صفوف الأصناف المطلوبة؛ راجع تقرير الأخطاء قبل إعادة المحاولة.",
+  product_price_apply_failed:
+    "تعذر اعتماد أسعار البيع بشكل آمن. لم يُعلن نجاح الاستيراد؛ راجع مرجع الدعم وسجل الأسعار.",
 };
 
 export class ImportPlatformError extends Error {
@@ -289,6 +292,9 @@ export interface ApplyResult {
   stockKnownProducts?: number;
   /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
   publishedProducts?: number;
+  pricingRowsWritten?: number;
+  pricingBatchIds?: string[];
+  pricingBatchesReplayed?: number;
 }
 
 /**
@@ -381,6 +387,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   let stockKnownProductCount = 0;
   let readyProductSkus: string[] = [];
   let publishedProductCount = 0;
+  let pricingRowsWritten = 0;
+  let pricingBatchesReplayed = 0;
+  const pricingBatchIds: string[] = [];
 
   // ---- بوابة SSOT (المرحلة 2): عزل المسارات + المفاتيح القياسية + السلامة الزمنية
   try {
@@ -775,16 +784,32 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           );
         }
 
-        const priceResult = await runImportJob({
-          client: supabase,
-          table: "product_prices",
-          rows: priceRows,
-          userId: userId ?? null,
-          source,
-          notes: `أسعار الفئات المعتمدة من ${parsed.fileName}`,
-          strict: true,
-        });
-        assertImportJobFullyWritten(priceResult, priceRows.length, "اعتماد أسعار الأصناف");
+        const priceChunkSize = 500;
+        const priceImportReason = "استيراد أسعار الأصناف من مركز البيانات";
+        for (let offset = 0, batchIndex = 0; offset < priceRows.length; offset += priceChunkSize, batchIndex += 1) {
+          const batchRows = priceRows.slice(offset, offset + priceChunkSize);
+          const batchId = await createProductPriceImportBatchId(
+            parsed.hash,
+            batchIndex,
+            batchRows,
+          );
+          try {
+            const batchResult = await applyImportedProductPriceBatch(
+              supabase,
+              batchId,
+              batchRows,
+              priceImportReason,
+            );
+            pricingBatchIds.push(batchId);
+            pricingRowsWritten += batchResult.applied;
+            if (batchResult.replayed) pricingBatchesReplayed += 1;
+          } catch (error) {
+            throw new ImportPlatformError(
+              "product_price_apply_failed",
+              `فشل حفظ دفعة أسعار البيع ${batchIndex + 1} (الصفوف ${offset + 1}–${offset + batchRows.length}): ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
         await verifyProductPricesPersisted(supabase, priceRows);
       }
 
@@ -930,6 +955,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               staged_products: stagedProductCount,
               stock_known_products: stockKnownProductCount,
               published_products: publishedProductCount,
+              product_price_import: {
+                rows_verified: pricingRowsWritten,
+                batch_ids: pricingBatchIds,
+                batches_replayed: pricingBatchesReplayed,
+              },
             } as unknown as any,
           })
           .eq("id", res.jobId);
@@ -951,6 +981,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           staged_products: stagedProductCount,
           stock_known_products: stockKnownProductCount,
           published_products: publishedProductCount,
+          pricing_rows_verified: pricingRowsWritten,
+          pricing_batches: pricingBatchIds.length,
+          pricing_batches_replayed: pricingBatchesReplayed,
         },
       ).catch(() => undefined);
 
@@ -968,6 +1001,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stagedProducts: stagedProductCount,
         stockKnownProducts: stockKnownProductCount,
         publishedProducts: publishedProductCount,
+        pricingRowsWritten,
+        pricingBatchIds,
+        pricingBatchesReplayed,
       };
     } catch (e) {
       lastErr = e;

@@ -61,23 +61,47 @@ export function buildProductPriceInputs(
   rows: readonly Record<string, unknown>[],
 ): ProductPriceInput[] {
   const inputs: ProductPriceInput[] = [];
+  const seenPrices = new Map<string, { price: number; row: number }>();
 
-  for (const row of rows) {
+  for (const [rowIndex, row] of rows.entries()) {
     for (const source of PRICE_SOURCE_FIELDS) {
       const raw = row[source.field];
-      if (raw === null || raw === undefined || raw === "") continue;
+      if (
+        raw === null ||
+        raw === undefined ||
+        (typeof raw === "string" && raw.trim() === "")
+      ) continue;
 
+      const sourceRow = rowIndex + 2;
       const sku = String(row.sku ?? "").trim();
       if (!sku) {
-        throw new Error(`لا يمكن اعتماد ${source.label} بدون رقم صنف مطابق.`);
+        throw new Error(
+          `لا يمكن اعتماد ${source.label} في صف الملف ${sourceRow} بدون رقم صنف مطابق.`,
+        );
       }
 
       const coerced = coerceValue(source.field, raw);
-      const price = typeof coerced === "number" ? coerced : Number(coerced);
+      const parsedPrice = typeof coerced === "number" ? coerced : Number(coerced);
+      const price = Number.isFinite(parsedPrice)
+        ? Math.round((parsedPrice + Number.EPSILON) * 100) / 100
+        : Number.NaN;
       if (!Number.isFinite(price) || price <= 0) {
-        throw new Error(`قيمة ${source.label} للصنف ${sku} غير صالحة؛ يجب أن تكون أكبر من صفر.`);
+        throw new Error(
+          `قيمة ${source.label} للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب أن تكون أكبر من صفر وبحد أقصى منزلتين عشريتين.`,
+        );
       }
 
+      const key = `${sku}::${source.tier}`;
+      const prior = seenPrices.get(key);
+      if (prior) {
+        if (Math.abs(prior.price - price) > 0.000001) {
+          throw new Error(
+            `تكرر سعر ${source.label} للصنف ${sku} بقيمتين مختلفتين في صفّي الملف ${prior.row} و${sourceRow}؛ صحّح التكرار قبل الاعتماد.`,
+          );
+        }
+        continue;
+      }
+      seenPrices.set(key, { price, row: sourceRow });
       inputs.push({ sku, tier: source.tier, price });
     }
   }
@@ -177,4 +201,90 @@ export async function verifyProductPricesPersisted(
   }
 
   assertProductPricesPersisted(expected, data ?? []);
+}
+
+
+/** Deterministic UUID for an import price chunk; identical retries replay instead of duplicating audit rows. */
+export async function createProductPriceImportBatchId(
+  fileHash: string | null | undefined,
+  batchIndex: number,
+  rows: readonly ProductPriceRow[],
+): Promise<string> {
+  if (!Number.isSafeInteger(batchIndex) || batchIndex < 0) {
+    throw new Error("رقم دفعة الأسعار غير صالح.");
+  }
+  if (!globalThis.crypto?.subtle) {
+    throw new Error("المتصفح لا يدعم توليد مفتاح آمن لمنع تكرار اعتماد الأسعار.");
+  }
+
+  const canonicalRows = rows
+    .map((row) => ({
+      product_id: String(row.product_id),
+      tier: row.tier,
+      price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+    }))
+    .sort((a, b) =>
+      a.product_id.localeCompare(b.product_id) || a.tier.localeCompare(b.tier),
+    );
+  const identity = JSON.stringify({
+    purpose: "product-price-import-v1",
+    fileHash: fileHash ?? null,
+    batchIndex,
+    rows: canonicalRows,
+  });
+  const digest = new Uint8Array(
+    await globalThis.crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity)),
+  );
+  const bytes = digest.slice(0, 16);
+  // UUID v8: application-defined deterministic identifier derived from SHA-256.
+  bytes[6] = (bytes[6]! & 0x0f) | 0x80;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
+  return [
+    hex.slice(0, 8),
+    hex.slice(8, 12),
+    hex.slice(12, 16),
+    hex.slice(16, 20),
+    hex.slice(20, 32),
+  ].join("-");
+}
+
+export type ImportedPriceBatchResult = {
+  applied: number;
+  replayed: boolean;
+};
+
+/** Imported sale prices use the same atomic transaction as Pricing Engine. */
+export async function applyImportedProductPriceBatch(
+  client: SupabaseClient<Database>,
+  batchId: string,
+  rows: readonly ProductPriceRow[],
+  reason: string,
+): Promise<ImportedPriceBatchResult> {
+  if (!rows.length || rows.length > 500) {
+    throw new Error("دفعة الأسعار يجب أن تحتوي من 1 إلى 500 صف.");
+  }
+  const rpcRows = rows.map((row) => ({
+    product_id: row.product_id,
+    tier: row.tier,
+    new_price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+  }));
+  const { data, error } = await client.rpc(
+    "apply_pricing_batch" as never,
+    {
+      _batch_id: batchId,
+      _rows: rpcRows,
+      _source: "import",
+      _reason: reason,
+    } as never,
+  );
+  if (error) throw error;
+
+  const raw = Array.isArray(data) ? data[0] : data;
+  const result = raw as { applied?: unknown; replayed?: unknown } | null;
+  const applied = Number(result?.applied);
+  if (!Number.isInteger(applied) || applied !== rows.length) {
+    throw new Error("لم تؤكد قاعدة البيانات اعتماد جميع صفوف دفعة الأسعار.");
+  }
+  return { applied, replayed: result?.replayed === true };
 }

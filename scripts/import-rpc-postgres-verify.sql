@@ -12,6 +12,8 @@ DECLARE
   _other_org_root_id uuid;
   _delete_root_id uuid;
   _delete_child_id uuid;
+  _price_product_id uuid;
+  _price_count_before integer;
 BEGIN
   SELECT * INTO _job
   FROM public.import_jobs
@@ -30,6 +32,45 @@ BEGIN
 
   IF _job.status <> 'running' THEN
     RAISE EXCEPTION 'unexpected_job_status_after_race: %', _job.status;
+  END IF;
+
+  -- can_run_import alone must not let an authenticated user bypass the
+  -- separate can_edit_prices permission through this SECURITY DEFINER RPC.
+  SELECT id INTO _price_product_id
+  FROM public.products
+  WHERE sku = 'RACE-001' AND organization_id = 'default';
+  SELECT count(*) INTO _price_count_before
+  FROM public.product_prices
+  WHERE product_id = _price_product_id;
+
+  PERFORM set_config(
+    'request.jwt.claim.sub',
+    '22222222-2222-4222-8222-222222222222',
+    true
+  );
+  BEGIN
+    PERFORM public.import_upsert_chunk(
+      'product_prices',
+      jsonb_build_array(jsonb_build_object(
+        'product_id', _price_product_id,
+        'tier', 'retail',
+        'price', 123
+      )),
+      'product_id,tier'
+    );
+    RAISE EXCEPTION 'import_permission_bypassed_price_permission';
+  EXCEPTION
+    WHEN SQLSTATE '42501' THEN
+      IF SQLERRM <> 'pricing_permission_denied' THEN RAISE; END IF;
+  END;
+  PERFORM set_config(
+    'request.jwt.claim.sub',
+    '11111111-1111-4111-8111-111111111111',
+    true
+  );
+  IF (SELECT count(*) FROM public.product_prices WHERE product_id = _price_product_id)
+     <> _price_count_before THEN
+    RAISE EXCEPTION 'unauthorized_price_import_left_a_row';
   END IF;
 
   INSERT INTO public.import_jobs(

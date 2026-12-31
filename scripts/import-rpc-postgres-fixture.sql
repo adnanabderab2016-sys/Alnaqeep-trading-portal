@@ -16,7 +16,10 @@ AS $$ SELECT COALESCE(NULLIF(current_setting('app.test_org', true), ''), 'defaul
 
 CREATE FUNCTION public.can_run_import(_uid uuid)
 RETURNS boolean LANGUAGE sql STABLE
-AS $$ SELECT _uid = '11111111-1111-4111-8111-111111111111'::uuid $$;
+AS $$ SELECT _uid IN (
+  '11111111-1111-4111-8111-111111111111'::uuid,
+  '22222222-2222-4222-8222-222222222222'::uuid
+) $$;
 
 CREATE TYPE public.customer_tier AS ENUM ('wholesale_wholesale', 'wholesale', 'retail');
 
@@ -308,6 +311,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 \i supabase/migrations/20261231020000_mark_product_stock_known_from_explicit_import.sql
 \i supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql
+\i supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql
 -- Re-applying the tenant-scoped name migration must also remain safe.
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 

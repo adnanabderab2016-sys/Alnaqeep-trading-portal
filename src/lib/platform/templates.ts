@@ -90,7 +90,12 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
-      col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], {
+      col("price_wholesale_wholesale", "السعر الأساسي", [
+        "pricewholesalewholesale",
+        "price_wholesale_of_wholesale",
+        "base_price",
+        "جملهالجمله",
+      ], {
         kind: "number",
       }),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
@@ -317,6 +322,8 @@ export function withProductPriceTierColumns(template: TemplateDef): TemplateDef 
         "جملة الجملة",
         "base price",
         "basic price",
+        "price_wholesale_of_wholesale",
+        "base_price",
         // Generic price columns always enter as the base price. Customer-tier
         // differences are created only through the Pricing Engine rules.
         "السعر",

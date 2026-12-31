@@ -267,6 +267,10 @@ function ImportTab() {
       const stagedNotice = res.stagedProducts
         ? ` — ${formatInt(res.stagedProducts)} صنف جديد سيبقى مسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث`
         : "";
+      const pricingNotice =
+        !dryRun && res.pricingRowsWritten
+          ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
+          : "";
       const publishedNotice =
         !dryRun && res.publishedProducts
           ? ` — نُشر ${formatInt(res.publishedProducts)} صنف بعد التحقق من الأسعار والمخزون المحفوظين`
@@ -274,7 +278,7 @@ function ImportTab() {
       toast.success(
         dryRun
           ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${publishedNotice}${stagedNotice}`,
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {

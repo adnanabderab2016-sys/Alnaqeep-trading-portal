@@ -97,7 +97,8 @@ const BASE_DICTIONARY: FieldDef[] = [
   f("price_wholesale_wholesale", "السعر الأساسي", "number", [
     "السعر الاساسي", "السعر الأساسي", "جملة الجملة", "جمله الجمله", "سعر الاساس",
     "سعر الجملة الاساسي", "السعر الاصلي",
-    "base price", "basic price", "wholesale wholesale", "bulk price", "sell_price_1", "price1",
+    "base price", "basic price", "wholesale wholesale", "bulk price",
+    "price_wholesale_of_wholesale", "base_price", "sell_price_1", "price1",
   ], 68),
   f("price_wholesale", "سعر الجملة", "number", [
     "سعر الجملة", "سعر الجمله", "جملة", "جمله", "موزعين", "سعر الموزع", "سعر نصف الجملة",
