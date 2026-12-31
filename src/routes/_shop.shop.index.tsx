@@ -83,7 +83,31 @@ function ShopHome() {
    * الحقل الفارغ أو 0 لا يمنع التنقل ولا يُعتبر خطأ.
    */
   const commitPending = () => {
-    const n = flushPending((item, qty) => add(item, qty));
+    // Leave queued entries untouched until the authoritative catalogue has loaded.
+    if (!catalog) return;
+    const productsById = new Map(catalog.products.map((product) => [product.id, product]));
+    const n = flushPending(
+      (item, qty) => add(item, qty),
+      (id) => {
+        const product = productsById.get(id);
+        if (!product) return undefined;
+        const blocked = getShopOrderBlockReason({
+          stock_known: product.stock_known,
+          stock: product.stock,
+          is_customer_visible: product.is_customer_visible,
+        });
+        if (blocked) return undefined;
+        return {
+          productId: product.id,
+          sku: product.sku,
+          barcode: product.barcode,
+          name: product.name,
+          price: product.product_prices[0]?.price ?? 0,
+          image: product.image_url,
+          unit: product.unit || "قطعة",
+        };
+      },
+    );
     if (n > 0) toast.success(n === 1 ? PENDING_QTY_MESSAGE : `${PENDING_QTY_MESSAGE} (${n} أصناف)`);
   };
 
@@ -235,6 +259,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   const orderBlockReason = getShopOrderBlockReason({
     stock_known: p.stock_known,
     stock: p.stock,
+    is_customer_visible: p.is_customer_visible,
   });
   const canOrder = orderBlockReason === null;
 

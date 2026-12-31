@@ -98,7 +98,7 @@ export function flushPending(
   for (const [id, e] of Object.entries(all)) {
     const qty = Number(e.q);
     if (!Number.isFinite(qty) || qty <= 0) continue;
-    const item = e.item ?? resolve?.(id);
+    const item = resolve ? resolve(id) : e.item;
     if (!item) continue;
     add(item, qty);
     n++;

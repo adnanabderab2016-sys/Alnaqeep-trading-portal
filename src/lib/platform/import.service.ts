@@ -446,14 +446,20 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       new Set(rowsToWrite.map((row) => String(row.category ?? "").trim()).filter(Boolean)),
     );
     if (explicitCategoryNames.length && !dryRun) {
-      await runImportJob({
+      const categoryResult = await runImportJob({
         client: supabase,
         table: "categories",
         rows: explicitCategoryNames.map((name) => ({ name })),
         userId: userId ?? null,
         source,
         notes: `تصنيفات صريحة مستوردة مع ${parsed.fileName}`,
+        strict: true,
       });
+      assertImportJobFullyWritten(
+        categoryResult,
+        explicitCategoryNames.length,
+        "اعتماد التصنيفات الصريحة",
+      );
     }
 
     const { data: categoriesData, error: categoriesError } = await supabase
