@@ -6,11 +6,13 @@ import {
   Package, Search as SearchIcon,
   ChevronLeft, Tag, Flame,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useVisibility, filterVisible } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
 import { useCategoryStrip } from "@/lib/ux/category-strip";
+import { belongsToShopSkuGroup, buildShopSkuGroups } from "@/lib/ux/shop-sku-groups";
+import type { ExistingProductCategory } from "@/lib/platform/product-category-inference";
 import { readPending, writePending, flushPending, PENDING_QTY_MESSAGE } from "@/lib/ux/pending-qty";
 
 
@@ -31,73 +33,50 @@ function ShopHome() {
   const { add } = useCart();
   const visibility = useVisibility();
 
-  // Main categories only — subcategories stay internal (admin ordering) and are never shown.
-  const { data: cats } = useQuery({
-    queryKey: ["main-categories"],
-    staleTime: 5 * 60_000,
-    queryFn: async () =>
-      (await supabase.from("categories").select("id,name,sort_order").is("parent_id", null).order("sort_order")).data ?? [],
-  });
-
-  // Map of every category -> its main parent + internal sort weight, used to order products
-  // by subcategory priority without ever exposing subcategory names to the customer.
-  const { data: catIndex } = useQuery({
-    queryKey: ["category-index"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("categories").select("id,parent_id,sort_order");
-      const rows = data ?? [];
-      const order = new Map<string, number>();
-      for (const c of rows as any[]) if (!c.parent_id) order.set(c.id, c.sort_order ?? 0);
-      const map = new Map<string, { root: string; rootOrder: number; weight: number }>();
-      for (const c of rows as any[]) {
-        const root = c.parent_id ?? c.id;
-        map.set(c.id, {
-          root,
-          rootOrder: order.get(root) ?? 999,
-          weight: c.parent_id ? (c.sort_order ?? 0) + 1 : 0,
-        });
-      }
-      return map;
-    },
-  });
-
-  // شريط المجموعات: الافتراضي من إعداد النظام + استعادة آخر اختيار (المرحلة السابعة).
-  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats as any);
-
-  const catIds = useMemo(() => {
-    if (!activeCat || !catIndex) return null;
-    return [...catIndex.entries()].filter(([, v]) => v.root === activeCat).map(([id]) => id);
-  }, [activeCat, catIndex]);
-
-  const { data: products, isFetching } = useQuery({
-    queryKey: ["shop-products", activeCat, visibility, catIds?.length],
-    enabled: !!catIndex,
+  // مصدر واحد لمجموعات المتجر والأصناف: التجميع حسب بادئة SKU وليس category_id.
+  const { data: catalog, isFetching } = useQuery({
+    queryKey: ["shop-catalog", visibility],
     staleTime: 60_000,
-    placeholderData: (prev) => prev,
+    placeholderData: (previous) => previous,
     queryFn: async () => {
-      let query = supabase
-        .from("products")
-        .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
-        .eq("stock_known", true)
-        .eq("is_active", true)
-        .is("deleted_at", null);
-      if (catIds) query = query.in("category_id", catIds.length ? catIds : ["00000000-0000-0000-0000-000000000000"]);
-      const { data } = await query.order("sku", { ascending: true, nullsFirst: false }).limit(600);
-      const rows = filterVisible((data as ProductRow[]) ?? [], visibility);
-      // شبكة موحّدة: ترتيب حسب المجموعة الرئيسية ثم المجموعة الفرعية ثم رقم الصنف
-      // (بدون أي أيقونات أو عناوين مجموعات داخل الشبكة).
-      return rows.sort((a, b) => {
-        const ia = catIndex?.get(a.category_id ?? "");
-        const ib = catIndex?.get(b.category_id ?? "");
-        const ra = ia?.rootOrder ?? 999, rb = ib?.rootOrder ?? 999;
-        if (ra !== rb) return ra - rb;
-        const wa = ia?.weight ?? 999, wb = ib?.weight ?? 999;
-        if (wa !== wb) return wa - wb;
-        return (a.sku ?? "").localeCompare(b.sku ?? "");
-      });
+      const { data: categoryRows, error: categoryError } = await supabase
+        .from("categories")
+        .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key")
+        .order("sort_order");
+      if (categoryError) throw categoryError;
+
+      const pageSize = 500;
+      const allRows: ProductRow[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error } = await supabase
+          .from("products")
+          .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+          .eq("stock_known", true)
+          .eq("is_active", true)
+          .is("deleted_at", null)
+          .order("sku", { ascending: true, nullsFirst: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const chunk = (page ?? []) as ProductRow[];
+        allRows.push(...chunk);
+        if (chunk.length < pageSize) break;
+      }
+
+      const visibleProducts = filterVisible(allRows, visibility);
+      const groups = buildShopSkuGroups(
+        visibleProducts.map((product) => ({ sku: product.sku, name: product.name })),
+        (categoryRows ?? []) as ExistingProductCategory[],
+      );
+      return { products: visibleProducts, groups };
     },
   });
+
+  const cats = catalog?.groups ?? [];
+  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats);
+  const selectedGroup = cats.find((group) => group.id === activeCat);
+  const products = selectedGroup
+    ? (catalog?.products ?? []).filter((product) => belongsToShopSkuGroup(product.sku, selectedGroup.prefix))
+    : catalog?.products ?? [];
 
   /**
    * اعتماد تلقائي عند مغادرة القسم: أي كمية > 0 تُضاف للطلب مع إشعار بسيط.
@@ -121,7 +100,7 @@ function ShopHome() {
   };
 
 
-  const activeName = activeCat ? (cats ?? []).find((c: any) => c.id === activeCat)?.name : "كل الأصناف";
+  const activeName = selectedGroup?.name ?? "كل الأصناف";
 
   return (
     <div className="space-y-5 animate-float-up">
@@ -161,10 +140,15 @@ function ShopHome() {
           style={{ WebkitOverflowScrolling: "touch", scrollBehavior: "smooth", overscrollBehaviorX: "contain" }}
         >
           <div className="flex gap-2 min-w-min">
-            {(cats ?? []).map((c: any) => (
-              <CatChip key={c.id} label={c.name} active={activeCat === c.id} onClick={() => { commitPending(); setActiveCat(c.id); }} />
+            <CatChip label="الكل" active={!selectedGroup} onClick={() => { commitPending(); setActiveCat(null); }} />
+            {cats.map((group) => (
+              <CatChip
+                key={group.id}
+                label={group.name + " (" + group.productCount + ")"}
+                active={activeCat === group.id}
+                onClick={() => { commitPending(); setActiveCat(group.id); }}
+              />
             ))}
-            <CatChip label="الكل" active={!activeCat} onClick={() => { commitPending(); setActiveCat(null); }} />
           </div>
 
         </div>

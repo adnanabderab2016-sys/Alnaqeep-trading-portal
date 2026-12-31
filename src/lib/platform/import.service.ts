@@ -155,6 +155,15 @@ export function buildMappingPlan(
       ? { ...match, field: mappedField, source: "alias" as const, score: 1 }
       : match;
   });
+  const priceFieldOrder = ["price_wholesale_wholesale", "price_wholesale", "price_retail"];
+  const visibleColumns = [...mappingTemplate.columns].sort((a, b) => {
+    const ai = priceFieldOrder.indexOf(a.field);
+    const bi = priceFieldOrder.indexOf(b.field);
+    if (ai < 0 && bi < 0) return 0;
+    if (ai < 0) return 1;
+    if (bi < 0) return -1;
+    return ai - bi;
+  });
   return {
     template: mappingTemplate,
     matches,
@@ -163,9 +172,11 @@ export function buildMappingPlan(
     missingRequired: mappingTemplate.columns
       .filter((c) => c.required && !used.has(c.field))
       .map((c) => c.field),
-    fields: mappingTemplate.columns.map((c) => ({
+    fields: visibleColumns.map((c) => ({
       field: c.field,
-      label: c.label || officialLabel(c.field) || c.field,
+      label: c.field === "price_wholesale_wholesale"
+        ? "السعر الأساسي — السعر المستورد"
+        : c.label || officialLabel(c.field) || c.field,
       required: !!c.required,
     })),
   };
