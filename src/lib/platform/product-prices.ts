@@ -16,6 +16,32 @@ export type ProductPriceInput = {
   price: number;
 };
 
+export type EffectiveTierPriceState = {
+  prices: Record<Tier, number>;
+  explicitPrices: Record<Tier, boolean>;
+};
+
+/** Missing wholesale/retail rows inherit the canonical base without being persisted as overrides. */
+export function resolveEffectiveTierPrices(
+  rows: readonly { tier: Tier; price: number | string | null | undefined }[],
+): EffectiveTierPriceState {
+  const prices: Record<Tier, number> = { wholesale_wholesale: 0, wholesale: 0, retail: 0 };
+  const explicitPrices: Record<Tier, boolean> = {
+    wholesale_wholesale: false,
+    wholesale: false,
+    retail: false,
+  };
+  for (const row of rows) {
+    const value = Number(row.price);
+    prices[row.tier] = Number.isFinite(value) ? value : 0;
+    explicitPrices[row.tier] = true;
+  }
+  const base = prices.wholesale_wholesale;
+  if (!explicitPrices.wholesale) prices.wholesale = base;
+  if (!explicitPrices.retail) prices.retail = base;
+  return { prices, explicitPrices };
+}
+
 const PRICE_SOURCE_FIELDS: ReadonlyArray<{
   field: string;
   tier: Tier;
