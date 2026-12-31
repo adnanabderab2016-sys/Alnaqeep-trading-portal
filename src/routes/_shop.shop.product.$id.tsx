@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Package, Minus, Plus, ShoppingCart } from "lucide-react";
 import { useVisibility } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
+import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
 
 export const Route = createFileRoute("/_shop/shop/product/$id")({
   component: ProductDetail,
@@ -31,18 +32,34 @@ function ProductDetail() {
   if (isLoading) return <div className="text-center py-10 text-muted-foreground">جارٍ التحميل...</div>;
   if (!p) return <div className="text-center py-10">المنتج غير موجود</div>;
   const hiddenByRules =
-    !p.stock_known ||
-    (visibility.use_min_stock && Number(p.stock ?? 0) < visibility.min_stock) ||
+    (visibility.use_min_stock &&
+      p.stock_known === true &&
+      Number(p.stock ?? 0) < visibility.min_stock) ||
     (visibility.use_whitelist && !p.is_customer_visible);
-  if (hiddenByRules) return <div className="text-center py-10 text-muted-foreground">المنتج غير متاح حالياً</div>;
+  if (hiddenByRules) {
+    return <div className="text-center py-10 text-muted-foreground">المنتج غير متاح حالياً</div>;
+  }
 
-  // Internal pricing only — never displayed to the customer.
-  const price = p.product_prices?.[0]?.price ?? 0;
+  // السعر لا يُعرض للعميل؛ الخادم يحدد السعر الأساسي أو سعر الفئة عند إرسال الطلب.
   const status = getStockStatus(p as any, lowStock);
+  const orderBlockReason = getShopOrderBlockReason({
+    stock_known: p.stock_known,
+    stock: p.stock,
+    is_customer_visible: p.is_customer_visible,
+  });
+  const canOrder = orderBlockReason === null;
 
   const addToCart = () => {
-    if (p.stock <= 0) return toast.error("المنتج غير متوفر");
-    add({ productId: p.id, sku: p.sku, barcode: p.barcode, name: p.name, price, image: p.image_url, unit: p.unit || "قطعة" }, qty);
+    if (orderBlockReason) return toast.error(orderBlockReason);
+    add({
+      productId: p.id,
+      sku: p.sku,
+      barcode: p.barcode,
+      name: p.name,
+      price: 0,
+      image: p.image_url,
+      unit: p.unit || "قطعة",
+    }, qty);
     toast.success("تمت الإضافة للطلب");
   };
 
@@ -66,14 +83,52 @@ function ProductDetail() {
           </div>
           <div className="flex items-center gap-3 pt-2">
             <div className="flex items-center border rounded-lg overflow-hidden">
-              <button onClick={() => setQty(Math.max(1, qty - 1))} className="p-2 hover:bg-muted"><Minus className="w-4 h-4" /></button>
-              <input type="number" value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value)))} className="w-14 text-center bg-transparent focus:outline-none" />
-              <button onClick={() => setQty(qty + 1)} className="p-2 hover:bg-muted"><Plus className="w-4 h-4" /></button>
+              <button
+                type="button"
+                disabled={!canOrder}
+                onClick={() => setQty(Math.max(1, qty - 1))}
+                className="p-2 hover:bg-muted disabled:opacity-50"
+              >
+                <Minus className="w-4 h-4" />
+              </button>
+              <input
+                type="number"
+                min={1}
+                value={qty}
+                disabled={!canOrder}
+                onChange={(e) => setQty(Math.max(1, Number(e.target.value)))}
+                className="w-14 text-center bg-transparent focus:outline-none disabled:opacity-50"
+              />
+              <button
+                type="button"
+                disabled={!canOrder}
+                onClick={() => setQty(qty + 1)}
+                className="p-2 hover:bg-muted disabled:opacity-50"
+              >
+                <Plus className="w-4 h-4" />
+              </button>
             </div>
-            <button onClick={addToCart} disabled={p.stock <= 0} className="flex-1 h-11 bg-primary text-primary-foreground rounded-lg font-semibold hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2">
-              <ShoppingCart className="w-4 h-4" /> أضف للطلب
+            <button
+              type="button"
+              onClick={addToCart}
+              disabled={!canOrder}
+              className="flex-1 h-11 bg-primary text-primary-foreground rounded-lg font-semibold hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              {orderBlockReason
+                ? !p.stock_known
+                  ? "المخزون غير مؤكد"
+                  : p.stock <= 0
+                    ? "غير متوفر"
+                    : "غير متاح للطلب"
+                : "أضف للطلب"}
             </button>
           </div>
+          {orderBlockReason && (
+            <p className="text-xs text-muted-foreground text-center" role="status">
+              {orderBlockReason}
+            </p>
+          )}
           <button onClick={() => nav({ to: "/shop/cart" })} className="w-full h-10 border border-primary text-primary rounded-lg font-semibold hover:bg-primary/10">
             الذهاب للطلب
           </button>
