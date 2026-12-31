@@ -81,6 +81,8 @@ describe("atomic pricing persistence", () => {
   it("lets import batches read the locked current price and retains engine stale-preview checks", () => {
     expect(importPriceMigration).toContain("_has_old_price");
     expect(importPriceMigration).toContain("IF _has_old_price");
+    expect(importPriceMigration).toContain("IF _current_price IS NULL THEN");
+    expect(importPriceMigration).toContain("_product_id, _tier, _old_price, round(_new_price, 2)");
     expect(importPriceMigration).toContain("pricing_stale_preview");
     expect(importPriceService).toContain('_source: "import"');
     expect(importPriceService).toContain("createProductPriceImportBatchId");

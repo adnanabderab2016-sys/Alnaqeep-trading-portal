@@ -376,7 +376,14 @@ BEGIN
       AND pp.organization_id = _org
     FOR UPDATE;
 
-    IF FOUND AND _is_locked IS TRUE THEN
+    -- SELECT INTO sets targets to NULL when no row exists, even after the
+    -- zero initialization above. A missing tier is a real zero-price baseline.
+    IF _current_price IS NULL THEN
+      _current_price := 0;
+      _is_locked := false;
+    END IF;
+
+    IF _is_locked IS TRUE THEN
       RAISE EXCEPTION 'pricing_price_locked'
         USING ERRCODE = '55000';
     END IF;
@@ -419,7 +426,7 @@ BEGIN
       batch_id, reason, changed_by, organization_id
     )
     VALUES (
-      _product_id, _tier, _current_price, round(_new_price, 2), _source_value,
+      _product_id, _tier, _old_price, round(_new_price, 2), _source_value,
       _rule_id, _batch_id, _reason_value, _uid, _org
     );
 
