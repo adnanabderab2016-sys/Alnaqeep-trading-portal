@@ -96,7 +96,7 @@ CREATE TABLE public.products (
   unit text,
   barcode text,
   is_active boolean NOT NULL DEFAULT true,
-  stock_known boolean NOT NULL DEFAULT true,
+  stock_known boolean NOT NULL DEFAULT false,
   deleted_at timestamptz,
   is_customer_visible boolean NOT NULL DEFAULT true
 );
