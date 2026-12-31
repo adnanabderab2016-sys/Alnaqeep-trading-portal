@@ -65,9 +65,13 @@ describe("known-stock database safeguards", () => {
   it("derives verified product stock from an explicit balance on the server", () => {
     expect(productImportStockMigration).toContain("product_stock_quantity_invalid");
     expect(productImportStockMigration).toContain("Ignore client-supplied stock_known");
-    expect(productImportStockMigration).toContain("stock_known=CASE WHEN EXCLUDED.stock_known IS TRUE");
+    expect(productImportStockMigration).toContain(
+      "stock_known=CASE WHEN EXCLUDED.stock_known IS TRUE",
+    );
     expect(productImportStockMigration).toContain("e.value ? 'stock'");
-    expect(productImportStockMigration).toContain("EXCLUDED.stock_known IS TRUE THEN TRUE ELSE dst.stock_known");
+    expect(productImportStockMigration).toContain(
+      "EXCLUDED.stock_known IS TRUE THEN TRUE ELSE dst.stock_known",
+    );
   });
 
   it("uses the tenant-scoped base price when a customer-tier override is absent", () => {
