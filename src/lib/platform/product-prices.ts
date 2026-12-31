@@ -1,11 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tier } from "@/hooks/use-auth";
-import {
-  canonicalBasePrice,
-  previewPricingCascade,
-  type PricingRule,
-  type PricingTarget,
-} from "@/lib/pricing/engine";
 import type { Database } from "@/integrations/supabase/types";
 import type { ImportJobResult } from "@/lib/import-upsert";
 import { coerceValue, normalizeKey } from "./fields";
@@ -143,12 +137,9 @@ export function buildProductPriceInputs(
 
       const coerced = coerceValue(source.field, raw);
       const parsedPrice = typeof coerced === "number" ? coerced : Number(coerced);
-      const roundedPrice = Number.isFinite(parsedPrice)
+      const price = Number.isFinite(parsedPrice)
         ? Math.round((parsedPrice + Number.EPSILON) * 100) / 100
         : Number.NaN;
-      const hasExcessPrecision =
-        Number.isFinite(parsedPrice) && Math.abs(parsedPrice - roundedPrice) > 0.0000001;
-      const price = hasExcessPrecision ? Number.NaN : roundedPrice;
       if (!Number.isFinite(price) || price <= 0) {
         throw new Error(
           `قيمة ${source.label} للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب أن تكون أكبر من صفر وبحد أقصى منزلتين عشريتين.`,
@@ -244,201 +235,6 @@ export function assertProductPricesPersisted(
       .join("؛ ");
     throw new Error(`لم يتم تأكيد حفظ جميع أسعار البيع في قاعدة البيانات. ${reasons}`);
   }
-}
-
-export type ImportedPricingProduct = {
-  id: string;
-  name: string;
-  sku: string | null;
-  unit: string | null;
-  category_id: string | null;
-};
-
-export type ImportedPricingStoredPrice = {
-  product_id: string;
-  tier: Tier;
-  price: number | string;
-  is_locked: boolean | null;
-};
-
-const PRICE_TIERS: readonly Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
-const priceRowKey = (productId: string, tier: Tier) => productId + "::" + tier;
-
-/**
- * Pure import planner using the exact same base → wholesale → retail cascade
- * that powers the Smart Pricing screen.
- */
-export function buildImportedPricingCascadeRows(
-  importedRows: readonly ProductPriceRow[],
-  products: readonly ImportedPricingProduct[],
-  storedPrices: readonly ImportedPricingStoredPrice[],
-  rules: readonly PricingRule[],
-): ProductPriceRow[] {
-  if (!importedRows.length) return [];
-
-  const productsById = new Map(products.map((product) => [product.id, product]));
-  const storedByKey = new Map<string, ImportedPricingStoredPrice>();
-  for (const stored of storedPrices) {
-    if (!PRICE_TIERS.includes(stored.tier)) {
-      throw new Error("مستوى سعر محفوظ غير معروف للصنف " + stored.product_id + "؛ أوقفنا الاستيراد.");
-    }
-    const key = priceRowKey(stored.product_id, stored.tier);
-    if (storedByKey.has(key)) {
-      throw new Error("يوجد أكثر من سعر محفوظ للمستوى نفسه للصنف " + stored.product_id + ".");
-    }
-    storedByKey.set(key, stored);
-  }
-
-  const incomingByKey = new Map<string, ProductPriceRow>();
-  const targetsById = new Map<string, PricingTarget>();
-
-  for (const row of importedRows) {
-    if (!PRICE_TIERS.includes(row.tier)) {
-      throw new Error("مستوى السعر المستورد غير معروف: " + String(row.tier) + ".");
-    }
-    if (!Number.isFinite(row.price) || row.price <= 0) {
-      throw new Error("كل سعر مستورد يجب أن يكون رقمًا موجبًا.");
-    }
-    const product = productsById.get(row.product_id);
-    if (!product) {
-      throw new Error("الصنف المرتبط بالسعر " + row.product_id + " غير موجود أو غير نشط.");
-    }
-
-    const key = priceRowKey(row.product_id, row.tier);
-    const previous = incomingByKey.get(key);
-    if (previous && Math.abs(previous.price - row.price) > 0.000001) {
-      throw new Error("تعارضت قيمتان مستوردتان للمستوى نفسه للصنف " + (product.sku ?? product.id) + ".");
-    }
-    if (previous) continue;
-    incomingByKey.set(key, row);
-
-    if (!targetsById.has(product.id)) {
-      const current: Record<Tier, number> = {
-        wholesale_wholesale: 0,
-        wholesale: 0,
-        retail: 0,
-      };
-      const locked: Partial<Record<Tier, boolean>> = {};
-      for (const tier of PRICE_TIERS) {
-        const stored = storedByKey.get(priceRowKey(product.id, tier));
-        if (stored) {
-          const value = Number(stored.price);
-          if (!Number.isFinite(value) || value < 0) {
-            throw new Error("السعر المحفوظ للصنف " + (product.sku ?? product.id) + " غير صالح.");
-          }
-          current[tier] = value;
-          if (stored.is_locked) locked[tier] = true;
-        }
-      }
-      targetsById.set(product.id, {
-        productId: product.id,
-        name: product.name,
-        sku: product.sku,
-        categoryId: product.category_id,
-        unit: product.unit,
-        base: canonicalBasePrice(current),
-        cost: null,
-        current,
-        locked,
-      });
-    }
-
-    const target = targetsById.get(product.id)!;
-    const existing = storedByKey.get(key);
-    if (existing?.is_locked && Math.abs(Number(existing.price) - row.price) > 0.000001) {
-      throw new Error(
-        "السعر " + row.tier + " للصنف " + (product.sku ?? product.id) +
-        " مقفول يدويًا؛ ألغِ القفل من تبويب التسعير قبل استيراد قيمة مختلفة.",
-      );
-    }
-    target.current[row.tier] = row.price;
-    target.base = canonicalBasePrice(target.current);
-  }
-
-  const planned = new Map<string, ProductPriceRow>();
-  for (const row of incomingByKey.values()) {
-    const stored = storedByKey.get(priceRowKey(row.product_id, row.tier));
-    // A locked value already matching the workbook is a verified no-op.
-    if (stored?.is_locked) continue;
-    if (!stored || Math.abs(Number(stored.price) - row.price) > 0.000001) {
-      planned.set(priceRowKey(row.product_id, row.tier), row);
-    }
-  }
-
-  const cascadeLines = previewPricingCascade(rules, [...targetsById.values()]);
-  for (const line of cascadeLines) {
-    if (!line.willApply) continue;
-    if (!Number.isFinite(line.nextPrice) || line.nextPrice <= 0) {
-      throw new Error("أنتجت قاعدة التسعير قيمة غير صالحة للصنف " + (line.sku ?? line.productId) + ".");
-    }
-    const row: ProductPriceRow = {
-      product_id: line.productId,
-      tier: line.tier,
-      price: Number(line.nextPrice.toFixed(2)),
-    };
-    planned.set(priceRowKey(row.product_id, row.tier), row);
-  }
-
-  const tierOrder = new Map(PRICE_TIERS.map((tier, index) => [tier, index]));
-  return [...planned.values()].sort(
-    (a, b) =>
-      a.product_id.localeCompare(b.product_id) ||
-      (tierOrder.get(a.tier) ?? 99) - (tierOrder.get(b.tier) ?? 99),
-  );
-}
-
-/** Load the same active rules and lock state used by the Smart Pricing page. */
-export async function buildImportedProductPricePlan(
-  client: SupabaseClient<Database>,
-  importedRows: readonly ProductPriceRow[],
-): Promise<ProductPriceRow[]> {
-  if (!importedRows.length) return [];
-
-  const productIds = [...new Set(importedRows.map((row) => row.product_id))];
-  const [productsResult, pricesResult, rulesResult] = await Promise.all([
-    client
-      .from("products")
-      .select("id,name,sku,unit,category_id")
-      .in("id", productIds)
-      .is("deleted_at", null),
-    client
-      .from("product_prices")
-      .select("product_id,tier,price,is_locked")
-      .in("product_id", productIds),
-    client
-      .from("pricing_rules" as any)
-      .select("*")
-      .eq("is_active", true)
-      .order("created_at", { ascending: false }),
-  ]);
-
-  if (productsResult.error) {
-    throw new Error("تعذر قراءة الأصناف لتجهيز سياسة التسعير الذكي؛ لم تُكتب أي أسعار.");
-  }
-  if (pricesResult.error) {
-    throw new Error("تعذر قراءة الأسعار والأقفال اليدوية؛ أوقفنا الاعتماد لحماية التسعيرات.");
-  }
-  if (rulesResult.error) {
-    throw new Error("تعذر قراءة قواعد التسعير الذكي؛ أوقفنا الاعتماد دون تغيير الأسعار.");
-  }
-
-  const products = (productsResult.data ?? []) as ImportedPricingProduct[];
-  if (products.length !== productIds.length) {
-    throw new Error("تعذر مطابقة كل الأصناف المستوردة مع الكتالوج النشط؛ لم تُكتب أي أسعار.");
-  }
-  const rules = ((rulesResult.data ?? []) as any[]).map((rule) => ({
-    ...rule,
-    value: Number(rule.value),
-    rounding: Number(rule.rounding),
-    is_active: rule.is_active === true,
-  })) as PricingRule[];
-
-  return buildImportedPricingCascadeRows(
-    importedRows,
-    products,
-    (pricesResult.data ?? []) as ImportedPricingStoredPrice[],
-    rules,
-  );
 }
 
 /** Verify the persisted values through the caller's authenticated RLS context. */
