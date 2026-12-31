@@ -1073,3 +1073,33 @@ No Production deployment, PR merge, production database write, invented price/st
 - No user-supplied sale-price workbook has been committed/imported in this task. The user remains the operator who chooses the Excel file and presses اعتماد الاستيراد.
 - The last existing Vercel preview, deployment `dpl_H8Te98zNoMVTa73efLGP6UhaCMrF`, is built from old SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8`; it is stale relative to this branch and must not be presented as the current build.
 - PR #2 remains open against `main`; no merge or production deployment was performed. A fresh preview must be checked against the current branch SHA before the user is directed to test the new flow.
+
+
+## Verified Excel price-only import release checkpoint — 2027-01-01
+
+### Exact application source and CI
+- Application source SHA: `2b95a3bf3ebe7790264b28ee6c351dc67d1d5840`.
+- GitHub PR CI run `53054397238` on that exact SHA: configuration/independence PASS; recovery/admin runtime contracts PASS; TypeScript PASS; unit/integration PASS; focused lint PASS; Vite/Nitro build PASS. Repository-wide lint FAIL remains due the inherited ~8,225-finding backlog. Overall CI is therefore **not fully green**.
+- PostgreSQL 17 workflow `53054397231` on the same SHA: **SUCCESS**. Covered migration application, cancellation/tenant boundary, customer base-price fallback, device/profile/health security, and atomic pricing, idempotency and outbox rollback.
+- Do not report the full repository lint as passed. It is an outstanding general code-quality backlog, not silently skipped.
+
+### Production Supabase pricing path
+- Live project `imrxuwvmgnzbavpdwaty` has the atomic pricing RPC and the 2,000-row batch guard. `anon` cannot execute; `authenticated` can execute and must pass `can_edit_prices`. The owner's current account passes both `can_edit_prices` and `can_run_import`; RLS remains enabled.
+- Before DDL, targeted application restore point `cf034721-2610-4ff9-856a-64ad7d523965` captured 537 products, 12 product-price rows and 1 pricing rule (550 total rows). It is not a full encrypted offsite database backup or a full-database restore drill.
+- The 501-price live transaction smoke test succeeded inside a transaction and was rolled back. It confirmed 501 prices, 501 change-log rows, one idempotency row and one audit row inside the transaction; after rollback the live baseline remained 537 products, 12 product-price rows, zero price-change rows and zero committed pricing batches.
+- The restore-point purge function was backed up before correction and now retains the newest ten points **per organization**, without the invalid `admin_settings.backup_max_points` reference.
+- No real sale-price data was imported or overwritten by this work. The 12 existing price rows remain unchanged.
+
+### Excel workflow now available in this source
+- Built-in template `products.prices` accepts a workbook with `رقم الصنف` plus one or more sale-price columns; it does not require product name, unit or stock.
+- A generic `السعر` / `سعر البيع` column maps to the base tier `price_wholesale_wholesale`; explicitly named wholesale and retail columns map only to their own tiers.
+- The dedicated branch resolves every SKU against active existing products and refuses unknown/ambiguous SKUs. It never upserts product names, categories, units, stock or creates new products.
+- Every original workbook row must carry at least one positive sale-price value. Identical duplicate SKU/tier prices deduplicate; conflicting amounts for the same SKU/tier are rejected before any database write. Blank or rejected rows block approval.
+- All selected sale-price values are committed through one idempotent RPC transaction (up to 2,000 price rows), then read back and verified. Audit, change-log and import-job evidence are recorded.
+- Existing manual price editing was not modified.
+
+### Preview deployment / acceptance
+- Vercel Preview deployment `dpl_3diKr9U25RrkQhPky6ogVXXCfrxW`, alias `alnaqeep-trading-portal-git-securi-a53f69-aghbari-technologies1.vercel.app`, READY from source SHA `2b95a3bf3ebe7790264b28ee6c351dc67d1d5840`.
+- Root page and `/admin/data-center` both returned HTTP 200. The data-center page loaded the `admin.data-center` and `product-prices` bundles. Authenticated manual browser acceptance and a user-supplied workbook import remain pending; do not claim an end-to-end real file import has passed.
+- No production alias, production deployment, domain change or merge occurred. PR #2 remains OPEN against `main`; P3 retains merge-to-main responsibility.
+- Full encrypted offsite DB dump and separate disposable restore evidence remain outstanding due to no free dump/download route or zero-cost disposable restore target. Do not claim comprehensive disaster-recovery readiness.
