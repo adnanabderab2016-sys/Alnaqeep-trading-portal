@@ -228,3 +228,5 @@ $pricing_atomic$;
 
 SELECT
   'PASS: PostgreSQL 17 atomic pricing batch and verified inventory quick-edit boundary' AS verification;
+
+-- Final-SHA verification rerun marker: no SQL behavior changed.
