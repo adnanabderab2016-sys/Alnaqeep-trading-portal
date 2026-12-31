@@ -1027,3 +1027,11 @@ No Production deployment, PR merge, production database write, invented price/st
 - Live price preservation recheck: exactly 12 `product_prices` rows exist for four real SKUs (`10101001`–`10101004`), with three tiers each. Values were read only and preserved; no pricing DML occurred.
 - Final preflight status: price engine/import code is already verified on source SHA `f23c939dbaea8286bdd25b4fdc95543538aad0e9`, but production migration remains blocked until a secure logical backup and separate restore proof exist. Do not apply sample prices or infer prices from cost.
 - Required operator inputs for actual commercial price application are limited to (a) running a secure `supabase db dump` backup on a trusted machine and verifying a local PG17 restore, then (b) providing the authoritative price workbook whose SKUs match the 537 live product SKUs. Never send database credentials in chat. After backup proof, apply migration chain `310100 → 310200 → 310300 → 310400` in order, verify exact function signature/grants/cache, dry-run the real price workbook, inspect SKU/tier outcomes and audit effects, then commit prices atomically.
+
+
+
+## Zero-budget isolation check — 2027-01-01
+
+- Supabase organization plan is Free. Supabase branch quote returned **USD 0.01344/hour** for a database branch. No branch was created and no charge was incurred because the user's budget is zero.
+- Disposable PostgreSQL 17 GitHub Actions remains the only verified no-cost database test route currently available. It has already passed the atomic pricing migration and transaction cases on the exact source SHA `f23c939dbaea8286bdd25b4fdc95543538aad0e9`; it does not provide a production database backup or prove restoration of the live dataset.
+- Do not create a Supabase branch or enable any paid recovery add-on under the zero-budget policy. Retain the production migration gate until the encrypted backup + independent restore evidence is available through the existing manual Recovery Drill workflow.
