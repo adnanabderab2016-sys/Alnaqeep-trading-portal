@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { coerceValue } from "@/lib/platform/fields";
 import {
   assertImportJobFullyWritten,
+  buildImportedPricingCascadeRows,
   MAX_PRICING_BATCH_ROWS,
   matchPriceImportSkusToExistingProducts,
   hasExplicitSalePrice,
@@ -114,10 +116,74 @@ describe("product price persistence guards", () => {
     ).toThrow(/صفّي الملف 2 و3/);
   });
 
-  it("rounds imported prices to the exact two-decimal scale used by the atomic RPC", () => {
-    expect(buildProductPriceInputs([{ sku: "A-114", price_retail: 125.678 }])).toEqual([
-      { sku: "A-114", tier: "retail", price: 125.68 },
+  it("rejects imported prices with more than two decimal places instead of silently rounding", () => {
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: 125.678 }])).toThrow(
+      /بحد أقصى منزلتين عشريتين/,
+    );
+    expect(buildProductPriceInputs([{ sku: "A-114", price_retail: 125.67 }])).toEqual([
+      { sku: "A-114", tier: "retail", price: 125.67 },
     ]);
+  });
+
+  it("parses Arabic and Persian digits with Arabic decimal and thousands separators", () => {
+    expect(coerceValue("price_wholesale_wholesale", "١٢٬٣٤٥٫٦٧")).toBe(12345.67);
+    expect(coerceValue("price_wholesale_wholesale", "۱۲٬۳۴۵٫۶۷")).toBe(12345.67);
+    expect(coerceValue("price_wholesale_wholesale", "12,345.67")).toBe(12345.67);
+    expect(coerceValue("price_wholesale_wholesale", "12.345,67")).toBe(12345.67);
+    expect(coerceValue("price_wholesale_wholesale", "12,5")).toBe(12.5);
+    expect(coerceValue("price_wholesale_wholesale", "نص غير رقمي")).toBeNull();
+  });
+
+  it("applies the Smart Pricing cascade in base → wholesale → retail order", () => {
+    const product = { id: "p1", name: "صنف اختبار", sku: "A-1", unit: "كرتون", category_id: null };
+    const rules = [
+      {
+        id: "w-rule", scope: "default" as const, product_id: null, category_id: null, unit: null,
+        tier: "wholesale" as const, basis: "base" as const, mode: "markup_percent" as const,
+        value: 10, rounding: 0, is_active: true,
+      },
+      {
+        id: "r-rule", scope: "default" as const, product_id: null, category_id: null, unit: null,
+        tier: "retail" as const, basis: "base" as const, mode: "markup_percent" as const,
+        value: 20, rounding: 0, is_active: true,
+      },
+    ];
+    expect(buildImportedPricingCascadeRows(
+      [{ product_id: "p1", tier: "wholesale_wholesale", price: 100 }],
+      [product], [], rules,
+    )).toEqual([
+      { product_id: "p1", tier: "wholesale_wholesale", price: 100 },
+      { product_id: "p1", tier: "wholesale", price: 110 },
+      { product_id: "p1", tier: "retail", price: 120 },
+    ]);
+  });
+
+  it("inherits the base price for wholesale and retail when no tier rules are active", () => {
+    const product = { id: "p1", name: "صنف اختبار", sku: "A-1", unit: null, category_id: null };
+    expect(buildImportedPricingCascadeRows(
+      [{ product_id: "p1", tier: "wholesale_wholesale", price: 100 }],
+      [product], [], [],
+    )).toEqual([
+      { product_id: "p1", tier: "wholesale_wholesale", price: 100 },
+      { product_id: "p1", tier: "wholesale", price: 100 },
+      { product_id: "p1", tier: "retail", price: 100 },
+    ]);
+  });
+
+  it("preserves manual locks and rejects an imported value that conflicts with a locked tier", () => {
+    const product = { id: "p1", name: "صنف اختبار", sku: "A-1", unit: null, category_id: null };
+    const stored = [{ product_id: "p1", tier: "wholesale" as const, price: 120, is_locked: true }];
+    expect(buildImportedPricingCascadeRows(
+      [{ product_id: "p1", tier: "wholesale_wholesale", price: 100 }],
+      [product], stored, [],
+    )).toEqual([
+      { product_id: "p1", tier: "wholesale_wholesale", price: 100 },
+      { product_id: "p1", tier: "retail", price: 100 },
+    ]);
+    expect(() => buildImportedPricingCascadeRows(
+      [{ product_id: "p1", tier: "wholesale", price: 125 }],
+      [product], stored, [],
+    )).toThrow(/مقفول يدويًا/);
   });
 
   it("derives a stable, distinct UUID for an identical price-import chunk", async () => {

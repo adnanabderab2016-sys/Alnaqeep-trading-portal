@@ -486,18 +486,73 @@ export function matchHeaders(
 }
 
 
+/**
+ * Parse Arabic/Persian and Western spreadsheet numbers without silently
+ * removing decimal separators or turning malformed text into zero.
+ */
+export function parseLocalizedNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value == null) return null;
+  let input = String(value).trim();
+  if (!input) return null;
+  try {
+    input = input.normalize("NFKC");
+  } catch {
+    // Keep the original value when Unicode normalization is unavailable.
+  }
+  input = input
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/[٠-٩۰-۹]/g, (digit) => AR_DIGITS[digit] ?? digit)
+    .replace(/[−–—]/g, "-")
+    .replace(/(?:ريال(?:يمني)?|ر\.?\s?ي\.?|ر\.?\s?س\.?|YER|SAR|USD|﷼|[$€£])/gi, "")
+    .replace(/[\u00A0\u202F\s]/g, "")
+    .replace(/٬/g, "")
+    .replace(/٫/g, ".");
+
+  const commaCount = (input.match(/,/g) ?? []).length;
+  const dotCount = (input.match(/\./g) ?? []).length;
+  if (commaCount && dotCount) {
+    const decimalSeparator = input.lastIndexOf(",") > input.lastIndexOf(".") ? "," : ".";
+    const groupingSeparator = decimalSeparator === "," ? "." : ",";
+    if (input.split(decimalSeparator).length !== 2) return null;
+    const parts = input.split(decimalSeparator);
+    const integerPart = parts[0]!;
+    const fractionPart = parts[1]!;
+    if (!fractionPart || !/^\d+$/.test(fractionPart)) return null;
+    const groups = integerPart.split(groupingSeparator);
+    if (groups.length > 1 &&
+        (groups[0] === "" || groups.slice(1).some((group) => !/^\d{3}$/.test(group)))) {
+      return null;
+    }
+    input = groups.join("") + "." + fractionPart;
+  } else if (commaCount) {
+    const groups = input.split(",");
+    if (groups.some((group) => !/^\d+$/.test(group))) return null;
+    if (groups.length === 2 && groups[1]!.length <= 2) {
+      input = groups[0] + "." + groups[1];
+    } else if (groups.length > 1 && groups.slice(1).every((group) => group.length === 3)) {
+      input = groups.join("");
+    } else {
+      return null;
+    }
+  } else if (dotCount > 1) {
+    const groups = input.split(".");
+    if (!groups.every((group) => /^\d+$/.test(group))) return null;
+    if (!groups.slice(1).every((group) => group.length === 3)) return null;
+    input = groups.join("");
+  }
+
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(input)) return null;
+  const parsed = Number(input);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 /** تحويل قيمة خام إلى نوع الحقل الرسمي. */
 export function coerceValue(field: string, value: unknown): unknown {
   const kind = fieldKind(field);
   if (value == null || value === "") return value;
   if (kind === "number") {
-    const n = Number(
-      String(value)
-        .replace(/[٠-٩]/g, (d) => AR_DIGITS[d] ?? d)
-        .replace(/[,\s]/g, "")
-        .replace(/[^\d.\-]/g, ""),
-    );
-    return Number.isFinite(n) ? n : null;
+    return parseLocalizedNumber(value);
   }
   if (kind === "date") {
     const s = String(value).trim();
