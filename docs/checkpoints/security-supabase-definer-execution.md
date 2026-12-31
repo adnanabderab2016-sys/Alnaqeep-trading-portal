@@ -1103,3 +1103,14 @@ No Production deployment, PR merge, production database write, invented price/st
 - Root page and `/admin/data-center` both returned HTTP 200. The data-center page loaded the `admin.data-center` and `product-prices` bundles. Authenticated manual browser acceptance and a user-supplied workbook import remain pending; do not claim an end-to-end real file import has passed.
 - No production alias, production deployment, domain change or merge occurred. PR #2 remains OPEN against `main`; P3 retains merge-to-main responsibility.
 - Full encrypted offsite DB dump and separate disposable restore evidence remain outstanding due to no free dump/download route or zero-cost disposable restore target. Do not claim comprehensive disaster-recovery readiness.
+
+
+## Excel price parse failure — support ref AMR-20261231233150-LF1UA — 2027-01-01
+
+- Root failure stage: `buildProductPriceInputs` rejected the base price for SKU `10301003`, workbook row 28, before the product catalog lookup or any database write. Previous error diagnostics did not retain the raw cell value; the precise offending text therefore remains unverified.
+- Confirmed parser defects in the preceding source: only Arabic-Indic digits were normalized (Persian digits were dropped), Arabic decimal/thousands separators were not interpreted, and invalid text could become numeric zero through `Number("")` / `Number(null)`.
+- Source fix on `security/supabase-definer-execution`: add strict locale-aware parser for Arabic/Persian and Western digits, Arabic decimal/group separators, common currency suffixes and thousands/decimal formats; reject malformed values; reject prices above two decimal places without silent rounding; retain a bounded raw-cell preview in the error message for actionable row diagnostics.
+- Regression tests added for Persian/Arabic digits, Arabic separators, Western locale separators, invalid text, dash placeholders, and two-decimal precision. Existing manual pricing UI and import workflow selection were not changed.
+- Exact application SHA: `ea1e6265926b74decf1d948a6f5945c1a08b0c13`. PR #2 remains OPEN / NOT MERGED; `main` unchanged. GitHub Actions runs: PR CI `53057607440` and PostgreSQL 17 `53057607514`; push runs `53057601993` and `53057602019`. At checkpoint time all were PENDING/IN_PROGRESS; no PASS is claimed.
+- No Vercel deployment, production database write, file import, price update, or migration was performed. Previous failed attempt had no price batch or product/stock write.
+- Next: wait for the exact-SHA CI / PostgreSQL 17 results (without repeated polling), then build one Preview only after checks pass. On the next user-approved retry, show the raw offending value if it is still rejected; use that exact workbook cell to make any further narrowly scoped parser correction.
