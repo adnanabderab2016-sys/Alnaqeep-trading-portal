@@ -140,9 +140,7 @@ export function classifyAppError(
   // رسائل التطبيق المعلّمة صراحةً بأنها آمنة تتقدم على تحليل نص الخطأ التقني.
   const safe = record.userMessage;
   const withReference = (message: string) =>
-    /مرجع الدعم\s*[:：]/.test(message)
-      ? message
-      : `${message} — مرجع الدعم: ${referenceId}`;
+    /مرجع الدعم\s*[:：]/.test(message) ? message : `${message} — مرجع الدعم: ${referenceId}`;
   if (typeof safe === "string" && safe.trim()) {
     return result("unknown", withReference(safe.trim()), false);
   }

@@ -55,7 +55,8 @@ import { buildAutoTemplate, detectTemplate, isStockBalanceTemplate, mapGenericPr
 const PRIVATE_IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
   gate_failed: "تعذر التحقق من بوابة الاستيراد قبل البدء. لم تبدأ كتابة البيانات؛ راجع مرجع الدعم.",
   category_update_failed: "تعذر تحديث أحد التصنيفات؛ راجع سجل الأخطاء قبل إعادة المحاولة.",
-  product_price_lookup_incomplete: "تعذر التحقق من اكتمال أسعار البيع؛ ستبقى الأصناف غير المكتملة مخفية.",
+  product_price_lookup_incomplete:
+    "تعذر التحقق من اكتمال أسعار البيع؛ ستبقى الأصناف غير المكتملة مخفية.",
   no_rows_written: "لم تُحفظ صفوف الأصناف المطلوبة؛ راجع تقرير الأخطاء قبل إعادة المحاولة.",
 };
 
