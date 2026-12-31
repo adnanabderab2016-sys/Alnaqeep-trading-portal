@@ -380,6 +380,11 @@ DO $stock_known_import$
 DECLARE
   _result jsonb;
 BEGIN
+  -- The earlier race test asserted this lock and its committed counters.
+  -- Release it now so this second products import gets an independent lock.
+  DELETE FROM public.import_locks
+  WHERE job_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+
   -- Pre-existing legacy products have numeric balances but no verified marker.
   INSERT INTO public.products(sku, name, organization_id, stock, stock_known)
   VALUES
