@@ -136,18 +136,23 @@ export function buildProductPriceInputs(
       }
 
       const coerced = coerceValue(source.field, raw);
-      const parsedPrice = typeof coerced === "number"
-        ? coerced
-        : coerced == null
-          ? Number.NaN
-          : Number(coerced);
-      const price = Number.isFinite(parsedPrice)
+      const parsedPrice = typeof coerced === "number" ? coerced : coerced == null ? Number.NaN : Number(coerced);
+      const scaledPrice = parsedPrice * 100;
+      const nearestCent = Math.round(scaledPrice);
+      const precisionTolerance = Number.EPSILON * Math.max(1, Math.abs(scaledPrice)) * 8;
+      const hasAtMostTwoDecimalPlaces =
+        Number.isFinite(scaledPrice) &&
+        Number.isSafeInteger(nearestCent) &&
+        Math.abs(scaledPrice - nearestCent) <= precisionTolerance;
+      const price = Number.isFinite(parsedPrice) && hasAtMostTwoDecimalPlaces
         ? Math.round((parsedPrice + Number.EPSILON) * 100) / 100
         : Number.NaN;
       if (!Number.isFinite(price) || price <= 0) {
-        const rawPreview = String(raw).replace(/[\r\n\t]+/g, " ").slice(0, 48);
+        const rawPreview = String(raw)
+          .replace(/[\r\n\t]+/g, " ")
+          .slice(0, 48);
         throw new Error(
-          `قيمة ${source.label} «${rawPreview}» للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب أن تكون رقمًا موجبًا وبحد أقصى منزلتين عشريتين.`,
+          `قيمة ${source.label} «${rawPreview}» للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب أن تكون أكبر من صفر وبحد أقصى منزلتين عشريتين.`,
         );
       }
 
