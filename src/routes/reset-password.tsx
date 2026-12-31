@@ -5,7 +5,7 @@ import { normalizePhone } from "@/lib/tiers";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/reset-password")({
-  head: () => ({ meta: [{ title: "استعادة كلمة المرور | بوابة النقيب" }] }),
+  head: () => ({ meta: [{ title: "استعادة كلمة المرور | بوابة النقيب" }, { name: "robots", content: "noindex,nofollow" }] }),
   component: ResetPasswordPage,
 });
 

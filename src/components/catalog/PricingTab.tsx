@@ -19,10 +19,19 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
-import { assertImportJobFullyWritten, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
+import { assertImportJobFullyWritten, resolveEffectiveTierPrices, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
 /* ============================ PRICING & STOCK TAB ============================ */
 
-type PriceRow = { id: string; name: string; sku: string | null; barcode: string | null; category: string; stock: number; prices: Record<Tier, number> };
+type PriceRow = {
+  id: string;
+  name: string;
+  sku: string | null;
+  barcode: string | null;
+  category: string;
+  stock: number;
+  prices: Record<Tier, number>;
+  explicitPrices: Record<Tier, boolean>;
+};
 const LOW_THRESHOLD = 50;
 function stockStatus(stock: number): { label: string; cls: string } {
   if (stock <= 0) return { label: "غير متوفر", cls: "bg-destructive/15 text-destructive" };
@@ -46,6 +55,8 @@ export function PricingTab() {
 
   const [rows, setRows] = useState<PriceRow[]>([]);
   const [dirty, setDirty] = useState<Set<string>>(new Set());
+  const [dirtyPrices, setDirtyPrices] = useState<Set<string>>(new Set());
+  const [dirtyStocks, setDirtyStocks] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -53,11 +64,21 @@ export function PricingTab() {
   useEffect(() => {
     if (!data) return;
     setRows(data.map((p: any) => {
-      const prices: Record<Tier, number> = { wholesale_wholesale: 0, wholesale: 0, retail: 0 };
-      (p.product_prices ?? []).forEach((pp: any) => { prices[pp.tier as Tier] = Number(pp.price); });
-      return { id: p.id, name: p.name, sku: p.sku, barcode: p.barcode, category: p.categories?.name ?? "-", stock: Number(p.stock) || 0, prices };
+      const effective = resolveEffectiveTierPrices(p.product_prices ?? []);
+      return {
+        id: p.id,
+        name: p.name,
+        sku: p.sku,
+        barcode: p.barcode,
+        category: p.categories?.name ?? "-",
+        stock: Number(p.stock) || 0,
+        prices: effective.prices,
+        explicitPrices: effective.explicitPrices,
+      };
     }));
     setDirty(new Set());
+    setDirtyPrices(new Set());
+    setDirtyStocks(new Set());
   }, [data]);
 
   const filtered = useMemo(() => {
@@ -67,96 +88,245 @@ export function PricingTab() {
   }, [rows, q]);
 
   const setPrice = (id: string, tier: Tier, val: number) => {
-    setRows((prev) => prev.map((r) => r.id === id ? { ...r, prices: { ...r.prices, [tier]: val } } : r));
-    setDirty((prev) => new Set(prev).add(id));
+    setRows((previous) => previous.map((row) => {
+      if (row.id !== id) return row;
+      const prices = { ...row.prices, [tier]: val };
+      if (tier === "wholesale_wholesale") {
+        if (!row.explicitPrices.wholesale) prices.wholesale = val;
+        if (!row.explicitPrices.retail) prices.retail = val;
+      }
+      return {
+        ...row,
+        prices,
+        explicitPrices: { ...row.explicitPrices, [tier]: true },
+      };
+    }));
+    setDirty((previous) => new Set(previous).add(id));
+    setDirtyPrices((previous) => new Set(previous).add(id + "::" + tier));
   };
   const setStock = (id: string, val: number) => {
-    setRows((prev) => prev.map((r) => r.id === id ? { ...r, stock: Math.max(0, val) } : r));
+    setRows((prev) => prev.map((row) => row.id === id ? { ...row, stock: Math.max(0, Number.isFinite(val) ? val : 0) } : row));
     setDirty((prev) => new Set(prev).add(id));
+    setDirtyStocks((prev) => new Set(prev).add(id));
   };
 
   const saveAll = async () => {
     if (!dirty.size) return toast.info("لا توجد تغييرات");
+    const changed = rows.filter((row) => dirty.has(row.id));
+    const pricePayload = changed.flatMap((row) =>
+      ALL_TIERS
+        .filter((tier) => dirtyPrices.has(row.id + "::" + tier))
+        .map((tier) => ({ product_id: row.id, tier, price: Number(row.prices[tier]) || 0 })),
+    );
+    const invalidPrice = pricePayload.find((row) => !Number.isFinite(row.price) || row.price <= 0);
+    if (invalidPrice) return toast.error("كل سعر مستقل تعدّله يجب أن يكون رقمًا أكبر من صفر؛ لم تُحفظ أي تغييرات.");
+
+    const stockRows = changed.filter((row) => dirtyStocks.has(row.id));
     setBusy(true);
-    const changed = rows.filter((r) => dirty.has(r.id));
-    const payload = changed.flatMap((r) => ALL_TIERS.map((t) => ({ product_id: r.id, tier: t, price: Number(r.prices[t]) || 0 })));
     try {
-      const result = await runImportJob({ client: supabase, table: "product_prices", rows: payload, source: "ui", notes: "pricing:bulk_save", strict: true });
-      assertImportJobFullyWritten(result, payload.length, "حفظ التسعيرات");
-      await verifyProductPricesPersisted(supabase, payload);
-    } catch (err: any) { setBusy(false); return toast.error(err?.message ?? String(err)); }
-    for (const r of changed) {
-      try { await productsRepo.setStock(r.id, r.stock); }
-      catch (e) { setBusy(false); return toast.error(describeError(e)); }
+      // لا نكتب قيم الفئات الموروثة كسعر مستقل، ولا نلمس الأسعار عند تعديل المخزون فقط.
+      if (pricePayload.length) {
+        const result = await runImportJob({
+          client: supabase,
+          table: "product_prices",
+          rows: pricePayload,
+          source: "ui",
+          notes: "pricing:explicit_tier_save",
+          strict: true,
+        });
+        assertImportJobFullyWritten(result, pricePayload.length, "حفظ التسعيرات");
+        await verifyProductPricesPersisted(supabase, pricePayload);
+      }
+      for (const row of stockRows) {
+        await productsRepo.setStock(row.id, row.stock);
+      }
+    } catch (err: any) {
+      setBusy(false);
+      return toast.error(err?.message ?? describeError(err));
     }
+
     setBusy(false);
-    await logAudit("pricing_bulk_update", "product_prices", undefined, { count: changed.length });
-    toast.success(`تم حفظ ${changed.length} منتج`);
-    qc.invalidateQueries({ queryKey: ["pricing-grid"] });
-    qc.invalidateQueries({ queryKey: ["admin-products"] });
+    await logAudit("pricing_bulk_update", "product_prices", undefined, {
+      products: changed.length,
+      explicit_price_rows: pricePayload.length,
+      stock_rows: stockRows.length,
+    });
+    setDirty(new Set());
+    setDirtyPrices(new Set());
+    setDirtyStocks(new Set());
+    toast.success(
+      "تم حفظ " + pricePayload.length + " سعر مستقل و" + stockRows.length + " تحديث مخزون. المستويات غير المعدّلة تظل مرتبطة بالسعر الأساسي.",
+    );
+    await qc.invalidateQueries();
   };
 
   const exportExcel = async () => {
     const aoa: any[][] = [["ID", "الاسم", "رقم الصنف", "الباركود", "التصنيف", "المخزون", TIER_LABEL.wholesale_wholesale, TIER_LABEL.wholesale, TIER_LABEL.retail]];
-    for (const r of rows) aoa.push([r.id, r.name, r.sku ?? "", r.barcode ?? "", r.category, r.stock, r.prices.wholesale_wholesale, r.prices.wholesale, r.prices.retail]);
+    for (const r of rows) aoa.push([
+      r.id,
+      r.name,
+      r.sku ?? "",
+      r.barcode ?? "",
+      r.category,
+      r.stock,
+      r.prices.wholesale_wholesale,
+      r.explicitPrices.wholesale ? r.prices.wholesale : "",
+      r.explicitPrices.retail ? r.prices.retail : "",
+    ]);
     await writeSheetFile([{ name: "التسعيرة", aoa }], `pricing-${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
 
   const importExcel = async (file: File) => {
     setBusy(true);
     try {
-      const json: any[] = await readSheetMatrix(file);
-      const header: string[] = (json[0] ?? []).map((h: any) => String(h).trim());
-      const dataRows = json.slice(1);
-      const byId = new Map(rows.map((r) => [r.id, r]));
-      const bySku = new Map(rows.filter((r) => r.sku).map((r) => [r.sku!.toLowerCase(), r]));
-      const byName = new Map(rows.map((r) => [r.name.trim().toLowerCase(), r]));
+      const matrix: any[][] = await readSheetMatrix(file);
+      const header: string[] = (matrix[0] ?? []).map((value: any) => String(value).trim());
+      const dataRows = matrix.slice(1);
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const bySku = new Map(rows.filter((row) => row.sku).map((row) => [row.sku!.toLowerCase(), row]));
+      const byName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
       const idx = {
-        id: header.findIndex((h) => /^id|معرّف|معرف/i.test(h)),
-        name: header.findIndex((h) => /name|الاسم|اسم/i.test(h)),
-        sku: header.findIndex((h) => /sku/i.test(h)),
-        stock: header.findIndex((h) => /stock|المخزون|الكمية/i.test(h)),
-        ww: header.findIndex((h) => h === TIER_LABEL.wholesale_wholesale || /wholesale_wholesale/i.test(h)),
-        w: header.findIndex((h) => h === TIER_LABEL.wholesale || /^wholesale$/i.test(h)),
-        r: header.findIndex((h) => h === TIER_LABEL.retail || /retail/i.test(h)),
+        id: header.findIndex((value) => /^id|معرّف|معرف/i.test(value)),
+        name: header.findIndex((value) => /name|الاسم|اسم/i.test(value)),
+        sku: header.findIndex((value) => /sku|رقم الصنف|كود الصنف/i.test(value)),
+        stock: header.findIndex((value) => /stock|المخزون|الكمية/i.test(value)),
+        ww: header.findIndex(
+          (value) =>
+            value === TIER_LABEL.wholesale_wholesale ||
+            /wholesale_wholesale|السعر الأساسي|^السعر$|^price$/i.test(value),
+        ),
+        w: header.findIndex((value) => value === TIER_LABEL.wholesale || /^wholesale$/i.test(value)),
+        r: header.findIndex((value) => value === TIER_LABEL.retail || /retail/i.test(value)),
       };
-      if (idx.ww < 0 || idx.w < 0 || idx.r < 0) { toast.error("أعمدة الأسعار غير موجودة"); setBusy(false); return; }
+      if (idx.ww < 0) {
+        toast.error("عمود السعر الأساسي غير موجود؛ أوقفنا الاستيراد دون كتابة.");
+        setBusy(false);
+        return;
+      }
+
       let matched = 0;
       const updates: { product_id: string; tier: Tier; price: number }[] = [];
       const stockUpdates: { id: string; stock: number }[] = [];
       const newRows = [...rows];
-      for (const row of dataRows) {
+
+      for (let rowIndex = 0; rowIndex < dataRows.length; rowIndex += 1) {
+        const row = dataRows[rowIndex];
         if (!row || !row.length) continue;
         const id = idx.id >= 0 ? String(row[idx.id] ?? "").trim() : "";
         const name = idx.name >= 0 ? String(row[idx.name] ?? "").trim() : "";
         const sku = idx.sku >= 0 ? String(row[idx.sku] ?? "").trim() : "";
-        const target = (id && byId.get(id)) || (sku && bySku.get(sku.toLowerCase())) || (name && byName.get(name.toLowerCase()));
+        const target =
+          (id && byId.get(id)) ||
+          (sku && bySku.get(sku.toLowerCase())) ||
+          (name && byName.get(name.toLowerCase()));
         if (!target) continue;
-        const ww = Number(row[idx.ww]) || 0, w = Number(row[idx.w]) || 0, r = Number(row[idx.r]) || 0;
-        const stock = idx.stock >= 0 ? Math.max(0, Number(row[idx.stock]) || 0) : target.stock;
-        updates.push({ product_id: target.id, tier: "wholesale_wholesale", price: ww }, { product_id: target.id, tier: "wholesale", price: w }, { product_id: target.id, tier: "retail", price: r });
-        if (idx.stock >= 0) stockUpdates.push({ id: target.id, stock });
-        const rowIdx = newRows.findIndex((n) => n.id === target.id);
-        if (rowIdx >= 0) newRows[rowIdx] = { ...newRows[rowIdx], stock, prices: { wholesale_wholesale: ww, wholesale: w, retail: r } };
-        matched++;
+
+        const importedPrices: Partial<Record<Tier, number>> = {};
+        for (const [tier, columnIndex, label] of [
+          ["wholesale_wholesale", idx.ww, "السعر الأساسي"],
+          ["wholesale", idx.w, "سعر الجملة"],
+          ["retail", idx.r, "سعر التجزئة"],
+        ] as const) {
+          if (columnIndex < 0) continue;
+          const raw = row[columnIndex];
+          if (raw === undefined || raw === null || raw === "") continue;
+          const price = Number(raw);
+          if (!Number.isFinite(price) || price <= 0) {
+            throw new Error("قيمة " + label + " غير صالحة في الصف " + (rowIndex + 2) + "؛ يجب أن تكون أكبر من صفر.");
+          }
+          importedPrices[tier] = price;
+        }
+
+        const hasAnyImportedPrice = Object.keys(importedPrices).length > 0;
+        if (
+          hasAnyImportedPrice &&
+          importedPrices.wholesale_wholesale === undefined &&
+          target.prices.wholesale_wholesale <= 0
+        ) {
+          throw new Error("يجب تحديد السعر الأساسي قبل اعتماد أسعار الجملة أو التجزئة (الصف " + (rowIndex + 2) + ").");
+        }
+
+        let importedStock: number | undefined;
+        if (idx.stock >= 0) {
+          const rawStock = row[idx.stock];
+          if (rawStock !== undefined && rawStock !== null && rawStock !== "") {
+            const stock = Number(rawStock);
+            if (!Number.isFinite(stock) || stock < 0) {
+              throw new Error("قيمة المخزون غير صالحة في الصف " + (rowIndex + 2) + "؛ لم تُحوَّل إلى صفر.");
+            }
+            importedStock = stock;
+          }
+        }
+
+        if (!hasAnyImportedPrice && importedStock === undefined) continue;
+        for (const tier of ALL_TIERS) {
+          const price = importedPrices[tier];
+          if (price !== undefined) updates.push({ product_id: target.id, tier, price });
+        }
+        if (importedStock !== undefined) stockUpdates.push({ id: target.id, stock: importedStock });
+
+        const rowIndexInState = newRows.findIndex((candidate) => candidate.id === target.id);
+        if (rowIndexInState >= 0) {
+          const explicitPrices = { ...target.explicitPrices };
+          for (const tier of ALL_TIERS) {
+            if (importedPrices[tier] !== undefined) explicitPrices[tier] = true;
+          }
+          const prices = { ...target.prices, ...importedPrices };
+          if (!explicitPrices.wholesale) prices.wholesale = prices.wholesale_wholesale;
+          if (!explicitPrices.retail) prices.retail = prices.wholesale_wholesale;
+          newRows[rowIndexInState] = {
+            ...target,
+            stock: importedStock ?? target.stock,
+            prices,
+            explicitPrices,
+          };
+        }
+        matched += 1;
       }
-      if (!matched) { toast.error("لم تتم مطابقة أي منتج"); setBusy(false); return; }
-      const result = await runImportJob({ client: supabase, table: "product_prices", rows: updates, source: "ui", notes: "pricing:excel_import", strict: true });
-      assertImportJobFullyWritten(result, updates.length, "استيراد التسعيرات");
-      await verifyProductPricesPersisted(supabase, updates);
-      for (const s of stockUpdates) await productsRepo.setStock(s.id, s.stock);
-      await logAudit("pricing_import", "product_prices", undefined, { count: matched });
-      setRows(newRows); setDirty(new Set());
-      toast.success(`تم استيراد ${matched} منتج`);
-      qc.invalidateQueries({ queryKey: ["pricing-grid"] });
-    } catch (e: any) { toast.error(e.message); }
-    finally { setBusy(false); if (fileRef.current) fileRef.current.value = ""; }
+
+      if (!matched) {
+        toast.error("لم تتم مطابقة أي منتج يحتوي على سعر أو مخزون صالح.");
+        setBusy(false);
+        return;
+      }
+
+      if (updates.length) {
+        const result = await runImportJob({
+          client: supabase,
+          table: "product_prices",
+          rows: updates,
+          source: "ui",
+          notes: "pricing:excel_import_explicit_tiers",
+          strict: true,
+        });
+        assertImportJobFullyWritten(result, updates.length, "استيراد التسعيرات");
+        await verifyProductPricesPersisted(supabase, updates);
+      }
+      for (const stock of stockUpdates) await productsRepo.setStock(stock.id, stock.stock);
+
+      await logAudit("pricing_import", "product_prices", undefined, {
+        products: matched,
+        explicit_price_rows: updates.length,
+        stock_rows: stockUpdates.length,
+      });
+      setRows(newRows);
+      setDirty(new Set());
+      setDirtyPrices(new Set());
+      setDirtyStocks(new Set());
+      toast.success("تم استيراد " + matched + " منتج — الأسعار غير المحددة تظل افتراضية من السعر الأساسي.");
+      await qc.invalidateQueries();
+    } catch (error: any) {
+      toast.error(error?.message ?? String(error));
+    } finally {
+      setBusy(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center justify-between">
-        <p className="text-xs text-muted-foreground">عدّل الأسعار الثلاثية وكميات المخزون مباشرة. عند وصول الكمية أقل من {LOW_THRESHOLD} يظهر تنبيه "مشارف على النفاذ".</p>
+        <p className="text-xs text-muted-foreground">السعر الأساسي هو الافتراضي للجملة والتجزئة؛ عدّل مستوى مستقلًا عند الحاجة فقط. حفظ المخزون لا يكتب أسعارًا. عند وصول الكمية أقل من {LOW_THRESHOLD} يظهر تنبيه "مشارف على النفاذ".</p>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => refetch()} className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث</button>
           <button onClick={() => void exportExcel()} className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><Download className="w-4 h-4" /> تصدير</button>
@@ -199,7 +369,22 @@ export function PricingTab() {
                     <td className="p-1.5"><input type="number" min={0} step={1} value={r.stock} onFocus={(e) => e.target.select()} onChange={(e) => setStock(r.id, Number(e.target.value))} className="w-20 h-9 rounded border bg-background px-2 text-center" /></td>
                     <td className="p-2 text-center"><span className={`text-[11px] font-bold px-2 py-1 rounded-full ${st.cls}`}>{st.label}</span></td>
                     {ALL_TIERS.map((t) => (
-                      <td key={t} className="p-1.5"><input type="number" step="0.01" value={r.prices[t]} onFocus={(e) => e.target.select()} onChange={(e) => setPrice(r.id, t, Number(e.target.value))} className="w-24 h-9 rounded border bg-background px-2 text-center" /></td>
+                      <td key={t} className="p-1.5">
+                        <div className="space-y-1">
+                          <input
+                            type="number"
+                            min={0.01}
+                            step="0.01"
+                            value={r.prices[t]}
+                            onFocus={(e) => e.target.select()}
+                            onChange={(e) => setPrice(r.id, t, Number(e.target.value))}
+                            className="w-24 h-9 rounded border bg-background px-2 text-center"
+                          />
+                          {t !== "wholesale_wholesale" && !r.explicitPrices[t] && r.prices[t] > 0 && (
+                            <span className="block text-[10px] text-muted-foreground text-center">من الأساسي</span>
+                          )}
+                        </div>
+                      </td>
                     ))}
                   </tr>
                 );

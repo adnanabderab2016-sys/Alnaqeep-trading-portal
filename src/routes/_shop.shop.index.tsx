@@ -6,11 +6,14 @@ import {
   Package, Search as SearchIcon,
   ChevronLeft, Tag, Flame,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useVisibility, filterVisible } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
 import { useCategoryStrip } from "@/lib/ux/category-strip";
+import { belongsToShopSkuGroup, buildShopSkuGroups } from "@/lib/ux/shop-sku-groups";
+import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
+import type { ExistingProductCategory } from "@/lib/platform/product-category-inference";
 import { readPending, writePending, flushPending, PENDING_QTY_MESSAGE } from "@/lib/ux/pending-qty";
 
 
@@ -31,80 +34,80 @@ function ShopHome() {
   const { add } = useCart();
   const visibility = useVisibility();
 
-  // Main categories only — subcategories stay internal (admin ordering) and are never shown.
-  const { data: cats } = useQuery({
-    queryKey: ["main-categories"],
-    staleTime: 5 * 60_000,
-    queryFn: async () =>
-      (await supabase.from("categories").select("id,name,sort_order").is("parent_id", null).order("sort_order")).data ?? [],
-  });
-
-  // Map of every category -> its main parent + internal sort weight, used to order products
-  // by subcategory priority without ever exposing subcategory names to the customer.
-  const { data: catIndex } = useQuery({
-    queryKey: ["category-index"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("categories").select("id,parent_id,sort_order");
-      const rows = data ?? [];
-      const order = new Map<string, number>();
-      for (const c of rows as any[]) if (!c.parent_id) order.set(c.id, c.sort_order ?? 0);
-      const map = new Map<string, { root: string; rootOrder: number; weight: number }>();
-      for (const c of rows as any[]) {
-        const root = c.parent_id ?? c.id;
-        map.set(c.id, {
-          root,
-          rootOrder: order.get(root) ?? 999,
-          weight: c.parent_id ? (c.sort_order ?? 0) + 1 : 0,
-        });
-      }
-      return map;
-    },
-  });
-
-  // شريط المجموعات: الافتراضي من إعداد النظام + استعادة آخر اختيار (المرحلة السابعة).
-  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats as any);
-
-  const catIds = useMemo(() => {
-    if (!activeCat || !catIndex) return null;
-    return [...catIndex.entries()].filter(([, v]) => v.root === activeCat).map(([id]) => id);
-  }, [activeCat, catIndex]);
-
-  const { data: products, isFetching } = useQuery({
-    queryKey: ["shop-products", activeCat, visibility, catIds?.length],
-    enabled: !!catIndex,
+  // مصدر واحد لمجموعات المتجر والأصناف: التجميع حسب بادئة SKU وليس category_id.
+  const { data: catalog, isFetching } = useQuery({
+    queryKey: ["shop-catalog", visibility],
     staleTime: 60_000,
-    placeholderData: (prev) => prev,
+    placeholderData: (previous) => previous,
     queryFn: async () => {
-      let query = supabase
-        .from("products")
-        .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
-        .eq("stock_known", true)
-        .eq("is_active", true)
-        .is("deleted_at", null);
-      if (catIds) query = query.in("category_id", catIds.length ? catIds : ["00000000-0000-0000-0000-000000000000"]);
-      const { data } = await query.order("sku", { ascending: true, nullsFirst: false }).limit(600);
-      const rows = filterVisible((data as ProductRow[]) ?? [], visibility);
-      // شبكة موحّدة: ترتيب حسب المجموعة الرئيسية ثم المجموعة الفرعية ثم رقم الصنف
-      // (بدون أي أيقونات أو عناوين مجموعات داخل الشبكة).
-      return rows.sort((a, b) => {
-        const ia = catIndex?.get(a.category_id ?? "");
-        const ib = catIndex?.get(b.category_id ?? "");
-        const ra = ia?.rootOrder ?? 999, rb = ib?.rootOrder ?? 999;
-        if (ra !== rb) return ra - rb;
-        const wa = ia?.weight ?? 999, wb = ib?.weight ?? 999;
-        if (wa !== wb) return wa - wb;
-        return (a.sku ?? "").localeCompare(b.sku ?? "");
-      });
+      const { data: categoryRows, error: categoryError } = await supabase
+        .from("categories")
+        .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key")
+        .order("sort_order");
+      if (categoryError) throw categoryError;
+
+      const pageSize = 500;
+      const allRows: ProductRow[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error } = await supabase
+          .from("products")
+          .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+          .eq("is_active", true)
+          .is("deleted_at", null)
+          .order("sku", { ascending: true, nullsFirst: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const chunk = (page ?? []) as ProductRow[];
+        allRows.push(...chunk);
+        if (chunk.length < pageSize) break;
+      }
+
+      const visibleProducts = filterVisible(allRows, visibility);
+      const groups = buildShopSkuGroups(
+        visibleProducts.map((product) => ({ sku: product.sku, name: product.name })),
+        (categoryRows ?? []) as ExistingProductCategory[],
+      );
+      return { products: visibleProducts, groups };
     },
   });
+
+  const cats = catalog?.groups ?? [];
+  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats);
+  const selectedGroup = cats.find((group) => group.id === activeCat);
+  const products = selectedGroup
+    ? (catalog?.products ?? []).filter((product) => belongsToShopSkuGroup(product.sku, selectedGroup.prefix))
+    : catalog?.products ?? [];
 
   /**
    * اعتماد تلقائي عند مغادرة القسم: أي كمية > 0 تُضاف للطلب مع إشعار بسيط.
    * الحقل الفارغ أو 0 لا يمنع التنقل ولا يُعتبر خطأ.
    */
   const commitPending = () => {
-    const n = flushPending((item, qty) => add(item, qty));
+    // Leave queued entries untouched until the authoritative catalogue has loaded.
+    if (!catalog) return;
+    const productsById = new Map(catalog.products.map((product) => [product.id, product]));
+    const n = flushPending(
+      (item, qty) => add(item, qty),
+      (id) => {
+        const product = productsById.get(id);
+        if (!product) return undefined;
+        const blocked = getShopOrderBlockReason({
+          stock_known: product.stock_known,
+          stock: product.stock,
+          is_customer_visible: product.is_customer_visible,
+        });
+        if (blocked) return undefined;
+        return {
+          productId: product.id,
+          sku: product.sku,
+          barcode: product.barcode,
+          name: product.name,
+          price: product.product_prices[0]?.price ?? 0,
+          image: product.image_url,
+          unit: product.unit || "قطعة",
+        };
+      },
+    );
     if (n > 0) toast.success(n === 1 ? PENDING_QTY_MESSAGE : `${PENDING_QTY_MESSAGE} (${n} أصناف)`);
   };
 
@@ -121,7 +124,7 @@ function ShopHome() {
   };
 
 
-  const activeName = activeCat ? (cats ?? []).find((c: any) => c.id === activeCat)?.name : "كل الأصناف";
+  const activeName = selectedGroup?.name ?? "كل الأصناف";
 
   return (
     <div className="space-y-5 animate-float-up">
@@ -161,10 +164,15 @@ function ShopHome() {
           style={{ WebkitOverflowScrolling: "touch", scrollBehavior: "smooth", overscrollBehaviorX: "contain" }}
         >
           <div className="flex gap-2 min-w-min">
-            {(cats ?? []).map((c: any) => (
-              <CatChip key={c.id} label={c.name} active={activeCat === c.id} onClick={() => { commitPending(); setActiveCat(c.id); }} />
+            <CatChip label="الكل" active={!selectedGroup} onClick={() => { commitPending(); setActiveCat(null); }} />
+            {cats.map((group) => (
+              <CatChip
+                key={group.id}
+                label={group.name + " (" + group.productCount + ")"}
+                active={activeCat === group.id}
+                onClick={() => { commitPending(); setActiveCat(group.id); }}
+              />
             ))}
-            <CatChip label="الكل" active={!activeCat} onClick={() => { commitPending(); setActiveCat(null); }} />
           </div>
 
         </div>
@@ -245,15 +253,26 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   const { add } = useCart();
   const [qty, setQty] = useState<string>("");
 
-  // تنظيف الحالة عند تبدّل الصنف: لا تبقى قيمة قديمة أو مخفية في الحقل.
-  useEffect(() => {
-    const v = readPending()[p.id] ?? "";
-    setQty(Number(v) > 0 ? v : "");
-  }, [p.id]);
-
   const lowStock = useLowStockSettings();
-  // Pricing is computed internally only — never rendered on customer screens.
+  // السعر مصدره صف السعر الذي تسمح RLS للعميل برؤيته فقط.
   const price = p.product_prices[0]?.price ?? 0;
+  const orderBlockReason = getShopOrderBlockReason({
+    stock_known: p.stock_known,
+    stock: p.stock,
+    is_customer_visible: p.is_customer_visible,
+  });
+  const canOrder = orderBlockReason === null;
+
+  // امسح أي كمية مؤقتة قديمة عندما يكون الرصيد مجهولًا أو السعر غير معتمد.
+  useEffect(() => {
+    if (!canOrder) {
+      setQty("");
+      writePending(p.id, "");
+      return;
+    }
+    const value = readPending()[p.id] ?? "";
+    setQty(Number(value) > 0 ? value : "");
+  }, [p.id, canOrder]);
 
   const snapshot = () => ({
     productId: p.id, sku: p.sku, barcode: p.barcode, name: p.name,
@@ -261,6 +280,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   });
 
   const changeQty = (value: string) => {
+    if (!canOrder) return;
     const v = value.replace(/\D/g, "");
     setQty(v);
     // القيمة الفارغة أو 0 تُمسح من المخزن ولا تُعتبر خطأ.
@@ -268,8 +288,8 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   };
 
   const addProduct = () => {
+    if (orderBlockReason) return toast.error(orderBlockReason);
     const n = Number(qty || 0);
-    if (p.stock <= 0) return toast.error("المنتج غير متوفر");
     if (!n) return toast.error("حدّد الكمية أولاً");
     add(snapshot(), n);
     setQty("");
@@ -332,8 +352,9 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
             data-1p-ignore="true"
             placeholder="الكمية"
             aria-label="الكمية"
-            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              Number(qty) > 0 && canOrder
                 ? "border-teal-400 bg-teal-50 text-teal-900 ring-2 ring-teal-300/50 focus:ring-teal-400"
                 : "bg-background focus:ring-primary/40"
             }`}
@@ -341,15 +362,23 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
           <button
             type="button"
             onClick={addProduct}
-            disabled={p.stock <= 0}
-            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
+              Number(qty) > 0 && canOrder
                 ? "animate-add-glow bg-teal-600 text-white ring-2 ring-teal-300 shadow-md"
                 : "bg-primary text-primary-foreground"
             }`}
 
           >
-            {Number(qty) > 0 && p.stock > 0 ? `اعتماد الكمية (${Number(qty)})` : "إضافة للطلبية"}
+            {orderBlockReason
+              ? !p.stock_known
+                ? "المخزون غير مؤكد"
+                : p.stock <= 0
+                  ? "غير متوفر"
+                  : "إضافة للطلبية"
+              : Number(qty) > 0
+                ? `اعتماد الكمية (${Number(qty)})`
+                : "إضافة للطلبية"}
           </button>
         </div>
 

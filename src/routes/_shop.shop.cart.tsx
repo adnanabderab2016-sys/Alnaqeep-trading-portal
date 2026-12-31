@@ -87,7 +87,12 @@ function CartPage() {
         const m = rpcErr.message || "";
         if (m.includes("duplicate_order_rate_limit")) throw new Error("تم إرسال عدة طلبات قريبة — انتظر قليلاً");
         if (m.includes("account_not_approved")) throw new Error("حسابك قيد المراجعة");
-        if (m.includes("product_unavailable")) throw new Error("منتج غير متوفر حالياً");
+        if (m.includes("product_unavailable_or_stock_unknown")) {
+          throw new Error("أحد الأصناف غير متوفر أو أن رصيد مخزونه غير معتمد بعد.");
+        }
+        if (m.includes("price_missing_or_invalid")) {
+          throw new Error("سعر أحد الأصناف غير معتمد بعد؛ راجع السعر الأساسي أو قاعدة تسعير الفئة.");
+        }
         throw rpcErr;
       }
       const result = Array.isArray(rpcData) ? rpcData[0] : rpcData;

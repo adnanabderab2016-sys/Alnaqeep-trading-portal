@@ -6,6 +6,7 @@ export const Route = createFileRoute("/download")({
   head: () => ({
     meta: [
       { title: "تثبيت بوابة النقيب التجارية على Android" },
+      { name: "robots", content: "noindex,nofollow" },
       {
         name: "description",
         content:

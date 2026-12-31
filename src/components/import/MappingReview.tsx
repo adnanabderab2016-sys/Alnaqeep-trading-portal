@@ -124,11 +124,15 @@ export function MappingReview({
 
       {plan.fields.some((field) => field.field.startsWith("price_")) && (
         <p className="text-[11px] text-amber-700">
-          <span className="block">العمود العام «السعر» يُربط تلقائيًا بالسعر الأساسي.</span>
-          <span className="block">
-            السعر الأساسي هو مرجع الفئات الثلاث؛ لا تُنشأ أسعار جملة أو تجزئة مستقلة من ملف واحد.
+          <span className="block font-bold">
+            العمود العام «السعر» يُختار تلقائيًا كـ «السعر الأساسي» (أول خيار).
           </span>
-          <span className="block">لإنشاء أسعار مختلفة، عرّف قاعدة واعتمدها من محرك التسعير.</span>
+          <span className="block">
+            السعر الأساسي هو القيمة الافتراضية للجملة والتجزئة. لا ننسخ قيمة واحدة إلى أسعار مستقلة.
+          </span>
+          <span className="block">
+            لتمييز أسعار الجملة أو التجزئة، عرّف القواعد وطبّقها من محرك التسعير.
+          </span>
           <span className="block">
             يمكنك ربط الأعمدة المسماة صراحةً بسعر الجملة أو التجزئة عند استيراد أسعار مستقلة فعلية.
           </span>

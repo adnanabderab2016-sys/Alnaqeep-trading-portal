@@ -34,7 +34,7 @@ import {
 import { checkRateLimit, inspectFile, type SecurityIssue } from "./security";
 import { sha256File } from "./resumable-upload";
 import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
-import { stageUnsafeNewProducts } from "./product-import-safety";
+import { stageUnsafeNewProducts, validateExistingStockImport } from "./product-import-safety";
 import {
   categoryIdentityKey,
   validateProductCategoryPlan,
@@ -49,8 +49,8 @@ import {
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
-import { runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
+import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
+import { buildAutoTemplate, detectTemplate, isStockBalanceTemplate, mapGenericPriceHeadersToBase, templatesRepo, withProductPriceTierColumns, type TemplateDef } from "./templates";
 
 export class ImportPlatformError extends Error {
   readonly code: string;
@@ -155,6 +155,15 @@ export function buildMappingPlan(
       ? { ...match, field: mappedField, source: "alias" as const, score: 1 }
       : match;
   });
+  const priceFieldOrder = ["price_wholesale_wholesale", "price_wholesale", "price_retail"];
+  const visibleColumns = [...mappingTemplate.columns].sort((a, b) => {
+    const ai = priceFieldOrder.indexOf(a.field);
+    const bi = priceFieldOrder.indexOf(b.field);
+    if (ai < 0 && bi < 0) return 0;
+    if (ai < 0) return 1;
+    if (bi < 0) return -1;
+    return ai - bi;
+  });
   return {
     template: mappingTemplate,
     matches,
@@ -163,9 +172,11 @@ export function buildMappingPlan(
     missingRequired: mappingTemplate.columns
       .filter((c) => c.required && !used.has(c.field))
       .map((c) => c.field),
-    fields: mappingTemplate.columns.map((c) => ({
+    fields: visibleColumns.map((c) => ({
       field: c.field,
-      label: c.label || officialLabel(c.field) || c.field,
+      label: c.field === "price_wholesale_wholesale"
+        ? "السعر الأساسي — السعر المستورد"
+        : c.label || officialLabel(c.field) || c.field,
       required: !!c.required,
     })),
   };
@@ -275,10 +286,10 @@ export interface ApplyResult {
  */
 export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
-  if (!dryRun && !sandbox.canApply && !(opts.humanApproved && sandbox.dqs.requiresHumanReview && sandbox.blockers.length === 1)) {
+  if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
   }
-  if (sandbox.template.targetTable === "products" && opts.productCategoryPlan) {
+  if (sandbox.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template) && opts.productCategoryPlan) {
     const categoryErrors = validateProductCategoryPlan(opts.productCategoryPlan, sandbox.rows);
     if (categoryErrors.length) {
       throw new ImportPlatformError("product_category_review_required", categoryErrors[0]!);
@@ -409,6 +420,22 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
     }
 
+    if (isStockBalanceTemplate(sandbox.template)) {
+      const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
+      if (stockCheck.invalidRows > 0) {
+        throw new ImportPlatformError(
+          "stock_balance_required",
+          `ملف أرصدة المخزون يحتوي على ${stockCheck.invalidRows} صفوف بلا رقم صنف أو برصيد مفقود/غير رقمي/سالب؛ لم تُكتب بيانات.`,
+        );
+      }
+      if (stockCheck.unknownSkus.length > 0) {
+        throw new ImportPlatformError(
+          "stock_new_products_blocked",
+          `قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. ${stockCheck.unknownSkus.length} رقم صنف غير موجود؛ استخدم قالب الأصناف أولًا. لم تُكتب بيانات.`,
+        );
+      }
+    }
+
     const safety = stageUnsafeNewProducts(rowsToWrite, existingSkus);
     rowsToWrite = safety.rows as Record<string, any>[];
     stagedProductCount = safety.stagedSkus.length;
@@ -419,14 +446,20 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       new Set(rowsToWrite.map((row) => String(row.category ?? "").trim()).filter(Boolean)),
     );
     if (explicitCategoryNames.length && !dryRun) {
-      await runImportJob({
+      const categoryResult = await runImportJob({
         client: supabase,
         table: "categories",
         rows: explicitCategoryNames.map((name) => ({ name })),
         userId: userId ?? null,
         source,
         notes: `تصنيفات صريحة مستوردة مع ${parsed.fileName}`,
+        strict: true,
       });
+      assertImportJobFullyWritten(
+        categoryResult,
+        explicitCategoryNames.length,
+        "اعتماد التصنيفات الصريحة",
+      );
     }
 
     const { data: categoriesData, error: categoriesError } = await supabase
@@ -447,7 +480,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       sku_category_key: category.sku_category_key,
     }));
     const categoryIdsByName = new Map(categories.map((category) => [String(category.name).trim(), category.id]));
-    const inferredPlan = opts.productCategoryPlan?.enabled ? opts.productCategoryPlan : null;
+    const inferredPlan = !isStockBalanceTemplate(sandbox.template) && opts.productCategoryPlan?.enabled
+      ? opts.productCategoryPlan
+      : null;
     const inferredCategoryIds = new Map<string, string>();
 
     if (inferredPlan) {

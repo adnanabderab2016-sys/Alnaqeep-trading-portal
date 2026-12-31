@@ -274,7 +274,7 @@ function parseSynonyms(value: string): Map<string, SynonymEntry> {
   return synonyms;
 }
 
-function skuDigits(value: unknown): string {
+export function skuDigits(value: unknown): string {
   const normalized = String(value ?? "")
     .normalize("NFKC")
     .replace(/[٠-٩۰-۹]/g, (digit) => ARABIC_DIGITS[digit] ?? digit)

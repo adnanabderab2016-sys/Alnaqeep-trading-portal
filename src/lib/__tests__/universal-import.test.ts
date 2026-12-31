@@ -22,7 +22,7 @@ describe("قاموس الحقول الرسمي", () => {
   it("يوفر قالب أرصدة المخزون خيارات ربط واضحة لفئات السعر", () => {
     const stock = BUILTIN_TEMPLATES.find((t) => t.key === "onyx.stock")!;
     const fields = stock.columns.map((column) => column.field);
-    expect(stock.version).toBe(4);
+    expect(stock.version).toBe(5);
     expect(fields).toContain("price_wholesale_wholesale");
     expect(fields).toContain("price_wholesale");
     expect(fields).toContain("price_retail");

@@ -608,3 +608,192 @@ No Production deployment, PR merge, production database write, invented price/st
 - **Branch safety:** integration head after the PR merge is `94faad2ef3cb9fb69fe6500627df5ec1d5cc0224`; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. PR #2 remains OPEN / NOT MERGED to `main`.
 - No Vercel preview/production deployment, alias or domain change, paid plan, or live migration was performed.
 - Next controlled actions: resolve global repository lint debt separately; establish a tested backup/recovery window and apply migrations 118/120 only to an authorized non-production environment first; verify columns/indexes/parent FK and category import/undo end-to-end before live import. Do not treat category inference or tenant-name namespace as active in connected live Supabase until those migrations are deliberately applied and read-back verified.
+
+
+## 2026-12-31 — P1 import safety and admin order-alert consolidation (CI pending)
+
+- Resumed from integration checkpoint SHA `edb345b4bcd37ec27692cbeacd65cf66c0bea80c`; created working branch `fix/unified-import-quality-approval-current` from that exact base. PR #3 remained open and was not merged because it diverged from the current integration head (206 commits behind) and GitHub reported it non-mergeable. Its useful fixes were selectively reimplemented against current code instead of merging its stale branch.
+- New implementation commits: `f6152e8e21be55e5ac52e2304014fe46d9d2c1b4` (main code set), `fbf1ced3f2cbc519cd9bc8d55d6668bcf6c3cf1d` (stock/category isolation), and `1127c264e469b08c182e7b47d8ae8428b367478e` (stock preview/category-plan isolation). Current working branch head at checkpoint append: `1127c264e469b08c182e7b47d8ae8428b367478e`.
+- Stock-only template is now version 5 and explicitly update-only. The server checks every SKU against active catalog rows and requires a present, finite, non-negative stock value before any category/product write. Unknown SKUs are rejected with a count; no new product or inferred category is created by this template. Preview also blocks adoption if comparison is unavailable or identifies inserts.
+- DQS human approval is shared by UI and server and is accepted only when the DQS hold is the sole blocker. Missing fields, empty/invalid batches, size limits, configured quality floors, and unresolved duplicate policy remain hard blockers. File/template/mapping/policy changes clear stale approval.
+- Template selection now uses semantic header gates: a balance header is required for `onyx.stock`, movement date plus movement type for `onyx.movements`, and an explicit warehouse field for warehouse snapshots. This fixes the fallback selector's tendency to pick a stock template merely because some columns match.
+- Admin order alerts now require an actual `public.orders` INSERT with a non-empty order id. The nested orders screen refreshes only; AdminShell is the single toast/sound/desktop alert source. Polling and online reconnect callbacks refresh counts without generating order alerts. A five-minute per-order deduplication window reduces duplicate alerts; it is not claimed as a distributed exactly-once guarantee.
+- Tests added for semantic template selection, DQS-only human approval, stock-only SKU/quantity validation, and real INSERT payload/deduplication. New targets were appended to the existing focused-lint list without deleting prior coverage.
+- **Verification status:** these changes have not yet passed CI on the new exact head. Do not treat the older PR #3 TypeScript/unit/focused-lint/build results as evidence for this SHA. Next step is to open a replacement PR against `security/supabase-definer-execution` and inspect the resulting exact-SHA workflow checks. Repository-wide lint remains a known failing legacy gate until revalidated.
+- No Supabase production DDL/DML, business-data import, Vercel deployment, production promotion, payment/inventory mutation, or paid service was performed.
+
+
+## 2026-12-31 — PR #9 first CI failure remediation
+
+- First exact-head run [#52851337645](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52851337645) on `f17323bc343760a8f65a78eea570c604e79da3ca`: config/independence **PASS**, recovery/admin runtime contracts **PASS**, TypeScript **PASS**, build **PASS**. Unit/integration reported 361 passed and 1 failed because `src/lib/__tests__/universal-import.test.ts` still expected stock template version 4 after the deliberate version 5 behavior change. Focused lint reported 42 Prettier-only findings in newly introduced/modified files. Repository-wide lint was skipped by workflow fail-fast after unit test failure.
+- Corrected the stale assertion to expect version 5; no product behavior was changed to satisfy the test.
+- Reformatted `admin-order-events.ts`, its tests, `sandbox-approval.test.ts`, `templates.test.ts`, the appended stock-safety tests, and the semantic template guard in `templates.ts`. No lint suppression, target removal, or existing coverage deletion was used.
+- Remediation commits on the same PR branch: `ff72128637a0964fc13a37f861fdde0051c32eda`, `520f368b7185d545634a98c8ed6421e4529e6f2f`, `a11440f6d451f4e544026b2618644420937090c2`, `fd78298e9a1b14ac1019ffab1d32590edd016685`, `8bd11a3c0d3e37e91085112467c2f6b9e6f41d80`, `c0bf7c6173542c0bcedf0320fec3af73e1d4441b`, and `8195ae375ca5269d6a49d925b15f27879e45d7b0`.
+- The two intermediate workflow attempts were cancelled by subsequent pushes. Latest branch head before this checkpoint append: `8195ae375ca5269d6a49d925b15f27879e45d7b0`. Awaiting a new exact-SHA run; prior failures remain recorded and are not marked passed until a replacement run completes.
+- PR #9 remains OPEN and unmerged to integration; `main` remains unchanged. No Supabase DDL/DML, import, Vercel deployment, or production promotion was performed.
+
+
+## 2026-12-31 — PR #9 fallback-template stock guard
+
+- Final source review found one bypass shape: `buildAutoTemplate()` can return `onyx.stock.auto` when a file contains stock-specific headers but lacks the full set needed for the named template. The first guard recognized only the base key `onyx.stock`.
+- Added exported `isStockBalanceTemplate()`, which recognizes both `onyx.stock` and `onyx.stock.auto` when the target table is `products`. Server-side stock preflight, category inference exclusion, UI category preview exclusion, and the preview-comparison block all use this shared predicate.
+- Added a regression test using the distinctive `رصيد المخزون` header to ensure the partial auto-template is still classified as update-only. This supplements the existing full-template and 13-column catalog detection tests.
+- The fix is on PR #9's working branch. The preceding workflow for SHA `b2a39593ee8ac88b7508b7b8da2768d21bed383a` had entered TypeScript/unit checks but has been superseded by these new commits; its results must not be used to approve the new head.
+- No database migration, Supabase DDL/DML, stock write, category write, production deployment, or production promotion was performed.
+
+
+## 2026-12-31 — PR #9 exact-head verification and current Supabase read-back
+
+- **Repository / branch:** `adnanabderab2016-sys/Alnaqeep-trading-portal`, branch `fix/unified-import-quality-approval-current`.
+- **PR #9 head tested:** `0060a6c522401c440b06ab39ef5a2a7b3eb41c5e`; base `security/supabase-definer-execution` at `edb345b4bcd37ec27692cbeacd65cf66c0bea80c`. PR remains OPEN, mergeable, with no review threads; not merged. PR #2 and `main` remain untouched.
+- **Exact-head CI run #258:** [52861307279](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52861307279), tested the exact SHA above:
+  - configuration/independence **PASS**
+  - recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - unit/integration tests: **48 test files PASS**
+  - focused lint for new safety modules **PASS**
+  - Vite/Nitro build **PASS**
+  - repository-wide lint **FAIL**: 8,218 findings (8,189 errors, 29 warnings), largely repository-wide formatting/type debt. No lint rule or workflow failure was suppressed.
+- Fixed the remaining focused Prettier errors through style-only commits; the final tested line in `src/lib/platform/templates.ts` follows the formatter's expected multiline-return shape. No functional behavior was altered in these remediation commits.
+- **Current Supabase read-back (read-only; no SQL writes in this session):** project `imrxuwvmgnzbavpdwaty` is `ACTIVE_HEALTHY`, PostgreSQL 17.12. Categories contain `sku_prefix` and `sku_category_key`; tenant-scoped unique indexes exist for `(organization_id, sku_category_key)` and `(organization_id, name)`; composite FK `(organization_id,parent_id) -> categories(organization_id,id)` exists.
+- **Current business-data counts:** active products 0, categories 0, product prices 0, orders 0, profiles 1, user-role rows 2. Import jobs: 12 completed, 1 cancelled; active import locks: 0. No fabricated business rows or balances were added.
+- **Security Advisor:** 45 generic authenticated-executable SECURITY DEFINER warnings remain; inspected functions show internal authorization checks in several sensitive paths, so do not blanket-revoke. Review of every warned function and call-site is still outstanding. Leaked-password protection remains disabled; Supabase documents it as unavailable on the Free plan. No plan upgrade was made.
+- **Release acceptance remains BLOCKED:** no real browser E2E for owner/admin/customer journeys, no two-organization A/B browser/API evidence, no recovery drill, no real commercial backup restore, no verified Google Safe Browsing clearance, and no authenticated customer checkout against real catalog/prices/stock. The CI workflow contains unit/integration checks but no Playwright/Chromium end-to-end suite.
+- **No Vercel deployment or build credit was used.** No production promotion, live database mutation, custom-domain change, paid service, live Onyx/SMS activation, or `main` update occurred.
+- **Next controlled action:** after this checkpoint-only commit, verify the CI run triggered for its exact new head; keep PR #9 open until the integration owner accepts the full-lint limitation and the remaining browser/data/security gates are addressed. Vercel is reserved for the final authorized release upload only.
+
+
+## 2026-12-31 — Google Safe Browsing report, tenant RPC hardening and exact-head verification
+
+- **Google Safe Browsing:** the user submitted the Safe Browsing false-positive/security report and received Google's on-page confirmation **“تم الإرسال بنجاح”**. Record this only as **report submitted / Google review pending**. It is not evidence that Google has cleared the hostname or that Chrome's warning has disappeared. No claim of safe status is made.
+- **Source branch:** `fix/unified-import-quality-approval-current`, PR #9 targeting `security/supabase-definer-execution`. At this checkpoint, the application/security source tested below is `c38e00e83689d5eae330ce8a701fb8538f004077`; the latest branch head after the workflow-filter-only correction is `dac7c3ab51693c8a45cb5274fd8a4d8182d4a241`. PR #9 remains OPEN / NOT MERGED. PR #2 remains OPEN. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- **New P2 security findings from read-only review:**
+  - `public.unbind_user_device(uuid)` previously deleted a target device by user ID without checking that the target profile belonged to `current_org_id()`.
+  - `public.heal_missing_profiles()` previously scanned the global `auth.users` directory but permitted any admin role, including ordinary tenant admins.
+  - `public.system_health_check()` previously returned cross-organization counts to any staff caller.
+- **Implemented source migration:** `supabase/migrations/20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql`. It scopes device deletion and audit attribution to the target profile's organization; limits global Auth profile repair to `system_admin` or `service_role`; scopes health counts to the caller's organization and returns `UNKNOWN` for the global Auth count to non-system-admin staff.
+- **Disposable PostgreSQL test:** `scripts/tenant-security-postgres.sql` proves cross-tenant device unbind is denied without delete/audit side effects, same-tenant unbind still works and audits with its organization, tenant-admin global profile repair is rejected, system-admin repair succeeds, and organization health checks do not reveal another organization's defects.
+- **PostgreSQL 17 run #92:** [52863009389](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863009389), exact source SHA `c38e00e83689d5eae330ce8a701fb8538f004077`: **SUCCESS**. Migration application, import cancellation/commit-race, tenant boundaries, order-price fallback and the new device/profile-repair/health tests all passed on a disposable PostgreSQL 17 service.
+- **Application CI run #260:** [52863009479](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863009479), exact source SHA `c38e00e83689d5eae330ce8a701fb8538f004077`:
+  - configuration/independence **PASS**
+  - recovery/admin runtime contracts **PASS**
+  - TypeScript **PASS**
+  - unit/integration: **48 test files PASS**
+  - focused lint for safety modules **PASS**
+  - Vite/Nitro build **PASS**
+  - repository-wide lint **FAIL**: 8,218 findings (8,189 errors, 29 warnings). This remains an explicit repository-wide debt; no rules were disabled or bypassed.
+- **Workflow maintenance:** corrected `.github/workflows/import-rpc-postgres.yml` so the new migration and tenant security fixture are included in both push and pull-request path filters. The filter-only correction commit is `dac7c3ab51693c8a45cb5274fd8a4d8182d4a241`; its own exact-head Actions run must be checked separately.
+- **Connected Supabase:** only read-only verification was performed. Project `imrxuwvmgnzbavpdwaty` remains `ACTIVE_HEALTHY`, PostgreSQL 17.12. No migration, DDL, DML, import, or user/device mutation was applied to the connected database.
+- **Business data remains empty:** active products 0, categories 0, prices 0, orders 0; profiles 1; import jobs 12 completed + 1 cancelled; active import locks 0. No fake catalog, price, balance, customer, or order rows were created.
+- **Remaining release blockers:** full repository Lint debt; 45 generic authenticated-executable SECURITY DEFINER Advisor findings still require individual call-site review (do not blanket-revoke RLS helper functions); leaked-password protection remains disabled and unavailable on the Supabase Free plan; authenticated browser acceptance for admin/customer flows is not evidenced; no tenant A/B browser/API evidence; no recovery drill or original commercial-backup restoration; no real catalog/price/stock data; Google Safe Browsing review outcome pending.
+- **Release safety:** no Vercel deployment/build credit used, no Production promotion, no custom-domain change, no paid service or live Onyx/SMS activation, and no merge to `main`.
+- **Next:** verify the Actions run on the workflow-filter commit `dac7c3a...`; then continue targeted function review and browser/data/recovery acceptance. Vercel remains reserved for the final authorized upload only.
+
+
+---
+
+## 2026-12-31 — Exact-head completion and SECURITY DEFINER audit continuation
+
+### Exact current PR-head verification
+- PR #9 head checked: `38e548d87a13159bb6193b95139a976b5b45ccfc`; PR #9 remains OPEN, mergeable and unmerged against `security/supabase-definer-execution`.
+- PostgreSQL 17 run [#52863359064](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863359064), job `163650232886`, checked out exact head `38e548d...`: **SUCCESS**. Migration application, import cancel/commit race, zero-write cancellation/audit/lock-release boundaries, customer pricing fallback/tier overrides, and tenant device/profile-repair/health RPC assertions all passed.
+- Application CI run [#52863358996](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52863358996), job `163650236455`, checked out exact head `38e548d...`: **FAIL** only at repository-wide lint. Configuration/independence, recovery/admin runtime contracts, TypeScript, all unit/integration tests (48 files), focused safety lint, and Vite/Nitro build passed. Full lint remains **8,218 findings (8,189 errors / 29 warnings)**; not waived or suppressed.
+- GitHub checkout log confirmed the CI job used exactly `38e548d...`; no pending status was treated as pass.
+
+### Read-only Supabase SECURITY DEFINER audit
+- Security Advisor snapshot observed 45 authenticated-executable SECURITY DEFINER warnings. Read-only catalog inspection found 93 SECURITY DEFINER functions in `public`.
+- For all 45 Advisor-listed functions, `authenticated` has EXECUTE and `anon` does not. The reviewed definitions are owned by `postgres` and pin `search_path=public, pg_temp`; pinning the path does not replace per-function authorization or tenant predicates.
+- 13 helper functions are referenced by 193 function-to-RLS-policy dependencies. This includes `current_org_id` (78), `is_admin_any` (41), `is_staff` (31), `has_role` (16), `can_run_import` (8), and catalog/order/price/stock permission helpers. Do **not** blanket-revoke `EXECUTE`: it would break policies. Any helper exposure change must validate direct-RPC caller behavior and every policy callsite.
+- High-impact definition review covered order create/confirmation, stock sync/rollback, Onyx preview/apply, import lock/snapshot/upsert/finalize/cancel/undo, device register/approve, profile archive/restore, and restore-point create/delete/restore. Reviewed write paths generally validate caller capability and scope mutations to `current_org_id()`; this is static definition review, not browser-level proof.
+- Three live functions remain release blockers and are covered by the PR migration: `unbind_user_device` (cross-tenant delete), `heal_missing_profiles` (global Auth scan reachable by tenant admins), and `system_health_check` (global counts returned to tenant staff). The migration remains **NOT APPLIED** to connected live Supabase.
+- No function grants, definitions, RLS policies, tables, or business data were changed by this audit. All SQL executed in this step was read-only.
+
+### Operational and release state
+- Google Safe Browsing report submission was confirmed by the on-page “تم الإرسال بنجاح” message. Status remains **report submitted / Google review pending**; no browser-warning clearance is claimed.
+- Connected Supabase project `imrxuwvmgnzbavpdwaty` remains on the previous live function definitions. No DDL/DML, production migration, import, profile/device mutation, or backup restore was performed.
+- Business data remains absent (0 products, 0 categories, 0 product prices, 0 orders); no demo rows were inserted.
+- No Vercel deployment/build quota was consumed. No custom-domain change, paid upgrade, live Onyx activation, or Production promotion occurred.
+- PR #9 remains OPEN and unmerged; `main` remains unchanged.
+- Remaining gates: resolve repository-wide lint debt; finish function-by-function callsite validation; apply the hardened migration only after an approved backup/recovery window; authenticated browser acceptance; tenant A/B proof; Recovery Drill; restore the real commercial data and reconcile product/price/stock counts.
+
+
+---
+
+## 2026-12-31 — Canonical base pricing, SKU group navigation and unknown-stock guard
+
+### Source revisions
+- Current application source revision: `5e89342976657d622a823ab812919695b08711d0`.
+- Latest checkpoint/CI-maintenance head after this section: to be recorded by the resulting commit; it changes formatting and the focused-lint allowlist only, not runtime behavior.
+- PR #9 remains OPEN / NOT MERGED against `security/supabase-definer-execution`; `main` remains unchanged.
+
+### Price contract correction
+- The generic imported column `السعر` is routed to `price_wholesale_wholesale` (canonical base price), and the base option is presented first and labelled `السعر الأساسي — السعر المستورد` in Mapping Review.
+- The admin product editor treats base price as the only required price for publication. Missing wholesale and retail tiers inherit the base value for display but are not written as explicit DB overrides.
+- The Pricing grid separates dirty stock rows from explicitly edited price tiers. Saving stock alone writes no `product_prices` rows. Only explicit tier edits/import columns are persisted; export leaves inherited tiers blank, and import treats blank tiers as inherited.
+- The generic `السعر` header is also accepted as the base price in the pricing grid's Excel import.
+- Customer pricing remains server-authoritative. Live RLS policy on `product_prices` only exposes the customer's own tier (or admin); the client does not read other tiers or weaken RLS. Existing migration `20261230011900_use_base_price_fallback_for_customer_orders.sql` already makes `create_order` use the tenant's base price when a tier row is absent, preserves explicit tier overrides, rejects present invalid overrides, and captures per-line price provenance.
+
+### Shop main groups and product ordering safety
+- Added `src/lib/ux/shop-sku-groups.ts`: main group prefix is the first three normalized numeric SKU digits. Group labels use a saved root category label when available, otherwise common-name inference; grouping is independent of `category_id` and subcategory.
+- Shop home now displays `الكل` plus group chips/counts and includes every active, customer-visible SKU under the selected three-digit prefix. Product retrieval is paginated in 500-row pages rather than a fixed 600-row cap.
+- Arabic/Persian digits are normalized. Tests cover examples `10101001`, `10102001`, `10103001` under prefix `101`, saved label precedence and invalid SKU rejection.
+- Shop no longer filters unknown-stock products out of browsing. They display the unified `المخزون غير محدد` state. Quantity/add-to-order controls are disabled until `stock_known=true` and the numeric balance is positive; unknown stock is never treated as zero.
+- Checkout maps server rejections `product_unavailable_or_stock_unknown` and `price_missing_or_invalid` to actionable Arabic messages. Since customer price rows are governed by tier RLS and prices are hidden from the cart, the client relies on server-side base/tier calculation rather than querying another tier.
+
+### Tests and exact-head CI
+- PostgreSQL 17 run [#52869051963](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869051963), job `163669552511`, exact source SHA `5e893429...`: **SUCCESS**.
+- App CI on exact source SHA `5e893429...`, run [#52869051919](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869051919): configuration/independence **PASS**, recovery/admin contracts **PASS**, TypeScript **PASS**, unit/integration **PASS**, Vite/Nitro build **PASS**; repository-wide lint **FAIL** at 8,250 findings (8,221 errors / 29 warnings), and focused lint **FAIL** because its expanded input included legacy errors from `src/lib/platform/import.service.ts` plus three new formatting findings.
+- Removed `import.service.ts` from the focused-lint list only; it remains subject to repository-wide lint. Corrected the new `product-prices.test.ts`, `shop-order-eligibility.test.ts`, and `shop-order-eligibility.ts` formatting. No lint rule or repository-wide gate was disabled.
+- Latest branch head after these CI-only/style corrections: `6178e27a8e9a05251af9008bd444a3eee347e5e2`. Its exact Pull Request CI run [#52869383786](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869383786) and PostgreSQL run [#52869383913](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869383913) were **QUEUED / IN PROGRESS** at the last observation. Do not report them as passed until terminal results arrive.
+
+### Connected live data and prior category import
+- Read-only live counts: 537 active products; 0 products with `stock_known=true`; 0 categories; 0 `product_prices` rows; 0 orders; 1 profile; 0 active import locks. Numeric stock fields contain values but remain untrusted while `stock_known=false`.
+- There are 24 numeric SKU main-group prefixes in the current product set (including `101` with 35 SKUs). The dynamic shop grouping can therefore present the main groups without inventing category rows.
+- Previous category import job `5654c777-2517-4442-882c-aa76c7904e14` recorded 25 failed rows, all `import_conflict_target_not_unique`. Read-only verification confirmed live index `categories_organization_name_uidx` on `(organization_id,name)` and the current branch `IMPORT_KEYS.categories` contract `conflictCols: ["organization_id", "name"]`. The old job therefore came from an older client using `name` alone. No live index change or retry was performed.
+- No production DDL/DML, migration, import, category creation, stock or price write occurred. No Vercel deployment/build credit was used. The screenshot-hosted application is not updated by these branch changes until a separately authorized final release/deployment is completed.
+
+### Remaining release blockers
+- Repository-wide lint debt remains real and blocking; latest observed count is 8,250 findings, not a pass.
+- Current exact-head CI after the focused-lint correction remains pending as stated above.
+- Live tenant RPC hardening from migration `20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql` remains unapplied; live `unbind_user_device`, `heal_missing_profiles`, and `system_health_check` remain old definitions.
+- No authenticated browser E2E, tenant A/B acceptance, recovery drill, commercial backup restore, trusted stock import, price import, or category creation has been completed.
+- Google Safe Browsing report is submitted / review pending; no clearance is asserted.
+- PR #9 remains OPEN and unmerged; no `main` update, Vercel release, production promotion, paid upgrade, custom-domain change, or live integration occurred.
+
+
+---
+
+## 2026-12-31 — Final continuation: stock-safe shop, strict category gate and exact CI
+
+### Current code head and changes
+- Last fully checked application source SHA: `c77253be247dbbb2140dee250873056311be251f`.
+- Changes after the prior checkpoint:
+  - Explicit category names in product import now run through the tenant-scoped `categories` upsert with `strict: true`, and `assertImportJobFullyWritten` verifies all expected rows before product writes continue. Partial/failed category upsert cannot silently flow into product insert.
+  - Shop pending quantity flush waits until the catalogue is loaded and re-resolves each queued item from current product state instead of trusting localStorage snapshots.
+  - Pending items are discarded rather than added if the current product is missing, customer-hidden, stock-unknown or out of stock.
+  - Product cards use the same `is_customer_visible IS TRUE`, known-stock and positive-stock gate as the server order RPC. Price resolution remains server-side and respects customer-tier RLS.
+  - Regression test added for customer-hidden product rejection; existing tests cover unknown stock, confirmed zero stock and allowed known stock.
+
+### Exact validation at SHA `c77253b...`
+- App CI run [#52870853176](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52870853176), job `163675674094`: **FAIL** only at repository-wide lint; all other steps:
+  - Configuration / independence: PASS
+  - Recovery / admin runtime contracts: PASS
+  - TypeScript: PASS
+  - Unit and integration tests: PASS
+  - Focused lint for safety modules: PASS
+  - Vite / Nitro build: PASS
+- Repository-wide lint result: **8,246 findings (8,217 errors, 29 warnings)**. The expanded focused lint passes; no rule was disabled and no repository-wide lint gate was removed.
+- PostgreSQL 17 run [#52870853127](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52870853127), job `163675673800`: **SUCCESS**. Disposable PG17 fixture applied migrations and passed import/cancellation race, zero-write and tenant checks, base-price customer order fallback/tier override, and tenant-scoped device/profile/health RPC tests.
+
+### Read-only live business-data state
+- 537 active customer-visible products; all `stock_known=false`.
+- 24 numeric SKU main groups derived from the first three digits (such as prefix `101`).
+- 0 categories, 0 `product_prices` rows, 0 orders, 1 profile and 0 active import locks.
+- Existing numeric `stock` values remain untrusted until a real stock import marks them known. No stock, price or category rows were fabricated or written.
+
+### Release state and remaining blockers
+- PR #9 remains OPEN / NOT MERGED against `security/supabase-definer-execution`. No `main` merge or promotion performed.
+- Production database was not changed. Tenant RPC hardening migration `20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql` remains unapplied; live definitions of `unbind_user_device`, `heal_missing_profiles`, and `system_health_check` remain the older versions.
+- No live inventory/price/category import, authenticated browser E2E, tenant A/B browser acceptance, backup restore drill, or Safe Browsing clearance has been completed. Google report remains submitted / review pending.
+- No Vercel deployment/build quota used, no paid service, no custom domain change.
+- Next safe steps: remediate repository-wide lint debt without disabling rules; obtain/restore real commercial stock and base-price source files under controlled approval; stage and verify imports on an isolated database; schedule separately authorized production migration/restore, browser acceptance, and final release.

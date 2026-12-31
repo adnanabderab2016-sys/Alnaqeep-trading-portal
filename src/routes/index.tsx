@@ -2,6 +2,7 @@ import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { useAuth } from "@/hooks/use-auth";
 
 export const Route = createFileRoute("/")({
+  head: () => ({ meta: [{ name: "robots", content: "noindex,nofollow" }] }),
   component: Home,
 });
 

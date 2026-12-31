@@ -24,6 +24,16 @@ export interface TemplateColumn {
   kind?: "text" | "number" | "date";
 }
 
+/** القالب الأساسي وقالب الكشف التلقائي كلاهما مسار تحديث أرصدة فقط. */
+export function isStockBalanceTemplate(
+  template: Pick<TemplateDef, "key" | "targetTable">,
+): boolean {
+  return (
+    template.targetTable === "products" &&
+    (template.key === "onyx.stock" || template.key === "onyx.stock.auto")
+  );
+}
+
 export interface TemplateDef {
   key: string;
   version: number;
@@ -76,9 +86,9 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
       col("description", "الوصف", ["description", "الوصف"]),
-      col("unit", "الوحدة", ["unit", "الوحده"]),
-      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه"], { kind: "number" }),
-      col("barcode", "الباركود", ["barcode", "الباركود"]),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
+      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
+      col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
       col("price_wholesale_wholesale", "السعر الأساسي", ["pricewholesalewholesale", "جملهالجمله"], {
         kind: "number",
@@ -90,10 +100,10 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
   {
     // إضافة صنف جديد أو تحديث رصيده؛ يمنع الحقول الناقصة التي تُنتج وحدة/رصيدًا افتراضيًا.
     key: "onyx.stock",
-    version: 4,
-    name: "قالب أرصدة المخزون والتسعيرات",
+    version: 5,
+    name: "قالب تحديث أرصدة المخزون والتسعيرات",
     description:
-      "إضافة الأصناف أو تحديث أرصدتها، مع ربط اختياري لسعر الفئة الأساسية أو الجملة أو التجزئة.",
+      "تحديث أرصدة أصناف موجودة فقط؛ لا ينشئ أصنافًا جديدة، مع ربط اختياري لأسعار الفئات.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -103,11 +113,31 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     columns: [
       col("sku", "رقم الصنف", ["sku", "رقمالصنف", "كودالصنف", "code"], { required: true }),
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
-      col("unit", "الوحدة", ["unit", "الوحده"], { required: true }),
+      col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"], {
+        required: true,
+      }),
       col(
         "stock",
         "الرصيد",
-        ["stock", "الرصيد", "الكميه", "quantity", "الكميهالمتاحه", "رصيدالمخزون"],
+        [
+          "stock",
+          "الرصيد",
+          "الكميه",
+          "quantity",
+          "الكميهالمتاحه",
+          "رصيدالمخزون",
+          "كمية المخزون",
+          "رصيد المخزون",
+          "الرصيد الحالي",
+          "الرصيد المتوفر",
+          "الكمية المتوفرة",
+          "الكمية المتاحة",
+          "المخزون",
+          "المتوفر",
+          "المتاح",
+          "qty",
+          "balance",
+        ],
         {
           required: true,
           kind: "number",
@@ -436,15 +466,88 @@ export function columnLabel(template: TemplateDef, field: string): string {
   return officialLabel(field) || template.columns.find((c) => c.field === field)?.label || field;
 }
 
+/** قواعد دلالية تمنع توجيه ملف الأصناف إلى قالب رصيد/حركة/مستودع بالخطأ. */
+function hasAnyHeader(headers: readonly string[], aliases: readonly string[]): boolean {
+  const accepted = new Set(aliases.map(normalizeHeader));
+  return headers.some((header) => accepted.has(normalizeHeader(header)));
+}
+const STOCK_BALANCE_HEADERS = [
+  "الرصيد",
+  "الكمية",
+  "الكميه",
+  "كمية المخزون",
+  "رصيد المخزون",
+  "الرصيد الحالي",
+  "الرصيد المتوفر",
+  "الكمية المتوفرة",
+  "الكمية المتاحة",
+  "المخزون",
+  "المتوفر",
+  "المتاح",
+  "quantity",
+  "qty",
+  "stock",
+  "balance",
+];
+const MOVEMENT_DATE_HEADERS = ["تاريخ الحركة", "تاريخالحركة", "movement date", "movementdate"];
+const MOVEMENT_TYPE_HEADERS = [
+  "نوع الحركة",
+  "نوعالحركة",
+  "نوعالحركه",
+  "movement type",
+  "movementtype",
+];
+const WAREHOUSE_HEADERS = ["المخزن", "المستودع", "warehouse", "storehouse"];
+
+function isSemanticallyCompatibleImportTemplate(
+  template: TemplateDef,
+  headers: readonly string[],
+  learned?: Readonly<Record<string, string>>,
+): boolean {
+  if (template.key === "onyx.stock") {
+    const mapping = mapHeaders(template, headers, learned).map;
+    return hasAnyHeader(headers, STOCK_BALANCE_HEADERS) && Object.values(mapping).includes("stock");
+  }
+  if (template.key === "onyx.movements") {
+    return (
+      hasAnyHeader(headers, MOVEMENT_DATE_HEADERS) && hasAnyHeader(headers, MOVEMENT_TYPE_HEADERS)
+    );
+  }
+  if (template.key === "onyx.stock.warehouse") {
+    return hasAnyHeader(headers, WAREHOUSE_HEADERS);
+  }
+  return true;
+}
+
 /** اختيار أفضل قالب مطابق لعناوين الملف. */
 export function detectTemplate(
   templates: readonly TemplateDef[],
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): { template: TemplateDef; score: number } | null {
+  const stockTemplate = templates.find(
+    (template) =>
+      template.key === "onyx.stock" && template.status === "active" && template.kind === "import",
+  );
+  if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
+    const stockMapping = mapHeaders(stockTemplate, headers, learned);
+    const mappedFields = new Set(Object.values(stockMapping.map));
+    if (
+      mappedFields.has("sku") &&
+      mappedFields.has("stock") &&
+      stockMapping.missingRequired.length === 0
+    ) {
+      return {
+        template: stockTemplate,
+        score: Object.keys(stockMapping.map).length / Math.max(stockTemplate.columns.length, 1),
+      };
+    }
+  }
+
   let best: { template: TemplateDef; score: number } | null = null;
   for (const t of templates) {
     if (t.status !== "active" || t.kind !== "import") continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers, learned)) continue;
     const { map, missingRequired } = mapHeaders(t, headers, learned);
     if (missingRequired.length) continue;
     const score = Object.keys(map).length / Math.max(t.columns.length, 1);
@@ -462,9 +565,32 @@ export function buildAutoTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): TemplateDef | null {
+  const stockTemplate = templates.find(
+    (template) =>
+      template.key === "onyx.stock" && template.status !== "archived" && template.kind === "import",
+  );
+  if (stockTemplate && isSemanticallyCompatibleImportTemplate(stockTemplate, headers, learned)) {
+    const stockMapping = mapHeaders(stockTemplate, headers, learned).map;
+    const mappedFields = new Set(Object.values(stockMapping));
+    if (mappedFields.has("sku") && mappedFields.has("stock")) {
+      const used = new Set(Object.values(stockMapping));
+      return {
+        ...stockTemplate,
+        key: `${stockTemplate.key}.auto`,
+        name: `كشف تلقائي حسب الأعمدة — ${stockTemplate.name}`,
+        builtIn: false,
+        columns: stockTemplate.columns.map((column) => ({
+          ...column,
+          required: !!column.required && used.has(column.field),
+        })),
+      };
+    }
+  }
+
   let best: { template: TemplateDef; matched: number } | null = null;
   for (const t of templates) {
     if (t.kind !== "import" || t.status === "archived") continue;
+    if (!isSemanticallyCompatibleImportTemplate(t, headers, learned)) continue;
     const { map } = mapHeaders(t, headers, learned);
     const matched = new Set(Object.values(map)).size;
     if (matched === 0) continue;

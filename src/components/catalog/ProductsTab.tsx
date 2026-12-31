@@ -19,7 +19,7 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
-import { assertImportJobFullyWritten, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
+import { assertImportJobFullyWritten, resolveEffectiveTierPrices, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
 /* ============================ PRODUCTS TAB ============================ */
 
 export interface ProductRow {
@@ -98,11 +98,14 @@ export function ProductsTab() {
       .in("id", ids);
     if (error) throw error;
     const incomplete = (data ?? []).filter((product) => {
-      const prices = product.product_prices ?? [];
-      const completePrices = ALL_TIERS.every((tier) =>
-        prices.some((price) => price.tier === tier && Number(price.price) > 0),
+      const effective = resolveEffectiveTierPrices(product.product_prices ?? []);
+      const hasBasePrice = effective.prices.wholesale_wholesale > 0;
+      const hasInvalidOverride = ALL_TIERS.some((tier) =>
+        tier !== "wholesale_wholesale" &&
+        effective.explicitPrices[tier] &&
+        effective.prices[tier] <= 0,
       );
-      return !product.stock_known || !completePrices;
+      return !product.stock_known || !hasBasePrice || hasInvalidOverride;
     });
     if (incomplete.length > 0) {
       throw new Error("لا يمكن نشر الأصناف قبل اعتماد رصيد المخزون وأسعار البيع للفئات الثلاث.");
@@ -159,9 +162,14 @@ export function ProductsTab() {
   const exportExcel = async () => {
     const aoa: any[][] = [["ID", "الاسم", "الوصف", "التصنيف", "رقم الصنف", "الباركود", "الوحدة", "المخزون", "حد التنبيه", "نشط", "مميز", TIER_LABEL.wholesale_wholesale, TIER_LABEL.wholesale, TIER_LABEL.retail]];
     for (const p of (products ?? []) as any[]) {
-      const pp: any = { wholesale_wholesale: 0, wholesale: 0, retail: 0 };
-      (p.product_prices ?? []).forEach((x: any) => { pp[x.tier] = x.price; });
-      aoa.push([p.id, p.name, p.description ?? "", p.categories?.name ?? "", p.sku ?? "", p.barcode ?? "", p.unit ?? "", p.stock, p.low_stock_threshold ?? 5, p.is_active ? 1 : 0, p.is_featured ? 1 : 0, pp.wholesale_wholesale, pp.wholesale, pp.retail]);
+      const effective = resolveEffectiveTierPrices(p.product_prices ?? []);
+      aoa.push([
+        p.id, p.name, p.description ?? "", p.categories?.name ?? "", p.sku ?? "", p.barcode ?? "",
+        p.unit ?? "", p.stock, p.low_stock_threshold ?? 5, p.is_active ? 1 : 0, p.is_featured ? 1 : 0,
+        effective.prices.wholesale_wholesale,
+        effective.explicitPrices.wholesale ? effective.prices.wholesale : "",
+        effective.explicitPrices.retail ? effective.prices.retail : "",
+      ]);
     }
     await writeSheetFile([{ name: "المنتجات", aoa }], `products-${new Date().toISOString().slice(0, 10)}.xlsx`);
   };
@@ -185,15 +193,24 @@ export function ProductsTab() {
           rawStock !== "" &&
           Number.isFinite(stockAmount) &&
           stockAmount >= 0;
-        const tierPrices: Record<Tier, number> = {
-          wholesale_wholesale: Number(r[TIER_LABEL.wholesale_wholesale]),
-          wholesale: Number(r[TIER_LABEL.wholesale]),
-          retail: Number(r[TIER_LABEL.retail]),
-        };
-        const hasCompletePrices = ALL_TIERS.every(
-          (tier) => Number.isFinite(tierPrices[tier]) && tierPrices[tier] > 0,
-        );
-        const commerciallyReady = hasExplicitStock && hasCompletePrices;
+        const tierPrices: Partial<Record<Tier, number>> = {};
+        for (const tier of ALL_TIERS) {
+          const rawPrice =
+            r[TIER_LABEL[tier]] ??
+            (tier === "wholesale_wholesale" ? r["السعر"] ?? r["price"] : undefined);
+          if (rawPrice === undefined || rawPrice === null || rawPrice === "") continue;
+          const price = Number(rawPrice);
+          if (!Number.isFinite(price) || price <= 0) {
+            throw new Error("قيمة " + TIER_LABEL[tier] + " للصنف " + name + " غير صالحة؛ يجب أن تكون أكبر من صفر.");
+          }
+          tierPrices[tier] = price;
+        }
+        const existingBase = id
+          ? ((products ?? []).find((product: any) => product.id === id)?.product_prices ?? [])
+              .find((price: any) => price.tier === "wholesale_wholesale")?.price
+          : undefined;
+        const basePrice = tierPrices.wholesale_wholesale ?? Number(existingBase ?? 0);
+        const commerciallyReady = hasExplicitStock && Number.isFinite(basePrice) && basePrice > 0;
         const payload: any = {
           name,
           description: r["الوصف"] ?? r["description"] ?? null,
@@ -233,20 +250,23 @@ export function ProductsTab() {
         }
         if (productId) {
           const priceRows = ALL_TIERS
+            .filter((tier) => tierPrices[tier] !== undefined)
             .map((tier) => ({
               product_id: productId,
               tier,
-              price: tierPrices[tier],
-            }))
-            .filter((row) => Number.isFinite(row.price) && row.price > 0);
+              price: tierPrices[tier]!,
+            }));
           if (priceRows.length) {
-            await runImportJob({
+            const result = await runImportJob({
               client: supabase,
               table: "product_prices",
               rows: priceRows,
               source: "ui",
-              notes: "catalog:product_import",
+              notes: "catalog:product_import_explicit_prices",
+              strict: true,
             });
+            assertImportJobFullyWritten(result, priceRows.length, "حفظ أسعار الصنف");
+            await verifyProductPricesPersisted(supabase, priceRows);
           }
         }
         matched++;
@@ -374,11 +394,11 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
   const [sku, setSku] = useState(product.sku ?? "");
   const [barcode, setBarcode] = useState(product.barcode ?? "");
   const [lowStock, setLowStock] = useState(product.low_stock_threshold ?? 5);
-  const [prices, setPrices] = useState<Record<Tier, number>>(() => {
-    const map: Record<Tier, number> = { wholesale_wholesale: 0, wholesale: 0, retail: 0 };
-    (product.product_prices ?? []).forEach((p: any) => { map[p.tier as Tier] = Number(p.price); });
-    return map;
-  });
+  const [priceState, setPriceState] = useState(() =>
+    resolveEffectiveTierPrices(product.product_prices ?? []),
+  );
+  const prices = priceState.prices;
+  const explicitPrices = priceState.explicitPrices;
   const [busy, setBusy] = useState(false);
 
   const upload = async (file: File) => {
@@ -400,10 +420,12 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
     setBusy(true);
     try {
       let id = savedProductId;
-      const completePriceSet = ALL_TIERS.every(
-        (tier) => Number.isFinite(Number(prices[tier])) && Number(prices[tier]) > 0,
+      const basePriceValid =
+        Number.isFinite(Number(prices.wholesale_wholesale)) && prices.wholesale_wholesale > 0;
+      const invalidOverride = ALL_TIERS.some((tier) =>
+        tier !== "wholesale_wholesale" && explicitPrices[tier] && prices[tier] <= 0,
       );
-      const publishable = stockKnown && completePriceSet;
+      const publishable = stockKnown && basePriceValid && !invalidOverride;
       const payload = {
         name: name.trim(), description: description || null, image_url: image, stock: Number(stock),
         unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured,
@@ -423,8 +445,12 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
         setSavedProductId(id);
       }
       const rows = ALL_TIERS
-        .map((t) => ({ product_id: id!, tier: t, price: Number(prices[t]) || 0 }))
-        .filter((row) => Number.isFinite(row.price) && row.price > 0);
+        .filter((tier) =>
+          tier === "wholesale_wholesale"
+            ? basePriceValid
+            : explicitPrices[tier] && Number.isFinite(prices[tier]) && prices[tier] > 0,
+        )
+        .map((tier) => ({ product_id: id!, tier, price: Number(prices[tier]) }));
       if (rows.length) {
         const result = await runImportJob({
           client: supabase,
@@ -437,7 +463,11 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
         assertImportJobFullyWritten(result, rows.length, "حفظ أسعار الصنف");
         await verifyProductPricesPersisted(supabase, rows);
       }
-      toast.success(stockKnown && ALL_TIERS.every((tier) => Number(prices[tier]) > 0) ? "تم حفظ الصنف وأسعاره والتحقق منها" : "تم حفظ الصنف كمسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث.");
+      toast.success(
+        publishable
+          ? "تم حفظ الصنف والسعر الأساسي؛ الجملة والتجزئة ترثانه حتى تطبيق قواعد محرك التسعير."
+          : "تم حفظ الصنف كمسودة مخفية حتى استكمال المخزون والسعر الأساسي الصحيح.",
+      );
       onSaved();
     } catch (e: any) {
       toast.error(e.message);
@@ -497,13 +527,34 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
             </select>
           </div>
           <div className="border rounded-lg p-3 space-y-2">
-            <div className="text-sm font-bold">الأسعار الثلاثية</div>
-            {ALL_TIERS.map((t) => (
-              <div key={t} className="flex items-center gap-2">
-                <span className="text-sm w-24">{TIER_LABEL[t]}</span>
-                <input type="number" step="0.01" value={prices[t]} onFocus={(e) => e.target.select()} onChange={(e) => setPrices({ ...prices, [t]: Number(e.target.value) })} className="flex-1 h-9 rounded border bg-background px-2" />
-              </div>
-            ))}
+            <div className="text-sm font-bold">السعر الأساسي</div>
+            <input
+              type="number"
+              min={0.01}
+              step="0.01"
+              value={prices.wholesale_wholesale}
+              onFocus={(e) => e.target.select()}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                setPriceState((current) => ({
+                  ...current,
+                  prices: {
+                    ...current.prices,
+                    wholesale_wholesale: value,
+                    ...(current.explicitPrices.wholesale ? {} : { wholesale: value }),
+                    ...(current.explicitPrices.retail ? {} : { retail: value }),
+                  },
+                }));
+              }}
+              className="w-full h-10 rounded border bg-background px-3"
+            />
+            <p className="text-xs text-muted-foreground">
+              الجملة: {prices.wholesale} {explicitPrices.wholesale ? "— سعر مستقل محفوظ" : "— من الأساسي"}.
+              {" "}التجزئة: {prices.retail} {explicitPrices.retail ? "— سعر مستقل محفوظ" : "— من الأساسي"}.
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              لتغيير أسعار الجملة والتجزئة أو تطبيق نسب على المجموعات، استخدم محرك التسعير.
+            </p>
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> منتج مميز

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stageUnsafeNewProducts } from "./product-import-safety";
+import { stageUnsafeNewProducts, validateExistingStockImport } from "./product-import-safety";
 
 const completeBasePriceRow = {
   sku: "NEW-1",
@@ -135,5 +135,34 @@ describe("product import publication safety", () => {
     expect(invalid.stagedSkus).toEqual(["NEW-1"]);
     expect(zero.readyToPublishSkus).toEqual([]);
     expect(invalid.readyToPublishSkus).toEqual([]);
+  });
+});
+
+describe("existing-product stock import guard", () => {
+  it("accepts an explicit zero balance for a known SKU", () => {
+    expect(
+      validateExistingStockImport([{ sku: "KNOWN-1", stock: 0 }], new Set(["KNOWN-1"])),
+    ).toEqual({ invalidRows: 0, unknownSkus: [] });
+  });
+
+  it("rejects a balance row for an SKU absent from the active catalog", () => {
+    expect(validateExistingStockImport([{ sku: "NEW-1", stock: 12 }], new Set())).toEqual({
+      invalidRows: 0,
+      unknownSkus: ["NEW-1"],
+    });
+  });
+
+  it("rejects missing SKU, missing, non-numeric and negative quantities", () => {
+    const result = validateExistingStockImport(
+      [
+        { sku: "", stock: 10 },
+        { sku: "KNOWN-1" },
+        { sku: "KNOWN-2", stock: "   " },
+        { sku: "KNOWN-3", stock: "غير رقمي" },
+        { sku: "KNOWN-4", stock: -1 },
+      ],
+      new Set(["KNOWN-1", "KNOWN-2", "KNOWN-3", "KNOWN-4"]),
+    );
+    expect(result).toEqual({ invalidRows: 5, unknownSkus: [] });
   });
 });

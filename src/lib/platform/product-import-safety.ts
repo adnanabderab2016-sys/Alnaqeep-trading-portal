@@ -9,6 +9,39 @@ export const REQUIRED_BASE_PRICE_FIELD = "price_wholesale_wholesale" as const;
 
 export type ProductImportRow = Record<string, unknown>;
 
+export interface ExistingStockImportCheck {
+  invalidRows: number;
+  unknownSkus: string[];
+}
+
+/** يشترط SKU معروفًا وكمية صريحة غير سالبة لكل صف في ملف الأرصدة. */
+export function validateExistingStockImport(
+  rows: readonly ProductImportRow[],
+  existingSkus: ReadonlySet<string>,
+): ExistingStockImportCheck {
+  let invalidRows = 0;
+  const unknown = new Set<string>();
+  for (const row of rows) {
+    const rawSku = row.sku;
+    const sku =
+      typeof rawSku === "string" || typeof rawSku === "number" ? String(rawSku).trim() : "";
+    const rawStock = row.stock;
+    const normalizedStock = typeof rawStock === "string" ? rawStock.trim() : rawStock;
+    const numericStock =
+      typeof normalizedStock === "number" || typeof normalizedStock === "string"
+        ? Number(normalizedStock)
+        : Number.NaN;
+    const validStock =
+      normalizedStock !== "" &&
+      normalizedStock != null &&
+      Number.isFinite(numericStock) &&
+      numericStock >= 0;
+    if (!sku || !validStock) invalidRows += 1;
+    if (sku && !existingSkus.has(sku)) unknown.add(sku);
+  }
+  return { invalidRows, unknownSkus: [...unknown].sort() };
+}
+
 export interface ProductImportSafetyResult {
   rows: ProductImportRow[];
   stagedSkus: string[];
