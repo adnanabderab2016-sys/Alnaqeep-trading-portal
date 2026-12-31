@@ -171,7 +171,7 @@ CREATE TABLE public.pricing_test_outbox (
 
 CREATE OR REPLACE FUNCTION public.test_pricing_outbox_trigger()
 RETURNS trigger LANGUAGE plpgsql
-AS $
+AS $function$
 BEGIN
   IF NEW.product_id::text = NULLIF(
     current_setting('app.test_outbox_failure_product', true),
@@ -184,7 +184,7 @@ BEGIN
   VALUES (NEW.product_id, NEW.batch_id, 'price.changed:' || NEW.id::text);
   RETURN NEW;
 END;
-$;
+$function$;
 
 CREATE TRIGGER test_pricing_outbox
 AFTER INSERT ON public.price_change_log
@@ -192,7 +192,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_pricing_outbox_trigger();
 
 CREATE OR REPLACE FUNCTION public.test_product_price_audit()
 RETURNS trigger LANGUAGE plpgsql
-AS $
+AS $function$
 BEGIN
   INSERT INTO public.audit_logs(
     actor_id, action, entity, entity_id, meta, organization_id
@@ -207,7 +207,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$;
+$function$;
 
 CREATE TRIGGER test_product_price_audit
 AFTER INSERT OR UPDATE ON public.product_prices
@@ -215,9 +215,9 @@ FOR EACH ROW EXECUTE FUNCTION public.test_product_price_audit();
 
 CREATE OR REPLACE FUNCTION public.can_edit_prices(_user_id uuid)
 RETURNS boolean LANGUAGE sql STABLE
-AS $
+AS $function$
   SELECT _user_id = '11111111-1111-4111-8111-111111111111'::uuid
-$;
+$function$;
 
 CREATE TABLE public.orders (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

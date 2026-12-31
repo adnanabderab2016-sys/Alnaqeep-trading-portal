@@ -90,7 +90,8 @@ export function QuickEditPanel() {
 
     // Defense in depth: this grid must never write product stock directly.
     if (ids.some((id) => changes[id].stock !== undefined)) {
-      return toast.error("تعديل المخزون المباشر متوقف؛ اعتمد الرصيد من إجراء الجرد الموثّق.");
+      toast.error("تعديل المخزون المباشر متوقف؛ اعتمد الرصيد من إجراء الجرد الموثّق.");
+      return;
     }
 
     const hasPrice = ids.some((id) => changes[id].base !== undefined);
