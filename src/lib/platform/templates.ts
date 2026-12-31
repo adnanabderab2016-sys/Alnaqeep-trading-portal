@@ -621,7 +621,8 @@ export function detectTemplate(
   if (pricesTemplate && isSemanticallyCompatibleImportTemplate(pricesTemplate, headers, learned)) {
     return {
       template: pricesTemplate,
-      score: Object.keys(mapHeaders(pricesTemplate, headers, learned).map).length /
+      score:
+        Object.keys(mapHeaders(pricesTemplate, headers, learned).map).length /
         Math.max(pricesTemplate.columns.length, 1),
     };
   }
@@ -670,7 +671,10 @@ export function buildAutoTemplate(
   }
 
   const pricesTemplate = templates.find(
-    (template) => template.key === "products.prices" && template.status !== "archived" && template.kind === "import",
+    (template) =>
+      template.key === "products.prices" &&
+      template.status !== "archived" &&
+      template.kind === "import",
   );
   if (pricesTemplate && isSemanticallyCompatibleImportTemplate(pricesTemplate, headers, learned)) {
     const { map } = mapHeaders(pricesTemplate, headers, learned);

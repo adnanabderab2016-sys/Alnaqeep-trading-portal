@@ -16,6 +16,7 @@ import {
   type ProductCategoryPlan,
 } from "@/lib/platform/product-category-inference";
 import { rememberMappings } from "@/lib/platform/mapping-memory";
+import { hasExplicitSalePrice } from "@/lib/platform/product-prices";
 import {
   Database, Upload, FileSpreadsheet, ShieldCheck, Layers, Gauge, Play, CheckCircle2,
   AlertTriangle, RefreshCw, Download, Copy, Archive, Ban,
@@ -331,8 +332,13 @@ function ImportTab() {
     : undefined;
   const stockPreviewBlocked = !!sandbox && isStockBalanceTemplate(sandbox.template)
     && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
-  const pricePreviewBlocked = !!sandbox && isPriceOnlyTemplate(sandbox.template)
-    && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
+  const pricePreviewBlocked = !!sandbox && isPriceOnlyTemplate(sandbox.template) && (
+    !preview ||
+    !preview.comparisonAvailable ||
+    preview.inserts > 0 ||
+    sandbox.rejected.length > 0 ||
+    sandbox.rows.some((row) => !hasExplicitSalePrice(row))
+  );
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -520,7 +526,7 @@ function ImportTab() {
               )}
               {pricePreviewBlocked && (
                 <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                  لا يمكن اعتماد ملف الأسعار: يوجد رقم صنف غير مطابق لمنتج موجود أو تعذرت مقارنة الكتالوج. هذا القالب لا ينشئ أصنافًا؛ صحّح أرقام الأصناف ثم أعد المعاينة.
+                  لا يمكن اعتماد الملف: يوجد صنف غير مطابق، أو صف مرفوض/بلا سعر، أو تعذرت مقارنة الكتالوج. هذا القالب لا ينشئ أصنافًا؛ صحّح الملف ثم أعد المعاينة.
                 </div>
               )}
               <div className="flex flex-wrap gap-2 mt-3">

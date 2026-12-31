@@ -43,6 +43,7 @@ import {
 import {
   assertImportJobFullyWritten,
   applyImportedProductPriceBatch,
+  hasExplicitSalePrice,
   buildProductPriceInputs,
   createProductPriceImportBatchId,
   matchPriceImportSkusToExistingProducts,
@@ -425,17 +426,16 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         "لم يتم العثور على أي سعر بيع صالح في الملف. اربط عمود السعر الأساسي أو أحد مستويات البيع قبل الاعتماد.",
       );
     }
-    if (sandbox.duplicates > 0 || sandbox.rejected.length > 0) {
+    if (sandbox.rejected.length > 0) {
       throw new ImportPlatformError(
         "price_only_rows_rejected",
-        `ملف الأسعار يحتوي على ${sandbox.duplicates} صفوف مكررة و${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الملف أولاً حتى لا يتم اعتماد جزء من الأسعار فقط.`,
+        `ملف الأسعار يحتوي على ${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الصفوف المرفوضة قبل الاعتماد.`,
       );
     }
 
-    const pricedSkus = new Set(productPriceInputs.map((row) => row.sku));
-    const missingPriceRows = sandbox.rows
-      .map((row) => String(row.sku ?? "").trim())
-      .filter((sku) => !sku || !pricedSkus.has(sku));
+    // Identical duplicate SKU/tier values are safely deduplicated by
+    // buildProductPriceInputs; conflicting values fail before this branch.
+    const missingPriceRows = sandbox.rows.filter((row) => !hasExplicitSalePrice(row));
     if (missingPriceRows.length) {
       throw new ImportPlatformError(
         "price_only_missing_prices",

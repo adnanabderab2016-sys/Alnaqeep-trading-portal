@@ -16,6 +16,21 @@ export type ProductPriceInput = {
   price: number;
 };
 
+const SALE_PRICE_FIELDS = [
+  "price_wholesale_wholesale",
+  "price_wholesale",
+  "price_retail",
+] as const;
+
+export function hasExplicitSalePrice(row: Readonly<Record<string, unknown>>): boolean {
+  return SALE_PRICE_FIELDS.some((field) => {
+    const value = row[field];
+    if (value === null || value === undefined || value === "") return false;
+    const price = Number(value);
+    return Number.isFinite(price) && price > 0;
+  });
+}
+
 export type ExistingProductIdentity = { id: string; sku: string | null };
 
 /** Match every requested SKU to one active existing product; unresolved or ambiguous identities fail closed. */

@@ -3,6 +3,7 @@ import {
   assertImportJobFullyWritten,
   MAX_PRICING_BATCH_ROWS,
   matchPriceImportSkusToExistingProducts,
+  hasExplicitSalePrice,
   assertProductPricesPersisted,
   buildProductPriceInputs,
   createProductPriceImportBatchId,
@@ -33,6 +34,13 @@ const prices: ProductPriceRow[] = [
 describe("product price persistence guards", () => {
   it("supports one atomic file batch for up to 2,000 product-tier prices", () => {
     expect(MAX_PRICING_BATCH_ROWS).toBe(2000);
+  });
+
+  it("requires every price-import row to contain at least one positive sale price", () => {
+    expect(hasExplicitSalePrice({ price_wholesale_wholesale: 12000 })).toBe(true);
+    expect(hasExplicitSalePrice({ price_retail: "12,000" })).toBe(false);
+    expect(hasExplicitSalePrice({ price_wholesale: 0 })).toBe(false);
+    expect(hasExplicitSalePrice({ price_retail: null })).toBe(false);
   });
 
   it("matches exact and Arabic-digit SKUs only to existing products", () => {
