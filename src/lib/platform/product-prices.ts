@@ -16,11 +16,7 @@ export type ProductPriceInput = {
   price: number;
 };
 
-const SALE_PRICE_FIELDS = [
-  "price_wholesale_wholesale",
-  "price_wholesale",
-  "price_retail",
-] as const;
+const SALE_PRICE_FIELDS = ["price_wholesale_wholesale", "price_wholesale", "price_retail"] as const;
 
 export function hasExplicitSalePrice(row: Readonly<Record<string, unknown>>): boolean {
   return SALE_PRICE_FIELDS.some((field) => {
