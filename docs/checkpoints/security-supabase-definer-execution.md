@@ -715,3 +715,47 @@ No Production deployment, PR merge, production database write, invented price/st
 - No Vercel deployment/build quota was consumed. No custom-domain change, paid upgrade, live Onyx activation, or Production promotion occurred.
 - PR #9 remains OPEN and unmerged; `main` remains unchanged.
 - Remaining gates: resolve repository-wide lint debt; finish function-by-function callsite validation; apply the hardened migration only after an approved backup/recovery window; authenticated browser acceptance; tenant A/B proof; Recovery Drill; restore the real commercial data and reconcile product/price/stock counts.
+
+
+---
+
+## 2026-12-31 — Canonical base pricing, SKU group navigation and unknown-stock guard
+
+### Source revisions
+- Current application source revision: `5e89342976657d622a823ab812919695b08711d0`.
+- Latest checkpoint/CI-maintenance head after this section: to be recorded by the resulting commit; it changes formatting and the focused-lint allowlist only, not runtime behavior.
+- PR #9 remains OPEN / NOT MERGED against `security/supabase-definer-execution`; `main` remains unchanged.
+
+### Price contract correction
+- The generic imported column `السعر` is routed to `price_wholesale_wholesale` (canonical base price), and the base option is presented first and labelled `السعر الأساسي — السعر المستورد` in Mapping Review.
+- The admin product editor treats base price as the only required price for publication. Missing wholesale and retail tiers inherit the base value for display but are not written as explicit DB overrides.
+- The Pricing grid separates dirty stock rows from explicitly edited price tiers. Saving stock alone writes no `product_prices` rows. Only explicit tier edits/import columns are persisted; export leaves inherited tiers blank, and import treats blank tiers as inherited.
+- The generic `السعر` header is also accepted as the base price in the pricing grid's Excel import.
+- Customer pricing remains server-authoritative. Live RLS policy on `product_prices` only exposes the customer's own tier (or admin); the client does not read other tiers or weaken RLS. Existing migration `20261230011900_use_base_price_fallback_for_customer_orders.sql` already makes `create_order` use the tenant's base price when a tier row is absent, preserves explicit tier overrides, rejects present invalid overrides, and captures per-line price provenance.
+
+### Shop main groups and product ordering safety
+- Added `src/lib/ux/shop-sku-groups.ts`: main group prefix is the first three normalized numeric SKU digits. Group labels use a saved root category label when available, otherwise common-name inference; grouping is independent of `category_id` and subcategory.
+- Shop home now displays `الكل` plus group chips/counts and includes every active, customer-visible SKU under the selected three-digit prefix. Product retrieval is paginated in 500-row pages rather than a fixed 600-row cap.
+- Arabic/Persian digits are normalized. Tests cover examples `10101001`, `10102001`, `10103001` under prefix `101`, saved label precedence and invalid SKU rejection.
+- Shop no longer filters unknown-stock products out of browsing. They display the unified `المخزون غير محدد` state. Quantity/add-to-order controls are disabled until `stock_known=true` and the numeric balance is positive; unknown stock is never treated as zero.
+- Checkout maps server rejections `product_unavailable_or_stock_unknown` and `price_missing_or_invalid` to actionable Arabic messages. Since customer price rows are governed by tier RLS and prices are hidden from the cart, the client relies on server-side base/tier calculation rather than querying another tier.
+
+### Tests and exact-head CI
+- PostgreSQL 17 run [#52869051963](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869051963), job `163669552511`, exact source SHA `5e893429...`: **SUCCESS**.
+- App CI on exact source SHA `5e893429...`, run [#52869051919](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869051919): configuration/independence **PASS**, recovery/admin contracts **PASS**, TypeScript **PASS**, unit/integration **PASS**, Vite/Nitro build **PASS**; repository-wide lint **FAIL** at 8,250 findings (8,221 errors / 29 warnings), and focused lint **FAIL** because its expanded input included legacy errors from `src/lib/platform/import.service.ts` plus three new formatting findings.
+- Removed `import.service.ts` from the focused-lint list only; it remains subject to repository-wide lint. Corrected the new `product-prices.test.ts`, `shop-order-eligibility.test.ts`, and `shop-order-eligibility.ts` formatting. No lint rule or repository-wide gate was disabled.
+- Latest branch head after these CI-only/style corrections: `6178e27a8e9a05251af9008bd444a3eee347e5e2`. Its exact Pull Request CI run [#52869383786](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869383786) and PostgreSQL run [#52869383913](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52869383913) were **QUEUED / IN PROGRESS** at the last observation. Do not report them as passed until terminal results arrive.
+
+### Connected live data and prior category import
+- Read-only live counts: 537 active products; 0 products with `stock_known=true`; 0 categories; 0 `product_prices` rows; 0 orders; 1 profile; 0 active import locks. Numeric stock fields contain values but remain untrusted while `stock_known=false`.
+- There are 24 numeric SKU main-group prefixes in the current product set (including `101` with 35 SKUs). The dynamic shop grouping can therefore present the main groups without inventing category rows.
+- Previous category import job `5654c777-2517-4442-882c-aa76c7904e14` recorded 25 failed rows, all `import_conflict_target_not_unique`. Read-only verification confirmed live index `categories_organization_name_uidx` on `(organization_id,name)` and the current branch `IMPORT_KEYS.categories` contract `conflictCols: ["organization_id", "name"]`. The old job therefore came from an older client using `name` alone. No live index change or retry was performed.
+- No production DDL/DML, migration, import, category creation, stock or price write occurred. No Vercel deployment/build credit was used. The screenshot-hosted application is not updated by these branch changes until a separately authorized final release/deployment is completed.
+
+### Remaining release blockers
+- Repository-wide lint debt remains real and blocking; latest observed count is 8,250 findings, not a pass.
+- Current exact-head CI after the focused-lint correction remains pending as stated above.
+- Live tenant RPC hardening from migration `20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql` remains unapplied; live `unbind_user_device`, `heal_missing_profiles`, and `system_health_check` remain old definitions.
+- No authenticated browser E2E, tenant A/B acceptance, recovery drill, commercial backup restore, trusted stock import, price import, or category creation has been completed.
+- Google Safe Browsing report is submitted / review pending; no clearance is asserted.
+- PR #9 remains OPEN and unmerged; no `main` update, Vercel release, production promotion, paid upgrade, custom-domain change, or live integration occurred.
