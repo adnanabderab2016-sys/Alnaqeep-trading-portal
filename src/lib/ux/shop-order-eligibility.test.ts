@@ -3,11 +3,15 @@ import { getShopOrderBlockReason } from "./shop-order-eligibility";
 
 describe("customer shop order eligibility", () => {
   it("blocks unknown stock even when the numeric stock field is positive", () => {
-    expect(getShopOrderBlockReason({ stock_known: false, stock: 86, is_customer_visible: true })).toContain("غير معتمد");
+    expect(
+      getShopOrderBlockReason({ stock_known: false, stock: 86, is_customer_visible: true }),
+    ).toContain("غير معتمد");
   });
 
   it("blocks a confirmed zero balance", () => {
-    expect(getShopOrderBlockReason({ stock_known: true, stock: 0, is_customer_visible: true })).toContain("غير متوفر");
+    expect(
+      getShopOrderBlockReason({ stock_known: true, stock: 0, is_customer_visible: true }),
+    ).toContain("غير متوفر");
   });
 
   it("blocks customer-hidden products in the same way as the order RPC", () => {
