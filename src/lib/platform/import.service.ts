@@ -787,7 +787,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
         const priceChunkSize = 500;
         const priceImportReason = "استيراد أسعار الأصناف من مركز البيانات";
-        for (let offset = 0, batchIndex = 0; offset < priceRows.length; offset += priceChunkSize, batchIndex += 1) {
+        for (
+          let offset = 0, batchIndex = 0;
+          offset < priceRows.length;
+          offset += priceChunkSize, batchIndex += 1
+        ) {
           const batchRows = priceRows.slice(offset, offset + priceChunkSize);
           const batchId = await createProductPriceImportBatchId(
             parsed.hash,
