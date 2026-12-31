@@ -54,7 +54,7 @@ describe("atomic pricing persistence", () => {
   });
 
   it("routes both the pricing engine and quick edit through the same RPC", () => {
-    expect(applyModule).toContain('rpc("apply_pricing_batch"');
+    expect(applyModule).toContain('"apply_pricing_batch" as never');
     expect(applyModule).not.toContain('.from("product_prices").upsert');
     expect(applyModule).not.toContain('.from("price_change_log").insert');
     expect(quickEdit).toContain("applyExplicitPriceUpdates");
