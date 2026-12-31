@@ -4,9 +4,7 @@ export interface ShopOrderEligibilityInput {
 }
 
 /** Never equate an unknown stock balance with zero. Pricing is validated again on the server. */
-export function getShopOrderBlockReason(
-  product: ShopOrderEligibilityInput,
-): string | null {
+export function getShopOrderBlockReason(product: ShopOrderEligibilityInput): string | null {
   if (product.stock_known !== true) {
     return "رصيد المخزون غير معتمد؛ لا يمكن إرسال طلب قبل اعتماده.";
   }
