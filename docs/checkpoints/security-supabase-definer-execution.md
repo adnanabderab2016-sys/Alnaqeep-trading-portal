@@ -827,3 +827,38 @@ No Production deployment, PR merge, production database write, invented price/st
 - Google Safe Browsing report remains submitted / review pending; no clearance claimed.
 - No Vercel deployment/build quota, paid upgrades, custom domain changes or live ERP integrations.
 - Next authorized owner: P3 to review and promote the integration branch to `main`, update global ACTIVE_HANDOFF / acceptance matrix, then carry out the separately approved final release/deployment gates. Do not claim production readiness until those gates are proven.
+
+
+---
+
+## 2026-12-31 — Read-only resumption and live data reconciliation
+
+### Exact source and CI state
+- Repository: `adnanabderab2016-sys/Alnaqeep-trading-portal`.
+- Integration branch: `security/supabase-definer-execution`, source SHA at read time: `f35d12d2ffe3135c15767e52a3f44cf8b12f3765`.
+- PR #2 remains OPEN / NOT MERGED to `main`; its base is `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. `main` was not modified.
+- PR #9 is already merged into the integration branch at `c40b2630be4c1407e0955456e008f79f3a4f745e`.
+- App CI run [#52873870280](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52873870280), exact SHA `f35d12d2...`: configuration/independence **PASS**, recovery/admin contracts **PASS**, TypeScript **PASS**, unit/integration **PASS**, focused safety lint **PASS**, Vite/Nitro build **PASS**; repository-wide lint **FAIL**. The failed step is not suppressed or reclassified.
+- PostgreSQL 17 run [#52873870297](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52873870297), exact SHA `f35d12d2...`: **SUCCESS**.
+
+### Connected Supabase — read-only snapshot
+- Project `imrxuwvmgnzbavpdwaty`: **ACTIVE_HEALTHY**, PostgreSQL 17.12.
+- Applied migration history currently includes category-namespace migration `20261230225443` (`20261230012000_scope_category_name_uniqueness`). Branch migration `20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql` is **NOT applied** to the connected database.
+- Counts: 537 products, 0 categories, 0 `product_prices`, 0 orders, 2,083 audit logs, 1 profile. All 537 products currently have `stock_known=false`; 174 have a numeric non-zero `stock` value that is still untrusted. All 537 are marked customer-visible, but the current order RPC rejects unknown stock and missing/invalid price.
+- No data, price, stock, category, user, order, schema, or permission write was performed during this checkpoint.
+
+### Import evidence and stale-client diagnosis
+- Product master job `b19e2268-23f4-4c3b-9b9e-ce1edfec8f7b`: 534 rows inserted; its source metadata describes 639 source rows and 105 in-file duplicate keys.
+- Later stock import job `1d3fb74d-f0ea-4867-b813-d85c48c6a552`: 366 unique rows read, 3 inserted and 363 updated; its recorded template was `onyx.stock` **version 3**. Its unmatched headers include `السعر` and other pricing/source fields; no product-price rows were persisted.
+- Category import job `5654c777-2517-4442-882c-aa76c7904e14` failed all 25 rows with `import_conflict_target_not_unique`. The current connected database has the unique index `categories_organization_name_uidx` on `(organization_id,name)`; current source `src/lib/import-upsert.ts` uses `conflictCols: ["organization_id","name"]` following PR #8 / commit `94faad2ef3cb9fb69fe6500627df5ec1d5cc0224`. The failed historical job therefore reflects an older client/import contract; no retry was attempted.
+- Current integration source defines `onyx.stock` template **version 5**, with base, wholesale and retail price mappings. The generic `السعر` mapping is explicitly forced to `price_wholesale_wholesale`; `src/lib/platform/import-mapping-plan.test.ts` verifies the saved-mapping override, first-option order, and base-price label. `src/lib/platform/product-import-safety.ts` sets `stock_known=true` only when the row supplies an explicit finite non-negative stock value. Existing test suite passed on exact SHA `f35d12d...`.
+- The contrast between live job template v3 and current branch template v5, plus the historical category conflict-target failure, means the live application was using an older client build for those operations. Current source fixes are present on the integration branch but have not been verified through a new Vercel deployment. Do not repeat live imports from an unverified client.
+
+### Security and release blockers
+- Supabase Security issues still report leaked-password protection disabled and 45 authenticated-executable `SECURITY DEFINER` functions. Review each callable function/caller contract individually; do not blanket-revoke.
+- No complete tenant A/B allow/deny evidence, isolated Recovery Drill, commercial backup restore, authenticated admin/customer browser acceptance, or Safe Browsing clearance is established.
+- Google Safe Browsing report remains submitted / review pending according to the prior evidence; no clearance is asserted.
+- No Vercel build/deployment credit, paid service, custom domain, Production promotion, live Onyx connection, or production migration was performed.
+
+### Next controlled action
+- Keep `main`, connected Supabase and Production unchanged. First verify the current integration build on an authorized non-production/Preview route without spending the final Vercel quota; then run dry-run/reconciliation of the original trusted stock and price source, verify categories and product-price rows, and only then schedule the separately authorized live import and migration steps. Resolve repository-wide lint debt without disabling rules, and complete tenant isolation, recovery and authenticated browser acceptance before P3 considers promotion.
