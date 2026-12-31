@@ -14,6 +14,10 @@ const onyxStockMigration = readFileSync(
   new URL("20261230011400_harden_verified_onyx_stock_sync.sql", migrationRoot),
   "utf8",
 );
+const productImportStockMigration = readFileSync(
+  new URL("20261231020000_mark_product_stock_known_from_explicit_import.sql", migrationRoot),
+  "utf8",
+);
 const basePriceOrderMigration = readFileSync(
   new URL("20261230011900_use_base_price_fallback_for_customer_orders.sql", migrationRoot),
   "utf8",
@@ -56,6 +60,14 @@ describe("known-stock database safeguards", () => {
     expect(orderMigration).toContain(
       "GRANT EXECUTE ON FUNCTION public.create_order(jsonb, text) TO authenticated, service_role",
     );
+  });
+
+  it("derives verified product stock from an explicit balance on the server", () => {
+    expect(productImportStockMigration).toContain("product_stock_quantity_invalid");
+    expect(productImportStockMigration).toContain("Ignore client-supplied stock_known");
+    expect(productImportStockMigration).toContain("stock_known=CASE WHEN EXCLUDED.stock_known IS TRUE");
+    expect(productImportStockMigration).toContain("e.value ? 'stock'");
+    expect(productImportStockMigration).toContain("EXCLUDED.stock_known IS TRUE THEN TRUE ELSE dst.stock_known");
   });
 
   it("uses the tenant-scoped base price when a customer-tier override is absent", () => {
