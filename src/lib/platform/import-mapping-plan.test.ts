@@ -7,20 +7,22 @@ describe("product import mapping plan — canonical base price", () => {
   it("maps base_price and price_wholesale_of_wholesale as the base tier and keeps explicit tier columns separate", () => {
     const stockTemplate = BUILTIN_TEMPLATES.find((template) => template.key === "onyx.stock");
     expect(stockTemplate).toBeDefined();
-    const plan = buildMappingPlan(stockTemplate!, [
+    const basePricePlan = buildMappingPlan(stockTemplate!, ["رقم الصنف", "اسم الصنف", "base_price"]);
+    const wholesaleOfWholesalePlan = buildMappingPlan(stockTemplate!, [
       "رقم الصنف",
       "اسم الصنف",
-      "base_price",
       "price_wholesale_of_wholesale",
       "price_wholesale",
       "price_retail",
     ]);
 
-    expect(plan.map.base_price).toBe("price_wholesale_wholesale");
-    expect(plan.map.price_wholesale_of_wholesale).toBe("price_wholesale_wholesale");
-    expect(plan.map.price_wholesale).toBe("price_wholesale");
-    expect(plan.map.price_retail).toBe("price_retail");
-    expect(plan.fields.slice(0, 3).map((field) => field.field)).toEqual([
+    expect(basePricePlan.map.base_price).toBe("price_wholesale_wholesale");
+    expect(wholesaleOfWholesalePlan.map.price_wholesale_of_wholesale).toBe(
+      "price_wholesale_wholesale",
+    );
+    expect(wholesaleOfWholesalePlan.map.price_wholesale).toBe("price_wholesale");
+    expect(wholesaleOfWholesalePlan.map.price_retail).toBe("price_retail");
+    expect(wholesaleOfWholesalePlan.fields.slice(0, 3).map((field) => field.field)).toEqual([
       "price_wholesale_wholesale",
       "price_wholesale",
       "price_retail",

@@ -90,14 +90,12 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
       col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
-      col("price_wholesale_wholesale", "السعر الأساسي", [
-        "pricewholesalewholesale",
-        "price_wholesale_of_wholesale",
-        "base_price",
-        "جملهالجمله",
-      ], {
-        kind: "number",
-      }),
+      col(
+        "price_wholesale_wholesale",
+        "السعر الأساسي",
+        ["pricewholesalewholesale", "price_wholesale_of_wholesale", "base_price", "جملهالجمله"],
+        { kind: "number" },
+      ),
       col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
       col("price_retail", "سعر التجزئة", ["priceretail", "التجزئه", "قطاعي"], { kind: "number" }),
     ],

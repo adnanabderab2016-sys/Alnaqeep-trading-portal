@@ -41,6 +41,7 @@ import {
   type ProductCategoryPlan,
 } from "./product-category-inference";
 import {
+  assertImportJobFullyWritten,
   applyImportedProductPriceBatch,
   buildProductPriceInputs,
   createProductPriceImportBatchId,

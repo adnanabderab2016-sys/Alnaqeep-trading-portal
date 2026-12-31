@@ -66,11 +66,7 @@ export function buildProductPriceInputs(
   for (const [rowIndex, row] of rows.entries()) {
     for (const source of PRICE_SOURCE_FIELDS) {
       const raw = row[source.field];
-      if (
-        raw === null ||
-        raw === undefined ||
-        (typeof raw === "string" && raw.trim() === "")
-      ) continue;
+      if (raw === null || raw === undefined || (typeof raw === "string" && raw.trim() === "")) continue;
 
       const sourceRow = rowIndex + 2;
       const sku = String(row.sku ?? "").trim();
@@ -203,7 +199,6 @@ export async function verifyProductPricesPersisted(
   assertProductPricesPersisted(expected, data ?? []);
 }
 
-
 /** Deterministic UUID for an import price chunk; identical retries replay instead of duplicating audit rows. */
 export async function createProductPriceImportBatchId(
   fileHash: string | null | undefined,
@@ -223,9 +218,7 @@ export async function createProductPriceImportBatchId(
       tier: row.tier,
       price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
     }))
-    .sort((a, b) =>
-      a.product_id.localeCompare(b.product_id) || a.tier.localeCompare(b.tier),
-    );
+    .sort((a, b) => a.product_id.localeCompare(b.product_id) || a.tier.localeCompare(b.tier));
   const identity = JSON.stringify({
     purpose: "product-price-import-v1",
     fileHash: fileHash ?? null,

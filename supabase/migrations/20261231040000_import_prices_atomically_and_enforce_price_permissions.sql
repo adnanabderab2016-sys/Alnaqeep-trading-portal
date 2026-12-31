@@ -1,5 +1,20 @@
--- Secure import price writes and route their changes through the atomic pricing ledger.
+-- Install the atomic pricing RPC required by Pricing Engine and price imports.
+-- Preserve the latest verified stock_known-aware import RPC and enforce the
+-- dedicated pricing permission inside its SECURITY DEFINER boundary.
 BEGIN;
+
+CREATE TABLE IF NOT EXISTS public.pricing_apply_batches (
+  organization_id text NOT NULL,
+  batch_id uuid NOT NULL,
+  request_hash text NOT NULL,
+  row_count integer NOT NULL CHECK (row_count > 0 AND row_count <= 500),
+  changed_by uuid NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (organization_id, batch_id)
+);
+
+ALTER TABLE public.pricing_apply_batches ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.pricing_apply_batches FROM PUBLIC, anon, authenticated;
 
 CREATE OR REPLACE FUNCTION public.import_upsert_chunk(_table text, _rows jsonb, _on_conflict text)
  RETURNS jsonb
@@ -22,6 +37,7 @@ BEGIN
   ELSIF NOT public.can_run_import(auth.uid()) THEN RAISE EXCEPTION 'unauthorized_import' USING ERRCODE='42501';
   END IF;
   IF NOT(_table=ANY(_allowed)) THEN RAISE EXCEPTION 'import_upsert_chunk: table % not allowed',_table USING ERRCODE='22023'; END IF;
+  -- Import permission alone is insufficient for price writes through SECURITY DEFINER.
   IF _table = 'product_prices'
      AND auth.uid() IS NOT NULL
      AND NOT public.can_edit_prices(auth.uid()) THEN
@@ -55,18 +71,61 @@ BEGIN
   IF jsonb_array_length(_rows)=0 THEN RETURN jsonb_build_object('inserted',0,'updated',0); END IF;
   IF EXISTS(SELECT 1 FROM jsonb_array_elements(_rows)e(value) WHERE jsonb_typeof(e.value)<>'object')
   THEN RAISE EXCEPTION 'invalid_import_row' USING ERRCODE='22023'; END IF;
-  IF _table = 'ai_stock_snapshot' AND EXISTS (
+
+  -- Reject explicitly supplied negative or non-numeric product balances. NULL or
+  -- absent stock means "not supplied", not a trusted zero. Numeric strings are
+  -- accepted for older spreadsheet clients, but the value must still be finite
+  -- and non-negative before the product row can be written.
+  IF _table = 'products' AND EXISTS (
     SELECT 1
-    FROM jsonb_array_elements(_rows) AS stock_row(value)
-    WHERE CASE
-      WHEN jsonb_typeof(stock_row.value->'quantity') = 'number'
-        THEN (stock_row.value->>'quantity')::numeric < 0
-      ELSE true
-    END
+    FROM jsonb_array_elements(_rows) AS product_row(value)
+    WHERE product_row.value ? 'stock'
+      AND jsonb_typeof(product_row.value->'stock') <> 'null'
+      AND CASE
+        WHEN jsonb_typeof(product_row.value->'stock') = 'number' THEN
+          (product_row.value->>'stock')::numeric < 0
+        WHEN jsonb_typeof(product_row.value->'stock') = 'string' THEN
+          CASE
+            WHEN btrim(product_row.value->>'stock') ~ '^[0-9]+([.][0-9]+)?$'
+              THEN btrim(product_row.value->>'stock')::numeric < 0
+            ELSE true
+          END
+        ELSE true
+      END
   ) THEN
-    RAISE EXCEPTION 'stock_snapshot_quantity_required'
+    RAISE EXCEPTION 'product_stock_quantity_invalid'
       USING ERRCODE = '22023';
   END IF;
+
+  -- Ignore client-supplied stock_known. Derive it from the actual row payload so
+  -- older app builds that send an explicit balance also set the safe marker.
+  -- New products without a balance are inserted as unknown (false).
+  IF _table = 'products' THEN
+    SELECT COALESCE(
+      jsonb_agg(
+        jsonb_set(
+          e.value,
+          '{stock_known}',
+          to_jsonb(
+            e.value ? 'stock'
+            AND jsonb_typeof(e.value->'stock') IN ('number','string')
+            AND CASE
+              WHEN jsonb_typeof(e.value->'stock') = 'number'
+                THEN (e.value->>'stock')::numeric >= 0
+              WHEN jsonb_typeof(e.value->'stock') = 'string'
+                THEN btrim(e.value->>'stock') ~ '^[0-9]+([.][0-9]+)?$'
+              ELSE false
+            END
+          ),
+          true
+        )
+      ),
+      '[]'::jsonb
+    )
+    INTO _rows
+    FROM jsonb_array_elements(_rows) AS e(value);
+  END IF;
+
   SELECT COALESCE(jsonb_agg(jsonb_set(e.value,'{organization_id}',to_jsonb(_org),true)),'[]'::jsonb)
   INTO _rows FROM jsonb_array_elements(_rows)e(value);
   SELECT array_agg(k.key ORDER BY k.key) INTO _cols FROM jsonb_object_keys(_rows->0)k(key);
@@ -93,7 +152,13 @@ BEGIN
   SELECT array_agg(c) INTO _nonkey_cols FROM unnest(_cols)c WHERE NOT(c=ANY(_key_cols)) AND c<>'organization_id';
   IF _nonkey_cols IS NOT NULL THEN
     FOREACH _col IN ARRAY _nonkey_cols LOOP
-      _update_list:=_update_list||format('%I=COALESCE(EXCLUDED.%I,dst.%I),',_col,_col,_col);
+      IF _table = 'products' AND _col = 'stock_known' THEN
+        -- On UPDATE, only a valid explicit quantity may advance false -> true.
+        -- An omitted/unknown quantity must preserve the existing verification.
+        _update_list:=_update_list||'stock_known=CASE WHEN EXCLUDED.stock_known IS TRUE THEN TRUE ELSE dst.stock_known END,';
+      ELSE
+        _update_list:=_update_list||format('%I=COALESCE(EXCLUDED.%I,dst.%I),',_col,_col,_col);
+      END IF;
     END LOOP;
     _update_list:=rtrim(_update_list,',');
   END IF;
@@ -385,6 +450,7 @@ END;
 $function$;
 
 
+
 REVOKE EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)
   FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)
@@ -392,6 +458,9 @@ GRANT EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)
 
 DO $assert$
 BEGIN
+  IF to_regprocedure('public.apply_pricing_batch(uuid,jsonb,text,text)') IS NULL THEN
+    RAISE EXCEPTION 'apply_pricing_batch_missing_after_migration';
+  END IF;
   IF has_function_privilege(
     'anon', 'public.apply_pricing_batch(uuid,jsonb,text,text)', 'EXECUTE'
   ) THEN
@@ -416,3 +485,4 @@ END;
 $assert$;
 
 COMMIT;
+NOTIFY pgrst, 'reload schema';

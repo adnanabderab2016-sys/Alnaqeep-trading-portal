@@ -63,27 +63,27 @@ describe("product price persistence guards", () => {
   });
 
   it("rejects invalid prices with the exact spreadsheet row before catalog writes begin", () => {
-    expect(() =>
-      buildProductPriceInputs([
-        { sku: "A-114" },
-        { sku: "A-115", price_wholesale: 0 },
-      ]),
-    ).toThrow(/الصنف A-115 في صف الملف 3/);
-    expect(() =>
-      buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }]),
-    ).toThrow(/الصنف A-114 في صف الملف 2/);
+    expect(() => buildProductPriceInputs([{ sku: "A-114" }, { sku: "A-115", price_wholesale: 0 }]))
+      .toThrow(/الصنف A-115 في صف الملف 3/);
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }])).toThrow(
+      /الصنف A-114 في صف الملف 2/,
+    );
   });
 
   it("deduplicates identical SKU/tier prices and rejects conflicting duplicate values", () => {
-    expect(buildProductPriceInputs([
-      { sku: "A-114", price_wholesale_wholesale: 11400 },
-      { sku: "A-114", price_wholesale_wholesale: 11400 },
-    ])).toEqual([{ sku: "A-114", tier: "wholesale_wholesale", price: 11400 }]);
+    expect(
+      buildProductPriceInputs([
+        { sku: "A-114", price_wholesale_wholesale: 11400 },
+        { sku: "A-114", price_wholesale_wholesale: 11400 },
+      ]),
+    ).toEqual([{ sku: "A-114", tier: "wholesale_wholesale", price: 11400 }]);
 
-    expect(() => buildProductPriceInputs([
-      { sku: "A-114", price_wholesale_wholesale: 11400 },
-      { sku: "A-114", price_wholesale_wholesale: 11500 },
-    ])).toThrow(/صفّي الملف 2 و3/);
+    expect(() =>
+      buildProductPriceInputs([
+        { sku: "A-114", price_wholesale_wholesale: 11400 },
+        { sku: "A-114", price_wholesale_wholesale: 11500 },
+      ]),
+    ).toThrow(/صفّي الملف 2 و3/);
   });
 
   it("rounds imported prices to the exact two-decimal scale used by the atomic RPC", () => {
@@ -93,9 +93,7 @@ describe("product price persistence guards", () => {
   });
 
   it("derives a stable, distinct UUID for an identical price-import chunk", async () => {
-    const rows = [
-      { product_id: "product-1", tier: "wholesale_wholesale" as const, price: 11400 },
-    ];
+    const rows = [{ product_id: "product-1", tier: "wholesale_wholesale" as const, price: 11400 }];
     const first = await createProductPriceImportBatchId("file-sha", 0, rows);
     const replay = await createProductPriceImportBatchId("file-sha", 0, rows);
     const changed = await createProductPriceImportBatchId("file-sha", 0, [

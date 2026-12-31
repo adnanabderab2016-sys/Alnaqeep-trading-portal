@@ -64,6 +64,18 @@ describe("atomic pricing persistence", () => {
     );
   });
 
+  it("installs the exact RPC signature and refreshes PostgREST schema cache", () => {
+    expect(importPriceMigration).toContain(
+      "CREATE OR REPLACE FUNCTION public.apply_pricing_batch(",
+    );
+    expect(importPriceMigration).toContain("_batch_id uuid");
+    expect(importPriceMigration).toContain("_rows jsonb");
+    expect(importPriceMigration).toContain("_source text");
+    expect(importPriceMigration).toContain("_reason text");
+    expect(importPriceMigration).toContain("CREATE TABLE IF NOT EXISTS public.pricing_apply_batches");
+    expect(importPriceMigration).toContain("NOTIFY pgrst, 'reload schema'");
+  });
+
   it("lets import batches read the locked current price and retains engine stale-preview checks", () => {
     expect(importPriceMigration).toContain("_has_old_price");
     expect(importPriceMigration).toContain("IF _has_old_price");
