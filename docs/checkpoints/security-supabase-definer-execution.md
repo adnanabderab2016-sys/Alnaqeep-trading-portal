@@ -862,3 +862,42 @@ No Production deployment, PR merge, production database write, invented price/st
 
 ### Next controlled action
 - Keep `main`, connected Supabase and Production unchanged. First verify the current integration build on an authorized non-production/Preview route without spending the final Vercel quota; then run dry-run/reconciliation of the original trusted stock and price source, verify categories and product-price rows, and only then schedule the separately authorized live import and migration steps. Resolve repository-wide lint debt without disabling rules, and complete tenant isolation, recovery and authenticated browser acceptance before P3 considers promotion.
+
+
+---
+
+## 2026-12-31 — Server-derived known-stock import compatibility
+
+### Source changes — exact tested SHA
+- Latest source/test SHA: `67c02c74c51c4c82b83eb7357c38d4f210f1f736` on `security/supabase-definer-execution`.
+- Added migration `supabase/migrations/20261231020000_mark_product_stock_known_from_explicit_import.sql`. It updates the existing tenant-scoped, import-job-locked `import_upsert_chunk` RPC without changing its signature or grants.
+- The server derives `products.stock_known` from the row payload: only an explicit non-negative quantity marks it true. Client-supplied `stock_known` is not trusted on its own.
+- New products without a quantity are inserted as unknown. On updates, the stock-known marker advances to true only when the same row contains an explicit valid quantity; a catalog-only update preserves the existing stock verification and balance. Explicit zero is a known zero. Negative or non-numeric non-null balances are rejected with `product_stock_quantity_invalid`.
+- This is backward-compatible with older clients that submit `products.stock` but do not send the newer `stock_known` field.
+- Updated the disposable PostgreSQL fixture to model the production default `stock_known=false`, and added PG assertions for old-client explicit stock, catalog-only preservation, ignoring a spoofed client flag, explicit zero, negative rejection and non-numeric rejection.
+- Formatted the new migration assertions after focused lint identified two formatting violations. The final source/test SHA above includes those corrections; no lint rules were disabled.
+
+### Exact-SHA verification
+- PostgreSQL 17 PR run [#52875589103](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52875589103), exact SHA `67c02c74...`: **SUCCESS**. This includes the new migration and known-stock cases, import/cancellation race and tenant boundary, category namespace and parent integrity, customer base-price fallback/tier overrides, and tenant-scoped device/profile/health RPC verification.
+- Application CI run [#52875589212](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52875589212), exact SHA `67c02c74...`:
+  - Configuration/independence: **PASS**
+  - Recovery/admin runtime contracts: **PASS**
+  - TypeScript: **PASS**
+  - Unit/integration tests: **PASS**
+  - Focused lint for changed safety modules: **PASS**
+  - Vite/Nitro build: **PASS**
+  - Repository-wide lint: **FAIL**, 8,221 findings (8,192 errors / 29 warnings; 7,403 potentially auto-fixable). This remains existing repository-wide debt; no rules were disabled, the scope was not weakened and the failure was not reclassified as success.
+
+### Connected live database — unchanged, read-only
+- Supabase project `imrxuwvmgnzbavpdwaty` remains ACTIVE_HEALTHY on PostgreSQL 17.12.
+- Current counts: 537 products, 0 categories, 0 product_prices, 0 orders, 2,083 audit logs, 1 profile. All 537 products remain `stock_known=false`; 174 have numeric non-zero `stock` values but those balances are still untrusted until a new import uses the verified contract. The order RPC continues to reject unknown stock/missing price.
+- Original stock/price workbook remains in a completed resumable upload session: `الاصناف مع التسعيرة مع المخزون.csv.xlsx`, 34,703 bytes, file SHA-256 `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`.
+- Historical import job `1d3fb74d-f0ea-4867-b813-d85c48c6a552` used `onyx.stock` template v3. Quality metadata records 436 source rows, 366 unique rows and 70 in-file duplicates; the apply result was 3 inserted / 363 updated. Its unmatched headers included `السعر` and other pricing fields, so it produced no `product_prices` rows and did not set `stock_known`.
+- Current integration template is v5 and includes the three price fields. The generic `السعر` header is forced to the canonical base tier `price_wholesale_wholesale`, displayed as the first Mapping Review option. `src/lib/platform/import-mapping-plan.test.ts` covers the older learned wholesale mapping being overridden, the first-option order and the base-price label; product price tests cover persisting the generic value only once as the base tier.
+- Historical category import `5654c777-2517-4442-882c-aa76c7904e14` failed all 25 rows because an older client used `name` as conflict target. Connected Supabase now has `categories_organization_name_uidx` on `(organization_id,name)`, and current source uses `conflictCols: ["organization_id","name"]`. No retry was performed.
+
+### Release and safety state
+- No live Supabase migration or DML, stock/price/category import, customer/order write, live Onyx activation, Vercel deployment/build, Production promotion, domain change or paid service was performed.
+- `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`; PR #2 remains OPEN / NOT MERGED. P3 promotion is still required; this P1 work did not merge to `main`.
+- Security Advisor still reports leaked-password protection disabled and 45 authenticated-executable SECURITY DEFINER functions requiring individual callsite review. Only one organization is provisioned, so tenant A/B browser allow/deny proof is not complete. Recovery Drill, commercial backup restore, authenticated admin/customer browser acceptance and Safe Browsing clearance remain outstanding.
+- The old stock/price job predates the current v5 mapping and server-derived stock marker. Do not repeat live imports from an old deployed client. After the separately approved Preview update, re-validate the original workbook in dry-run, confirm SKU/stock/base-price mapping and actual persisted category/price counts, then obtain separate authorization for the live import and migration.
