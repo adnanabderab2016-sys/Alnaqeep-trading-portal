@@ -1114,3 +1114,31 @@ No Production deployment, PR merge, production database write, invented price/st
 - Exact application SHA: `ea1e6265926b74decf1d948a6f5945c1a08b0c13`. PR #2 remains OPEN / NOT MERGED; `main` unchanged. GitHub Actions runs: PR CI `53057607440` and PostgreSQL 17 `53057607514`; push runs `53057601993` and `53057602019`. At checkpoint time all were PENDING/IN_PROGRESS; no PASS is claimed.
 - No Vercel deployment, production database write, file import, price update, or migration was performed. Previous failed attempt had no price batch or product/stock write.
 - Next: wait for the exact-SHA CI / PostgreSQL 17 results (without repeated polling), then build one Preview only after checks pass. On the next user-approved retry, show the raw offending value if it is still rejected; use that exact workbook cell to make any further narrowly scoped parser correction.
+
+
+## Excel price rejection — support ref AMR-20261231234755-P9AYP — 2027-01-01
+
+### Confirmed incident provenance
+- Supabase `error_logs` contains the exact support reference at `2026-12-31T23:47:56.600774Z`, source `admin.data-center.apply`, error code `invalid_product_price`, target `products`, and workbook row count `366`.
+- The failing request URL was the old Preview alias `alnaqeep-trading-portal-git-securi-a53f69-aghbari-technologies1.vercel.app/admin/data-center`. That deployment was previously verified as SHA `2b95a3bf3ebe7790264b28ee6c351dc67d1d5840`; it predates the locale-aware parser / raw-cell diagnostics now present in source SHA `ea1e626...`.
+- The recorded error text did not contain a raw cell preview, confirming that this attempt executed the older client bundle. The raw workbook value for SKU `10301003`, row 28, cannot be recovered from this error record.
+- No `import_jobs` row was created for this attempt; the failure happened before the import job / atomic pricing transaction. No product, price, stock, or pricing-batch write occurred.
+
+### Follow-up source correction
+- Found a real validation defect in `buildProductPriceInputs`: it rounded values to cents before enforcing the two-decimal rule, so e.g. `125.678` was silently accepted as `125.68`. The prior test intended to reject this but failed on exact source SHA `ea1e6265926b74decf1d948a6f5945c1a08b0c13`.
+- Fixed the guard to verify cent precision with a floating-point-safe tolerance **before** rounding. Invalid values now include a bounded raw-cell preview and explicitly state the positive / two-decimal rule.
+- Added regression coverage for Western numeric input and Persian digits with Arabic decimal separator. Valid two-decimal values remain accepted.
+- Source commit: `a2049ba62bd78760d72db91ab1f639292f3942e8`.
+- Test commit / exact combined application SHA: `d877f398fa0a9e529556d6bb719c8963648caf6c`.
+- PR #2 remains OPEN against `main`; `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+
+### Exact-SHA verification status
+- Pull Request CI run `53057969622` — IN_PROGRESS at checkpoint time.
+- PostgreSQL 17 run `53057969575` — QUEUED / IN_PROGRESS at checkpoint time.
+- Push CI `53057967527` and PostgreSQL 17 `53057967522` — IN_PROGRESS at checkpoint time.
+- These are not PASS until terminal results are returned on exact SHA `d877f398fa0a9e529556d6bb719c8963648caf6c`.
+
+### Deployment / data safety
+- No Vercel build/deployment or free-plan quota was consumed. No production promotion, database migration, file re-import, or business-data mutation was performed.
+- Do not retry against the old Preview alias. The raw-cell message and strict decimal guard only become available after a fresh build containing the corrected source.
+- Next controlled step: accept exact-SHA GitHub test / focused-lint / build and PostgreSQL 17 results; only then include the corrected SHA in the single reserved Vercel final upload. Re-run the user's workbook preview and inspect the actual raw cell value before any pricing commit.
