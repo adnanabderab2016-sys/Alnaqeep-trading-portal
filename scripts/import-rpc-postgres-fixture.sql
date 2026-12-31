@@ -216,6 +216,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011800_add_sku_category_identity.sql
 \i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
+\i supabase/migrations/20261231020000_mark_product_stock_known_from_explicit_import.sql
 -- Re-applying the tenant-scoped name migration must also remain safe.
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 
