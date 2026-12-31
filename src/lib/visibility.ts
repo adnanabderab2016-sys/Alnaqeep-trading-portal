@@ -27,12 +27,14 @@ export function useVisibility(): VisibilitySettings {
   };
 }
 
-/** Apply visibility filters to a supabase products query builder. */
-export function applyVisibility<T extends { gt: any; eq: any }>(query: T, v: VisibilitySettings): T {
-  let q: any = query;
-  if (v.use_min_stock) q = q.gt("stock", Math.max(0, v.min_stock - 1) === 0 ? -1 : v.min_stock - 1);
-  // Simpler: stock >= min_stock
-  return q;
+/** Apply visibility filters to a Supabase products query builder. */
+export function applyVisibility<T extends { gt(column: string, value: number): T }>(
+  query: T,
+  v: VisibilitySettings,
+): T {
+  if (!v.use_min_stock) return query;
+  // Unknown stock is handled by in-memory filtering; the SQL builder only sees verified stock.
+  return query.gt("stock", Math.max(0, v.min_stock - 1) === 0 ? -1 : v.min_stock - 1);
 }
 
 /** Filter an in-memory list of products against visibility settings. */
