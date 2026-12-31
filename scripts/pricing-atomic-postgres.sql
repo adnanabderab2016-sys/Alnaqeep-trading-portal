@@ -300,3 +300,5 @@ SELECT
   'PASS: PostgreSQL 17 atomic pricing batch and verified inventory quick-edit boundary' AS verification;
 
 -- Final-SHA verification rerun marker: no SQL behavior changed.
+-- 2026-12-31 checkpoint: price-import RPC signature, missing-tier baseline,
+-- audited history, deterministic retry/version identity are covered by PG17.
