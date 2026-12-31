@@ -12,6 +12,7 @@ import { useVisibility, filterVisible } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
 import { useCategoryStrip } from "@/lib/ux/category-strip";
 import { belongsToShopSkuGroup, buildShopSkuGroups } from "@/lib/ux/shop-sku-groups";
+import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
 import type { ExistingProductCategory } from "@/lib/platform/product-category-inference";
 import { readPending, writePending, flushPending, PENDING_QTY_MESSAGE } from "@/lib/ux/pending-qty";
 
@@ -51,7 +52,6 @@ function ShopHome() {
         const { data: page, error } = await supabase
           .from("products")
           .select("id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
-          .eq("stock_known", true)
           .eq("is_active", true)
           .is("deleted_at", null)
           .order("sku", { ascending: true, nullsFirst: false })
@@ -229,15 +229,26 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   const { add } = useCart();
   const [qty, setQty] = useState<string>("");
 
-  // تنظيف الحالة عند تبدّل الصنف: لا تبقى قيمة قديمة أو مخفية في الحقل.
-  useEffect(() => {
-    const v = readPending()[p.id] ?? "";
-    setQty(Number(v) > 0 ? v : "");
-  }, [p.id]);
-
   const lowStock = useLowStockSettings();
-  // Pricing is computed internally only — never rendered on customer screens.
+  // السعر مصدره صف السعر الذي تسمح RLS للعميل برؤيته فقط.
   const price = p.product_prices[0]?.price ?? 0;
+  const orderBlockReason = getShopOrderBlockReason({
+    stock_known: p.stock_known,
+    stock: p.stock,
+    sellPrice: price,
+  });
+  const canOrder = orderBlockReason === null;
+
+  // امسح أي كمية مؤقتة قديمة عندما يكون الرصيد مجهولًا أو السعر غير معتمد.
+  useEffect(() => {
+    if (!canOrder) {
+      setQty("");
+      writePending(p.id, "");
+      return;
+    }
+    const value = readPending()[p.id] ?? "";
+    setQty(Number(value) > 0 ? value : "");
+  }, [p.id, canOrder]);
 
   const snapshot = () => ({
     productId: p.id, sku: p.sku, barcode: p.barcode, name: p.name,
@@ -245,6 +256,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   });
 
   const changeQty = (value: string) => {
+    if (!canOrder) return;
     const v = value.replace(/\D/g, "");
     setQty(v);
     // القيمة الفارغة أو 0 تُمسح من المخزن ولا تُعتبر خطأ.
@@ -252,8 +264,8 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   };
 
   const addProduct = () => {
+    if (orderBlockReason) return toast.error(orderBlockReason);
     const n = Number(qty || 0);
-    if (p.stock <= 0) return toast.error("المنتج غير متوفر");
     if (!n) return toast.error("حدّد الكمية أولاً");
     add(snapshot(), n);
     setQty("");
@@ -316,8 +328,9 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
             data-1p-ignore="true"
             placeholder="الكمية"
             aria-label="الكمية"
-            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              Number(qty) > 0 && canOrder
                 ? "border-teal-400 bg-teal-50 text-teal-900 ring-2 ring-teal-300/50 focus:ring-teal-400"
                 : "bg-background focus:ring-primary/40"
             }`}
@@ -325,15 +338,23 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
           <button
             type="button"
             onClick={addProduct}
-            disabled={p.stock <= 0}
-            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
+              Number(qty) > 0 && canOrder
                 ? "animate-add-glow bg-teal-600 text-white ring-2 ring-teal-300 shadow-md"
                 : "bg-primary text-primary-foreground"
             }`}
 
           >
-            {Number(qty) > 0 && p.stock > 0 ? `اعتماد الكمية (${Number(qty)})` : "إضافة للطلبية"}
+            {orderBlockReason
+              ? !p.stock_known
+                ? "المخزون غير مؤكد"
+                : p.stock <= 0
+                  ? "غير متوفر"
+                  : "السعر غير معتمد"
+              : Number(qty) > 0
+                ? `اعتماد الكمية (${Number(qty)})`
+                : "إضافة للطلبية"}
           </button>
         </div>
 
