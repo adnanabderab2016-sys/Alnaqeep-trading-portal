@@ -94,6 +94,9 @@ jobs:
           src/lib/ux/shop-sku-groups.test.ts
           src/lib/ux/shop-order-eligibility.ts
           src/lib/ux/shop-order-eligibility.test.ts
+          src/lib/visibility.ts
+          src/lib/visibility.test.ts
+          src/routes/_shop.shop.product.$id.tsx
           src/lib/platform/import-mapping-plan.test.ts
           src/lib/platform/product-category-inference.ts
           src/lib/platform/product-category-inference.test.ts

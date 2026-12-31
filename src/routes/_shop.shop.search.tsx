@@ -36,7 +36,7 @@ function SearchPage() {
         return visibleRows.map((p: any) => ({ ...p, product_prices: (prices ?? []).filter((x: any) => x.product_id === p.id) }));
       }
       let query = supabase.from("products")
-        .select("id,name,image_url,stock,unit,is_featured,category_id,barcode,sku,is_customer_visible,product_prices(price)")
+        .select("id,name,image_url,stock,stock_known,unit,is_featured,category_id,barcode,sku,is_customer_visible,product_prices(price)")
         .eq("is_active", true)
         .is("deleted_at", null);
       if (catId) {

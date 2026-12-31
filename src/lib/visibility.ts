@@ -36,14 +36,24 @@ export function applyVisibility<T extends { gt: any; eq: any }>(query: T, v: Vis
 }
 
 /** Filter an in-memory list of products against visibility settings. */
-export function filterVisible<T extends { stock?: number | null; is_customer_visible?: boolean | null }>(
-  items: T[] | null | undefined,
-  v: VisibilitySettings,
-): T[] {
+export function filterVisible<
+  T extends {
+    stock?: number | null;
+    stock_known?: boolean | null;
+    is_customer_visible?: boolean | null;
+  },
+>(items: T[] | null | undefined, v: VisibilitySettings): T[] {
   const list = items ?? [];
-  return list.filter((p) => {
-    if (v.use_min_stock && Number(p.stock ?? 0) < v.min_stock) return false;
-    if (v.use_whitelist && !p.is_customer_visible) return false;
+  return list.filter((product) => {
+    // Unknown stock is not zero and must not be hidden by a numeric threshold.
+    if (
+      v.use_min_stock &&
+      product.stock_known === true &&
+      Number(product.stock ?? 0) < v.min_stock
+    ) {
+      return false;
+    }
+    if (v.use_whitelist && !product.is_customer_visible) return false;
     return true;
   });
 }
