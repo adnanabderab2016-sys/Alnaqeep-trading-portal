@@ -104,6 +104,9 @@ jobs:
           src/components/import/MappingReview.tsx
           src/lib/__tests__/universal-import.test.ts
           src/lib/__tests__/product-prices.test.ts
+          src/lib/pricing/apply.ts
+          src/lib/__tests__/pricing-atomic-apply-migration.test.ts
+          src/components/admin/QuickEditPanel.tsx
           src/lib/stock-status.ts
           src/lib/platform/quality.ts
           src/lib/platform/quality.test.ts

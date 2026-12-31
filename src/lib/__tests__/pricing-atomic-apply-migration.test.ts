@@ -1,0 +1,72 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+const migration = readFileSync(
+  new URL(
+    "../../../supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql",
+    import.meta.url,
+  ),
+  "utf8",
+);
+const applyModule = readFileSync(new URL("../pricing/apply.ts", import.meta.url), "utf8");
+const quickEdit = readFileSync(
+  new URL("../../components/admin/QuickEditPanel.tsx", import.meta.url),
+  "utf8",
+);
+
+describe("atomic pricing persistence", () => {
+  it("checks authenticated admin permission and binds all writes to the profile organization", () => {
+    expect(migration).toContain("auth.uid()");
+    expect(migration).toContain("public.can_edit_prices(_uid)");
+    expect(migration).toContain("SELECT p.organization_id");
+    expect(migration).toContain("p.organization_id = _org");
+    expect(migration).toContain("pricing_permission_denied");
+  });
+
+  it("serializes concurrent batches and makes an identical replay idempotent", () => {
+    expect(migration).toContain("PRIMARY KEY (organization_id, batch_id)");
+    expect(migration).toContain("ON CONFLICT (organization_id, batch_id) DO NOTHING");
+    expect(migration).toContain("pricing_batch_id_reused_with_different_payload");
+    expect(migration).toContain("replayed := true");
+    expect(migration).toContain("FOR UPDATE");
+  });
+
+  it("rejects stale previews, locked prices, duplicate rows and invalid values", () => {
+    expect(migration).toContain("pricing_stale_preview");
+    expect(migration).toContain("pricing_price_locked");
+    expect(migration).toContain("pricing_batch_duplicate_product_tier");
+    expect(migration).toContain("pricing_value_invalid");
+    expect(migration).toContain("pricing_product_not_found_or_wrong_organization");
+  });
+
+  it("writes prices, detailed change logs, outbox-triggered rows and audit in one database transaction", () => {
+    expect(migration).toContain("INSERT INTO public.product_prices");
+    expect(migration).toContain("INSERT INTO public.price_change_log");
+    expect(migration).toContain("INSERT INTO public.audit_logs");
+    expect(migration).toContain("BEGIN;");
+    expect(migration).toContain("COMMIT;");
+    expect(migration).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)",
+    );
+    expect(migration).toContain(
+      "GRANT EXECUTE ON FUNCTION public.apply_pricing_batch(uuid, jsonb, text, text)",
+    );
+  });
+
+  it("routes both the pricing engine and quick edit through the same RPC", () => {
+    expect(applyModule).toContain('rpc("apply_pricing_batch"');
+    expect(applyModule).not.toContain('.from("product_prices").upsert');
+    expect(applyModule).not.toContain('.from("price_change_log").insert');
+    expect(quickEdit).toContain("applyExplicitPriceUpdates");
+    expect(quickEdit).not.toContain("pricesRepo.upsert");
+  });
+
+  it("never presents unknown stock as a trusted quantity or writes stock from quick edit", () => {
+    expect(quickEdit).toContain("stockKnown: product.stock_known === true");
+    expect(quickEdit).toContain('"غير معروف"');
+    expect(quickEdit).toContain("editable: false");
+    expect(quickEdit).toContain("تعديل المخزون المباشر متوقف");
+    expect(quickEdit).not.toContain("productsRepo.update");
+    expect(quickEdit).not.toContain("productsRepo.setStock");
+  });
+});

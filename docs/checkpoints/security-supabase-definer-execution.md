@@ -901,3 +901,14 @@ No Production deployment, PR merge, production database write, invented price/st
 - `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`; PR #2 remains OPEN / NOT MERGED. P3 promotion is still required; this P1 work did not merge to `main`.
 - Security Advisor still reports leaked-password protection disabled and 45 authenticated-executable SECURITY DEFINER functions requiring individual callsite review. Only one organization is provisioned, so tenant A/B browser allow/deny proof is not complete. Recovery Drill, commercial backup restore, authenticated admin/customer browser acceptance and Safe Browsing clearance remain outstanding.
 - The old stock/price job predates the current v5 mapping and server-derived stock marker. Do not repeat live imports from an old deployed client. After the separately approved Preview update, re-validate the original workbook in dry-run, confirm SKU/stock/base-price mapping and actual persisted category/price counts, then obtain separate authorization for the live import and migration.
+
+
+## Atomic pricing boundary and quick-edit stock guard — 2026-12-31
+
+- Implementation source SHA is recorded by the follow-up verification commit; branch remains `security/supabase-definer-execution`, PR #2 OPEN / NOT MERGED, and `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`.
+- Added migration `20261231030000_apply_pricing_batch_atomically.sql`: one authenticated, admin-authorized, organization-scoped database transaction writes product prices, detailed price-change rows, batch audit and the existing price-change outbox trigger; stale previews, locked prices, duplicate product/tier rows, invalid prices and cross-tenant product IDs reject the whole batch. Batch IDs are unique per organization and identical retries return the original result; mismatched payload reuse is rejected.
+- `src/lib/pricing/apply.ts` now calls only `apply_pricing_batch`. The homepage quick-edit price path uses the same RPC and no longer performs direct price upserts.
+- Homepage quick edit reads `stock_known`: unknown quantities display `غير معروف`, stock editing is disabled, and direct stock writes from this grid are rejected. This is intentionally a guard, not a substitute for a verified stock-count workflow.
+- Added disposable PostgreSQL 17 acceptance coverage for atomic multi-row rollback, log/outbox/audit persistence, idempotent replay, batch-key mismatch, lock rejection, stale preview, cross-tenant denial, invalid price rejection, and outbox-failure rollback.
+- `vercel.json` disables automatic Git deployments only for this integration branch; all other branches, `main`, and Production behavior are unchanged.
+- No connected Supabase migration or DML, stock/price import, Vercel deployment/build, Production promotion, domain change or paid service was run. CI results must be read against the exact implementation SHA before acceptance.

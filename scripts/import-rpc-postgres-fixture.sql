@@ -129,6 +129,96 @@ CREATE TABLE public.product_prices (
 CREATE UNIQUE INDEX product_prices_org_product_tier_uidx
   ON public.product_prices (organization_id, product_id, tier);
 
+ALTER TABLE public.product_prices
+  ALTER COLUMN product_id SET NOT NULL,
+  ALTER COLUMN tier SET NOT NULL,
+  ALTER COLUMN price SET DEFAULT 0,
+  ALTER COLUMN price SET NOT NULL;
+ALTER TABLE public.product_prices
+  ADD COLUMN is_locked boolean NOT NULL DEFAULT false,
+  ADD COLUMN locked_by uuid,
+  ADD COLUMN locked_at timestamptz;
+CREATE UNIQUE INDEX product_prices_product_tier_fixture_uidx
+  ON public.product_prices(product_id, tier);
+
+CREATE TABLE public.pricing_rules (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  organization_id text NOT NULL DEFAULT 'default'
+);
+
+CREATE TABLE public.price_change_log (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id uuid NOT NULL REFERENCES public.products(id) ON DELETE CASCADE,
+  tier public.customer_tier NOT NULL,
+  old_price numeric,
+  new_price numeric NOT NULL,
+  source text NOT NULL DEFAULT 'manual',
+  rule_id uuid REFERENCES public.pricing_rules(id) ON DELETE SET NULL,
+  batch_id uuid,
+  reason text,
+  changed_by uuid,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  organization_id text NOT NULL DEFAULT public.current_org_id()
+);
+
+CREATE TABLE public.pricing_test_outbox (
+  id bigserial PRIMARY KEY,
+  product_id uuid NOT NULL,
+  batch_id uuid,
+  event_key text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE FUNCTION public.test_pricing_outbox_trigger()
+RETURNS trigger LANGUAGE plpgsql
+AS $
+BEGIN
+  IF NEW.product_id::text = NULLIF(
+    current_setting('app.test_outbox_failure_product', true),
+    ''
+  ) THEN
+    RAISE EXCEPTION 'test_price_outbox_failure';
+  END IF;
+
+  INSERT INTO public.pricing_test_outbox(product_id, batch_id, event_key)
+  VALUES (NEW.product_id, NEW.batch_id, 'price.changed:' || NEW.id::text);
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER test_pricing_outbox
+AFTER INSERT ON public.price_change_log
+FOR EACH ROW EXECUTE FUNCTION public.test_pricing_outbox_trigger();
+
+CREATE OR REPLACE FUNCTION public.test_product_price_audit()
+RETURNS trigger LANGUAGE plpgsql
+AS $
+BEGIN
+  INSERT INTO public.audit_logs(
+    actor_id, action, entity, entity_id, meta, organization_id
+  )
+  VALUES (
+    auth.uid(),
+    'product_price_' || lower(TG_OP),
+    'product_prices',
+    NEW.id::text,
+    jsonb_build_object('product_id', NEW.product_id, 'tier', NEW.tier, 'price', NEW.price),
+    NEW.organization_id
+  );
+  RETURN NEW;
+END;
+$;
+
+CREATE TRIGGER test_product_price_audit
+AFTER INSERT OR UPDATE ON public.product_prices
+FOR EACH ROW EXECUTE FUNCTION public.test_product_price_audit();
+
+CREATE OR REPLACE FUNCTION public.can_edit_prices(_user_id uuid)
+RETURNS boolean LANGUAGE sql STABLE
+AS $
+  SELECT _user_id = '11111111-1111-4111-8111-111111111111'::uuid
+$;
+
 CREATE TABLE public.orders (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   order_code text NOT NULL DEFAULT gen_random_uuid()::text,
@@ -217,6 +307,7 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261230011900_use_base_price_fallback_for_customer_orders.sql
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 \i supabase/migrations/20261231020000_mark_product_stock_known_from_explicit_import.sql
+\i supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql
 -- Re-applying the tenant-scoped name migration must also remain safe.
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 
