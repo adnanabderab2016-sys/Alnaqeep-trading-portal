@@ -31,6 +31,7 @@ DO $pricing_atomic$
 DECLARE
   _applied integer;
   _replayed boolean;
+  _argument_names text[];
   _price numeric;
   _error text;
   _batch_rows jsonb := '[
@@ -38,6 +39,15 @@ DECLARE
     {"product_id":"20000000-0000-4000-8000-000000000002","tier":"wholesale","old_price":0,"new_price":30,"rule_id":null}
   ]'::jsonb;
 BEGIN
+  SELECT p.proargnames[1:4]
+    INTO _argument_names
+  FROM pg_proc p
+  WHERE p.oid = 'public.apply_pricing_batch(uuid,jsonb,text,text)'::regprocedure;
+
+  IF _argument_names IS DISTINCT FROM ARRAY['_batch_id', '_rows', '_source', '_reason']::text[] THEN
+    RAISE EXCEPTION 'apply_pricing_batch_postgrest_argument_names_invalid: %', _argument_names;
+  END IF;
+
   SELECT r.applied, r.replayed
     INTO _applied, _replayed
   FROM public.apply_pricing_batch(
