@@ -137,6 +137,24 @@ export function classifyAppError(
 
   if (!online) return result("offline", MESSAGES.offline, true);
 
+  // رسائل التطبيق المعلّمة صراحةً بأنها آمنة تتقدم على تحليل نص الخطأ التقني.
+  const safe = record.userMessage;
+  const withReference = (message: string) =>
+    /مرجع الدعم\s*[:：]/.test(message)
+      ? message
+      : `${message} — مرجع الدعم: ${referenceId}`;
+  if (typeof safe === "string" && safe.trim()) {
+    return result("unknown", withReference(safe.trim()), false);
+  }
+  if (typeof safe === "function") {
+    try {
+      const value = String((safe as () => unknown)());
+      if (value.trim()) return result("unknown", withReference(value.trim()), false);
+    } catch {
+      // نعود إلى التصنيف التقني الآمن.
+    }
+  }
+
   if (
     code === "maintenance" ||
     rawMessage.includes("maintenance mode") ||
@@ -243,24 +261,6 @@ export function classifyAppError(
       context.validationMessage || "البيانات المدخلة غير صالحة — راجع الحقول المطلوبة",
       false,
     );
-  }
-
-  // رسائل التطبيق المعلّمة صراحةً بأنها آمنة للعرض.
-  const safe = record.userMessage;
-  const withReference = (message: string) =>
-    /مرجع الدعم\s*[:：]/.test(message)
-      ? message
-      : `${message} — مرجع الدعم: ${referenceId}`;
-  if (typeof safe === "string" && safe.trim()) {
-    return result("unknown", withReference(safe.trim()), false);
-  }
-  if (typeof safe === "function") {
-    try {
-      const value = String((safe as () => unknown)());
-      if (value.trim()) return result("unknown", withReference(value.trim()), false);
-    } catch {
-      // نعود إلى الرسالة الآمنة العامة.
-    }
   }
 
   return result(
