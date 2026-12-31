@@ -1035,3 +1035,41 @@ No Production deployment, PR merge, production database write, invented price/st
 - Supabase organization plan is Free. Supabase branch quote returned **USD 0.01344/hour** for a database branch. No branch was created and no charge was incurred because the user's budget is zero.
 - Disposable PostgreSQL 17 GitHub Actions remains the only verified no-cost database test route currently available. It has already passed the atomic pricing migration and transaction cases on the exact source SHA `f23c939dbaea8286bdd25b4fdc95543538aad0e9`; it does not provide a production database backup or prove restoration of the live dataset.
 - Do not create a Supabase branch or enable any paid recovery add-on under the zero-budget policy. Retain the production migration gate until the encrypted backup + independent restore evidence is available through the existing manual Recovery Drill workflow.
+
+
+---
+
+## 2027-01-01 — Manual Excel price-import readiness checkpoint
+
+### Database / Supabase runtime
+- Project: `imrxuwvmgnzbavpdwaty`, PostgreSQL 17.12, ACTIVE_HEALTHY.
+- Applied the repository pricing migrations through Supabase:
+  - `apply_pricing_batch_atomically`
+  - `import_prices_atomically_and_enforce_price_permissions`
+- Confirmed `public.apply_pricing_batch(uuid,jsonb,text,text)` exists.
+- Confirmed `public.pricing_apply_batches` exists with RLS enabled and no direct grants to `PUBLIC`, `anon`, or `authenticated`.
+- Execute grants: `authenticated` can invoke the guarded pricing RPC; `anon` cannot invoke it. `anon` cannot invoke `import_upsert_chunk`; authenticated calls are protected in the SECURITY DEFINER body by `can_run_import`, and the `product_prices` table path additionally checks `can_edit_prices`.
+- Current admin profile was read-checked: `can_edit_prices=true`, `pricing.apply=true`, `datacenter.view=true`.
+- The price-import batch function enforces organization ownership, positive finite prices, price locks, stale preview checks where supplied, row/tier de-duplication, idempotency, and price-change/audit records.
+- Existing business state after migration: 537 products, 12 stored price rows, 0 price-change-log rows, and 0 committed pricing batches. No actual product price, stock, order, or customer record was changed by this task.
+
+### Pre-change recovery record
+- Before the schema change, saved the exact current `import_upsert_chunk` definition and JSON snapshots of `product_prices`, `pricing_rules`, and `price_change_log` in the existing RLS-protected `security_hardening_backups` table under phase `pricing_import_20270101_preflight`.
+- This is a targeted in-database rollback record, **not** a full offsite database dump or a tested full restore. The Free plan has no scheduled logical backups; do not represent full backup/recovery as complete.
+- The remote migration ledger currently shows duplicate version records for `apply_pricing_batch_atomically` and `import_prices_atomically_and_enforce_price_permissions`. The resulting schema/function state was checked; no manual edits were made to Supabase's migration-history tables. Reconcile migration history with the repository before the next CLI migration deployment.
+
+### Verification evidence
+- Transaction-only RPC smoke test on the live project (rolled back after assertions):
+  - First apply returned `applied=1, replayed=false`.
+  - Repeating the identical batch returned `applied=1, replayed=true`.
+  - Transaction rollback preserved the original 12 price rows and left price-change log / committed-batch counts at zero.
+- GitHub PostgreSQL 17 workflow run `53051010656`, exact source SHA `494169c671880ff4aa9fdefc1e4e2451f2d25b7e`: **SUCCESS**. Covered disposable PG17 migrations, import cancellation/tenant boundary, customer base-price fallback, tenant-scoped device/profile routines, and atomic pricing batch idempotency/outbox rollback.
+- GitHub CI run `53051010672`, same exact SHA: **NOT FULLY GREEN**. Configuration/independence, recovery/admin contracts, TypeScript, unit/integration tests, focused lint, and Vite/Nitro build passed. Repository-wide lint failed with 8,225 findings (8,196 errors / 29 warnings); this inherited backlog remains open and is not counted as a pass.
+- Supabase Security Issues still reports leaked-password protection disabled and 46 authenticated-executable SECURITY DEFINER findings. Do not blanket-revoke these functions; review each function's internal authorization before changing grants.
+
+### Excel import behavior and deployment gate
+- The current branch contains the MappingReview fix: the three price fields are visible; a generic source header such as `السعر` maps to `price_wholesale_wholesale` (السعر الأساسي), and only explicitly named tier columns map to wholesale/retail.
+- The unified import service persists mapped prices through `apply_pricing_batch` and verifies stored values after apply. Existing manual price editing was not changed.
+- No user-supplied sale-price workbook has been committed/imported in this task. The user remains the operator who chooses the Excel file and presses اعتماد الاستيراد.
+- The last existing Vercel preview, deployment `dpl_H8Te98zNoMVTa73efLGP6UhaCMrF`, is built from old SHA `97a2d8da85c13344ab2abe16d44d9ca1dbdd39a8`; it is stale relative to this branch and must not be presented as the current build.
+- PR #2 remains open against `main`; no merge or production deployment was performed. A fresh preview must be checked against the current branch SHA before the user is directed to test the new flow.
