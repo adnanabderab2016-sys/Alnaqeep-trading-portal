@@ -759,3 +759,41 @@ No Production deployment, PR merge, production database write, invented price/st
 - No authenticated browser E2E, tenant A/B acceptance, recovery drill, commercial backup restore, trusted stock import, price import, or category creation has been completed.
 - Google Safe Browsing report is submitted / review pending; no clearance is asserted.
 - PR #9 remains OPEN and unmerged; no `main` update, Vercel release, production promotion, paid upgrade, custom-domain change, or live integration occurred.
+
+
+---
+
+## 2026-12-31 — Final continuation: stock-safe shop, strict category gate and exact CI
+
+### Current code head and changes
+- Last fully checked application source SHA: `c77253be247dbbb2140dee250873056311be251f`.
+- Changes after the prior checkpoint:
+  - Explicit category names in product import now run through the tenant-scoped `categories` upsert with `strict: true`, and `assertImportJobFullyWritten` verifies all expected rows before product writes continue. Partial/failed category upsert cannot silently flow into product insert.
+  - Shop pending quantity flush waits until the catalogue is loaded and re-resolves each queued item from current product state instead of trusting localStorage snapshots.
+  - Pending items are discarded rather than added if the current product is missing, customer-hidden, stock-unknown or out of stock.
+  - Product cards use the same `is_customer_visible IS TRUE`, known-stock and positive-stock gate as the server order RPC. Price resolution remains server-side and respects customer-tier RLS.
+  - Regression test added for customer-hidden product rejection; existing tests cover unknown stock, confirmed zero stock and allowed known stock.
+
+### Exact validation at SHA `c77253b...`
+- App CI run [#52870853176](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52870853176), job `163675674094`: **FAIL** only at repository-wide lint; all other steps:
+  - Configuration / independence: PASS
+  - Recovery / admin runtime contracts: PASS
+  - TypeScript: PASS
+  - Unit and integration tests: PASS
+  - Focused lint for safety modules: PASS
+  - Vite / Nitro build: PASS
+- Repository-wide lint result: **8,246 findings (8,217 errors, 29 warnings)**. The expanded focused lint passes; no rule was disabled and no repository-wide lint gate was removed.
+- PostgreSQL 17 run [#52870853127](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/52870853127), job `163675673800`: **SUCCESS**. Disposable PG17 fixture applied migrations and passed import/cancellation race, zero-write and tenant checks, base-price customer order fallback/tier override, and tenant-scoped device/profile/health RPC tests.
+
+### Read-only live business-data state
+- 537 active customer-visible products; all `stock_known=false`.
+- 24 numeric SKU main groups derived from the first three digits (such as prefix `101`).
+- 0 categories, 0 `product_prices` rows, 0 orders, 1 profile and 0 active import locks.
+- Existing numeric `stock` values remain untrusted until a real stock import marks them known. No stock, price or category rows were fabricated or written.
+
+### Release state and remaining blockers
+- PR #9 remains OPEN / NOT MERGED against `security/supabase-definer-execution`. No `main` merge or promotion performed.
+- Production database was not changed. Tenant RPC hardening migration `20261231010000_harden_tenant_scoped_device_and_health_rpcs.sql` remains unapplied; live definitions of `unbind_user_device`, `heal_missing_profiles`, and `system_health_check` remain the older versions.
+- No live inventory/price/category import, authenticated browser E2E, tenant A/B browser acceptance, backup restore drill, or Safe Browsing clearance has been completed. Google report remains submitted / review pending.
+- No Vercel deployment/build quota used, no paid service, no custom domain change.
+- Next safe steps: remediate repository-wide lint debt without disabling rules; obtain/restore real commercial stock and base-price source files under controlled approval; stage and verify imports on an isolated database; schedule separately authorized production migration/restore, browser acceptance, and final release.
