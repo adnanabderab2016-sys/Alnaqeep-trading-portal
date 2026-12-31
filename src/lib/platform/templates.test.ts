@@ -48,7 +48,13 @@ describe("semantic import template detection", () => {
   });
 
   it("keeps stock workbooks out of the price-only template", () => {
-    const detected = detectTemplate(BUILTIN_TEMPLATES, ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"]);
+    const detected = detectTemplate(BUILTIN_TEMPLATES, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "الوحدة",
+      "الرصيد",
+      "السعر",
+    ]);
     expect(detected?.template.key).toBe("onyx.stock");
   });
 

@@ -331,6 +331,8 @@ function ImportTab() {
     : undefined;
   const stockPreviewBlocked = !!sandbox && isStockBalanceTemplate(sandbox.template)
     && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
+  const pricePreviewBlocked = !!sandbox && isPriceOnlyTemplate(sandbox.template)
+    && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -516,6 +518,11 @@ function ImportTab() {
                   قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. المعاينة غير مكتملة أو تتضمن أصنافًا جديدة؛ أعد اختيار قالب الأصناف أو صحّح أرقام الأصناف قبل الاعتماد.
                 </div>
               )}
+              {pricePreviewBlocked && (
+                <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  لا يمكن اعتماد ملف الأسعار: يوجد رقم صنف غير مطابق لمنتج موجود أو تعذرت مقارنة الكتالوج. هذا القالب لا ينشئ أصنافًا؛ صحّح أرقام الأصناف ثم أعد المعاينة.
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
                   disabled={busy || !categoryPlanReady}
@@ -525,7 +532,7 @@ function ImportTab() {
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !canProceedWithImport(sandbox, humanApproved) || !categoryPlanReady || stockPreviewBlocked}
+                  disabled={busy || !canProceedWithImport(sandbox, humanApproved) || !categoryPlanReady || stockPreviewBlocked || pricePreviewBlocked}
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >

@@ -35,9 +35,7 @@ export function isStockBalanceTemplate(
 }
 
 /** Price-only imports update existing product prices and never write catalogue or stock fields. */
-export function isPriceOnlyTemplate(
-  template: Pick<TemplateDef, "key" | "targetTable">,
-): boolean {
+export function isPriceOnlyTemplate(template: Pick<TemplateDef, "key" | "targetTable">): boolean {
   return template.targetTable === "products" && template.key.startsWith("products.prices");
 }
 
@@ -82,7 +80,8 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     key: "products.prices",
     version: 1,
     name: "استيراد أسعار الأصناف الحالية فقط",
-    description: "يحدّث أسعار البيع للأصناف الموجودة برقم الصنف فقط؛ لا ينشئ أصنافًا ولا يغيّر الاسم أو التصنيف أو المخزون.",
+    description:
+      "يحدّث أسعار البيع للأصناف الموجودة برقم الصنف فقط؛ لا ينشئ أصنافًا ولا يغيّر الاسم أو التصنيف أو المخزون.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -90,10 +89,43 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
     builtIn: true,
     duplicatePolicy: "update",
     columns: [
-      col("sku", "رقم الصنف", ["sku", "رقم الصنف", "كود الصنف", "رقم المادة", "item code", "item number", "product code"], { required: true }),
-      col("price_wholesale_wholesale", "السعر الأساسي — السعر المستورد", ["السعر", "سعر البيع", "السعر الأساسي", "السعر الاساسي", "سعر الأساس", "base price", "basic price", "price", "selling price", "sale price", "unit price", "sell_price_1"], { kind: "number" }),
-      col("price_wholesale", "سعر الجملة", ["سعر الجملة", "سعر الموزع", "wholesale price", "distributor price", "price2"], { kind: "number" }),
-      col("price_retail", "سعر التجزئة", ["سعر التجزئة", "سعر المستهلك", "retail price", "consumer price", "price3"], { kind: "number" }),
+      col(
+        "sku",
+        "رقم الصنف",
+        ["sku", "رقم الصنف", "كود الصنف", "رقم المادة", "item code", "item number", "product code"],
+        { required: true },
+      ),
+      col(
+        "price_wholesale_wholesale",
+        "السعر الأساسي — السعر المستورد",
+        [
+          "السعر",
+          "سعر البيع",
+          "السعر الأساسي",
+          "السعر الاساسي",
+          "سعر الأساس",
+          "base price",
+          "basic price",
+          "price",
+          "selling price",
+          "sale price",
+          "unit price",
+          "sell_price_1",
+        ],
+        { kind: "number" },
+      ),
+      col(
+        "price_wholesale",
+        "سعر الجملة",
+        ["سعر الجملة", "سعر الموزع", "wholesale price", "distributor price", "price2"],
+        { kind: "number" },
+      ),
+      col(
+        "price_retail",
+        "سعر التجزئة",
+        ["سعر التجزئة", "سعر المستهلك", "retail price", "consumer price", "price3"],
+        { kind: "number" },
+      ),
     ],
   },
   {
@@ -581,7 +613,10 @@ export function detectTemplate(
 
   // A price-only workbook takes the safer existing-products-only path.
   const pricesTemplate = templates.find(
-    (template) => template.key === "products.prices" && template.status === "active" && template.kind === "import",
+    (template) =>
+      template.key === "products.prices" &&
+      template.status === "active" &&
+      template.kind === "import",
   );
   if (pricesTemplate && isSemanticallyCompatibleImportTemplate(pricesTemplate, headers, learned)) {
     return {
