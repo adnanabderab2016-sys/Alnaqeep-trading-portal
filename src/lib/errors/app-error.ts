@@ -247,13 +247,17 @@ export function classifyAppError(
 
   // رسائل التطبيق المعلّمة صراحةً بأنها آمنة للعرض.
   const safe = record.userMessage;
+  const withReference = (message: string) =>
+    /مرجع الدعم\\s*[:：]/.test(message)
+      ? message
+      : `${message} — مرجع الدعم: ${referenceId}`;
   if (typeof safe === "string" && safe.trim()) {
-    return result("unknown", safe.trim(), false);
+    return result("unknown", withReference(safe.trim()), false);
   }
   if (typeof safe === "function") {
     try {
       const value = String((safe as () => unknown)());
-      if (value.trim()) return result("unknown", value.trim(), false);
+      if (value.trim()) return result("unknown", withReference(value.trim()), false);
     } catch {
       // نعود إلى الرسالة الآمنة العامة.
     }

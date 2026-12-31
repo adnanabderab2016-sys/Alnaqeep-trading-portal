@@ -40,7 +40,8 @@ import {
 
 import { runUnifiedExport } from "@/lib/platform/export.service";
 import { formatInt, formatDateTime } from "@/lib/format";
-import { userMessage } from "@/lib/errors/app-error";
+import { normalizeError, userMessage } from "@/lib/errors/app-error";
+import { logError } from "@/lib/error-logger";
 import { useDirtyGuard } from "@/lib/ux/exit-guard";
 import { JobProgressBar } from "@/components/import/JobProgressBar";
 import { createImportControl, type ImportPhase, type ImportProgress } from "@/lib/import-upsert";
@@ -282,7 +283,26 @@ function ImportTab() {
         reset();
       }
     } catch (e) {
-      toast.error(userMessage(e));
+      const failure = normalizeError(e, {
+        module: "admin.data-center.apply",
+        context: {
+          targetTable: sandbox.template.targetTable,
+          rowCount: sandbox.rows.length,
+        },
+      });
+      await logError({
+        level: "error",
+        source: "admin.data-center.apply",
+        message: failure.technical ?? failure.message,
+        meta: {
+          supportReferenceId: failure.request_id,
+          errorCode: failure.code,
+          errorKind: failure.context?.errorKind,
+          targetTable: sandbox.template.targetTable,
+          rowCount: sandbox.rows.length,
+        },
+      });
+      toast.error(failure.message);
     } finally {
       setBusy(false);
       setPaused(false);
