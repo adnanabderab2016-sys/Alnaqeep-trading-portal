@@ -97,6 +97,9 @@ describe("product price persistence guards", () => {
     expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }])).toThrow(
       /A-114 في صف الملف 2/,
     );
+    expect(() => buildProductPriceInputs([{ sku: "A-116", price_wholesale_wholesale: "-" }])).toThrow(
+      /«-».*A-116 في صف الملف 2/,
+    );
   });
 
   it("deduplicates identical SKU/tier prices and rejects conflicting duplicate values", () => {
