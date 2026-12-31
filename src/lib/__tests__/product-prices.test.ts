@@ -29,19 +29,21 @@ const prices: ProductPriceRow[] = [
 
 describe("product price persistence guards", () => {
   it("uses the canonical base price for absent wholesale and retail rows without persisting overrides", () => {
-    expect(resolveEffectiveTierPrices([
-      { tier: "wholesale_wholesale", price: 11400 },
-    ])).toEqual({
+    expect(
+      resolveEffectiveTierPrices([{ tier: "wholesale_wholesale", price: 11400 }]),
+    ).toEqual({
       prices: { wholesale_wholesale: 11400, wholesale: 11400, retail: 11400 },
       explicitPrices: { wholesale_wholesale: true, wholesale: false, retail: false },
     });
   });
 
   it("preserves explicit wholesale overrides while retail continues to inherit base", () => {
-    expect(resolveEffectiveTierPrices([
-      { tier: "wholesale_wholesale", price: 11400 },
-      { tier: "wholesale", price: 12000 },
-    ])).toEqual({
+    expect(
+      resolveEffectiveTierPrices([
+        { tier: "wholesale_wholesale", price: 11400 },
+        { tier: "wholesale", price: 12000 },
+      ]),
+    ).toEqual({
       prices: { wholesale_wholesale: 11400, wholesale: 12000, retail: 11400 },
       explicitPrices: { wholesale_wholesale: true, wholesale: true, retail: false },
     });

@@ -195,7 +195,9 @@ export function ProductsTab() {
           stockAmount >= 0;
         const tierPrices: Partial<Record<Tier, number>> = {};
         for (const tier of ALL_TIERS) {
-          const rawPrice = r[TIER_LABEL[tier]];
+          const rawPrice =
+            r[TIER_LABEL[tier]] ??
+            (tier === "wholesale_wholesale" ? r["السعر"] ?? r["price"] : undefined);
           if (rawPrice === undefined || rawPrice === null || rawPrice === "") continue;
           const price = Number(rawPrice);
           if (!Number.isFinite(price) || price <= 0) {

@@ -47,9 +47,10 @@ export function buildShopSkuGroups(
   return plan.nodes
     .filter((node) => node.level === "group")
     .map((node) => {
-      const savedRoot = existingCategories.find((category) =>
-        !category.parent_id &&
-        (category.sku_prefix === node.skuPrefix || category.sku_category_key === node.key)
+      const savedRoot = existingCategories.find(
+        (category) =>
+          !category.parent_id &&
+          (category.sku_prefix === node.skuPrefix || category.sku_category_key === node.key),
       );
       const inferredName =
         node.fallbackReason === "no_signal" && !node.existingId

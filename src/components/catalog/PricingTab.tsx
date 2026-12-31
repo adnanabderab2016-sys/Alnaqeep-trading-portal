@@ -190,7 +190,11 @@ export function PricingTab() {
         name: header.findIndex((value) => /name|الاسم|اسم/i.test(value)),
         sku: header.findIndex((value) => /sku|رقم الصنف|كود الصنف/i.test(value)),
         stock: header.findIndex((value) => /stock|المخزون|الكمية/i.test(value)),
-        ww: header.findIndex((value) => value === TIER_LABEL.wholesale_wholesale || /wholesale_wholesale|السعر الأساسي/i.test(value)),
+        ww: header.findIndex(
+          (value) =>
+            value === TIER_LABEL.wholesale_wholesale ||
+            /wholesale_wholesale|السعر الأساسي|^السعر$|^price$/i.test(value),
+        ),
         w: header.findIndex((value) => value === TIER_LABEL.wholesale || /^wholesale$/i.test(value)),
         r: header.findIndex((value) => value === TIER_LABEL.retail || /retail/i.test(value)),
       };
