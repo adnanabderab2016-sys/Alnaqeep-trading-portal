@@ -235,7 +235,6 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   const orderBlockReason = getShopOrderBlockReason({
     stock_known: p.stock_known,
     stock: p.stock,
-    sellPrice: price,
   });
   const canOrder = orderBlockReason === null;
 
@@ -351,7 +350,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
                 ? "المخزون غير مؤكد"
                 : p.stock <= 0
                   ? "غير متوفر"
-                  : "السعر غير معتمد"
+                  : "إضافة للطلبية"
               : Number(qty) > 0
                 ? `اعتماد الكمية (${Number(qty)})`
                 : "إضافة للطلبية"}
