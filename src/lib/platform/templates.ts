@@ -191,13 +191,28 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col(
         "price_wholesale",
         "سعر الجملة",
-        ["سعر الجملة", "سعر الموزع", "wholesale price", "distributor price", "pricewholesale", "الجمله"],
+        [
+          "سعر الجملة",
+          "سعر الموزع",
+          "wholesale price",
+          "distributor price",
+          "pricewholesale",
+          "الجمله",
+        ],
         { kind: "number" },
       ),
       col(
         "price_retail",
         "سعر التجزئة",
-        ["سعر التجزئة", "سعر المستهلك", "retail price", "consumer price", "priceretail", "التجزئه", "قطاعي"],
+        [
+          "سعر التجزئة",
+          "سعر المستهلك",
+          "retail price",
+          "consumer price",
+          "priceretail",
+          "التجزئه",
+          "قطاعي",
+        ],
         { kind: "number" },
       ),
     ],
@@ -738,6 +753,7 @@ export function buildAutoTemplate(
     const template = compositeProductTemplate.template;
     const { map } = mapHeaders(template, headers, learned);
     const used = new Set(Object.values(map));
+    const requiredFields = new Set<string>(COMPOSITE_PRODUCT_REQUIRED_FIELDS);
     return {
       ...template,
       key: "products.master.auto",
@@ -746,9 +762,8 @@ export function buildAutoTemplate(
       columns: template.columns.map((column) => ({
         ...column,
         required:
-          COMPOSITE_PRODUCT_REQUIRED_FIELDS.includes(
-            column.field as (typeof COMPOSITE_PRODUCT_REQUIRED_FIELDS)[number],
-          ) || (!!column.required && used.has(column.field)),
+          requiredFields.has(column.field) ||
+          (!!column.required && used.has(column.field)),
       })),
     };
   }
