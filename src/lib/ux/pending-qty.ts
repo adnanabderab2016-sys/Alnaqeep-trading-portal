@@ -18,6 +18,7 @@ export interface PendingItem {
   price: number;
   image: string | null;
   unit: string;
+  maxQuantity?: number;
 }
 
 export interface PendingEntry {
