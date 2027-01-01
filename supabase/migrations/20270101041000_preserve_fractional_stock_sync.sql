@@ -635,8 +635,6 @@ END;
 $function$;
 
 
-COMMIT;
-
 -- Import writes must fail closed while products.stock is still an integer column.
 -- The stock importer calls this RPC before writing any fractional balance.
 CREATE OR REPLACE FUNCTION public.assert_fractional_product_stock_schema()
@@ -674,3 +672,5 @@ REVOKE ALL ON FUNCTION public.assert_fractional_product_stock_schema() FROM PUBL
 GRANT EXECUTE ON FUNCTION public.assert_fractional_product_stock_schema() TO authenticated;
 COMMENT ON FUNCTION public.assert_fractional_product_stock_schema()
 IS 'Admin-only capability check: true only when products.stock preserves at least three decimal places.';
+
+COMMIT;
