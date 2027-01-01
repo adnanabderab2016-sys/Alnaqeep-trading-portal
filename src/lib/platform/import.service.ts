@@ -375,6 +375,8 @@ export interface ApplyResult {
   /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
   publishedProducts?: number;
   pricingRowsWritten?: number;
+  /** Number of validated price rows in a dry run; no writes were performed. */
+  pricingRowsPlanned?: number;
   /** خلايا السعر الصفري المستبعدة دون تغيير الأسعار المخزنة. */
   pricingRowsSkipped?: number;
   /** Alternative package-unit rows ignored after matching the catalog's saved unit. */
@@ -680,6 +682,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stockKnownProducts: 0,
         publishedProducts: 0,
         pricingRowsWritten: 0,
+        pricingRowsPlanned: priceRows.length,
         pricingRowsSkipped: zeroPriceCells.length,
         pricingUnitRowsSkipped: unitVariantRowsSkipped,
         pricingBatchIds: [],
@@ -798,6 +801,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stockKnownProducts: 0,
         publishedProducts: 0,
         pricingRowsWritten: batchResult.applied,
+        pricingRowsPlanned: priceRows.length,
         pricingRowsSkipped: zeroPriceCells.length,
         pricingUnitRowsSkipped: unitVariantRowsSkipped,
         pricingBatchIds: [batchId],
