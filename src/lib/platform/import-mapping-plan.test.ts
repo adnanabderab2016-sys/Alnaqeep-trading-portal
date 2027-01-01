@@ -75,7 +75,7 @@ describe("automatic multi-unit price-only selection", () => {
     sheets: ["ورقة1"],
     headers: ["رقم الصنف", "الوحدة", "السعر"],
     rows,
-    kind: "xlsx" as const,
+    kind: "sheet" as const,
     notes: [],
     hash: "test-hash",
   });
