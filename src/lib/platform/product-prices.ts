@@ -285,7 +285,7 @@ export function assertImportJobFullyWritten(
   if (!complete) {
     const job = result.jobId ? ` (رقم المهمة: ${result.jobId})` : "";
     throw new Error(
-      `${context}: لم يكتمل حفظ الأسعار؛ كُتب ${result.written} من ${expectedWrites} صف، وفشل ${result.failed} صف.${job}`,
+      `${context}: لم يكتمل الحفظ؛ كُتب ${result.written} من ${expectedWrites} صف، وفشل ${result.failed} صف.${job}`,
     );
   }
 }

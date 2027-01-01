@@ -14,6 +14,11 @@ export interface ExistingStockImportCheck {
   unknownSkus: string[];
 }
 
+export interface ExistingProductImportFlags {
+  is_active: boolean;
+  is_customer_visible: boolean;
+}
+
 /** يشترط SKU معروفًا وكمية صريحة غير سالبة لكل صف في ملف الأرصدة. */
 export function validateExistingStockImport(
   rows: readonly ProductImportRow[],
@@ -72,7 +77,7 @@ function hasValidBasePrice(row: ProductImportRow): boolean {
  */
 export function stageUnsafeNewProducts(
   rows: readonly ProductImportRow[],
-  existingSkus: ReadonlySet<string>,
+  existingProducts: ReadonlyMap<string, ExistingProductImportFlags>,
 ): ProductImportSafetyResult {
   const stagedSkus: string[] = [];
   const readyToPublishSkus: string[] = [];
@@ -80,17 +85,19 @@ export function stageUnsafeNewProducts(
 
   const result = rows.map((row) => {
     const sku = String(row.sku ?? "").trim();
-    const isExisting = sku.length > 0 && existingSkus.has(sku);
+    const existingFlags = sku ? existingProducts.get(sku) : undefined;
+    const isExisting = !!existingFlags;
     const stockKnown = hasKnownStock(row);
     if (stockKnown) stockKnownCount += 1;
 
     const withStockKnowledge: ProductImportRow = {
       ...row,
-      // Explicit nulls keep the JSON record shape stable for mixed existing/new
-      // rows while COALESCE preserves the stored value for existing products.
+      // Preserve the current publication flags for existing products using
+      // actual database booleans. Explicit NULL fails PostgreSQL NOT NULL
+      // constraints before ON CONFLICT can apply COALESCE.
       stock_known: stockKnown ? true : isExisting ? null : false,
-      is_active: isExisting ? (row.is_active ?? null) : false,
-      is_customer_visible: isExisting ? (row.is_customer_visible ?? null) : false,
+      is_active: row.is_active ?? existingFlags?.is_active ?? false,
+      is_customer_visible: row.is_customer_visible ?? existingFlags?.is_customer_visible ?? false,
     };
 
     // Never hide or deactivate an existing product because the import omitted

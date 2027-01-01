@@ -352,7 +352,6 @@ const ROW_ISOLATION_ERROR_CODES = new Set([
   "22003", // numeric_value_out_of_range
   "22007", // invalid_datetime_format
   "22008", // datetime_field_overflow
-  "23502", // not_null_violation
   "23503", // foreign_key_violation
   "23505", // unique_violation
   "23514", // check_violation
@@ -654,7 +653,8 @@ export async function runImportJob<T extends Record<string, any>>(
       }
     }
 
-    const status = failed === 0 ? "completed" : strict ? "failed" : "completed";
+    const status: ImportJobResult["status"] =
+      failed === 0 && rejected.length === 0 ? "completed" : "failed";
     if (jobId) {
       await client.rpc("import_job_finalize", {
         _job: jobId, _status: status,

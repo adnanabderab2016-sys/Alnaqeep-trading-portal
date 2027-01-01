@@ -316,6 +316,8 @@ function ImportTab() {
         },
       });
       toast.error(failure.message);
+      setProgress(null);
+      setPhase("read");
     } finally {
       setBusy(false);
       setPaused(false);

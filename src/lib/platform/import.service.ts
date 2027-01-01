@@ -14,7 +14,7 @@ import { readAnyFile, type ReaderKind } from "./readers";
 import { loadLearnedMappings } from "./mapping-memory";
 import { loadCustomSynonyms, matchHeaders, officialLabel, type HeaderMatch } from "./fields";
 import { supabase } from "@/integrations/supabase/client";
-import { IMPORT_KEYS, runImportJob, type ImportProgress, type ImportControl } from "@/lib/import-upsert";
+import { IMPORT_KEYS, runImportJob, type ImportJobResult, type ImportProgress, type ImportControl } from "@/lib/import-upsert";
 import { looseMatchKey, normalizeMatchKey } from "./match-key";
 import {
   assertWriteAllowed,
@@ -665,13 +665,16 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     const skuValues = Array.from(
       new Set(rowsToWrite.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
     );
-    const existingSkus = new Set<string>();
+    const existingProducts = new Map<
+      string,
+      { is_active: boolean; is_customer_visible: boolean }
+    >();
     const lookupBatchSize = 100;
     for (let offset = 0; offset < skuValues.length; offset += lookupBatchSize) {
       const batch = skuValues.slice(offset, offset + lookupBatchSize);
       const { data: existingRows, error: lookupError } = await supabase
         .from("products")
-        .select("sku")
+        .select("sku,is_active,is_customer_visible")
         .in("sku", batch)
         .is("deleted_at", null);
       if (lookupError) {
@@ -681,9 +684,23 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         );
       }
       for (const product of existingRows ?? []) {
-        if (product.sku) existingSkus.add(String(product.sku).trim());
+        if (!product.sku) continue;
+        if (
+          typeof product.is_active !== "boolean" ||
+          typeof product.is_customer_visible !== "boolean"
+        ) {
+          throw new ImportPlatformError(
+            "product_catalog_flags_invalid",
+            `تعذر قراءة حالة النشر الحالية للصنف ${product.sku}؛ أوقفنا الاستيراد دون كتابة.`,
+          );
+        }
+        existingProducts.set(String(product.sku).trim(), {
+          is_active: product.is_active,
+          is_customer_visible: product.is_customer_visible,
+        });
       }
     }
+    const existingSkus = new Set(existingProducts.keys());
 
     if (isStockBalanceTemplate(sandbox.template)) {
       const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
@@ -701,7 +718,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
     }
 
-    const safety = stageUnsafeNewProducts(rowsToWrite, existingSkus);
+    const safety = stageUnsafeNewProducts(rowsToWrite, existingProducts);
     rowsToWrite = safety.rows as Record<string, any>[];
     stagedProductCount = safety.stagedSkus.length;
     stockKnownProductCount = safety.stockKnownCount;
@@ -974,7 +991,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
   for (let attempt = 0; attempt <= lf.retryAttempts; attempt++) {
     try {
-      const res = await runImportJob({
+      let res: ImportJobResult;
+      try {
+        res = await runImportJob({
         client: supabase,
         table: targetTable,
         rows: rowsToWrite,
@@ -985,14 +1004,36 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           notes ??
           `مركز البيانات الموحّد — قالب ${sandbox.template.name} v${sandbox.template.version} (${parsed.fileName})`,
         chunkSize: customerWriter ? Math.min(lf.chunkSize, 50) : lf.chunkSize,
+        strict: isProducts && !isPriceOnlyTemplate(sandbox.template),
         dryRun: !!dryRun,
         signal,
         control,
         retryOffsets,
         onProgress,
         writer: customerWriter,
-      });
+        });
+      } catch (error) {
+        if (isProducts && !isPriceOnlyTemplate(sandbox.template) && !dryRun) {
+          throw new ImportPlatformError(
+            "product_write_failed",
+            `تعذر حفظ دفعة الأصناف والمخزون؛ لم نبدأ حفظ الأسعار. ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        throw error;
+      }
 
+      // A mixed catalog/stock/price import must prove every product row was
+      // persisted before the separate atomic pricing batch is allowed to run.
+      if (isProducts && !isPriceOnlyTemplate(sandbox.template) && !dryRun) {
+        try {
+          assertImportJobFullyWritten(res, rowsToWrite.length, "حفظ الأصناف والمخزون");
+        } catch (error) {
+          throw new ImportPlatformError(
+            "product_rows_not_fully_written",
+            error instanceof Error ? error.message : "لم يتم تأكيد حفظ جميع الأصناف؛ أوقفنا اعتماد الأسعار.",
+          );
+        }
+      }
 
       // Persist only the tier explicitly selected in the mapping screen.
       // A generic "السعر" column is never copied into every customer tier.

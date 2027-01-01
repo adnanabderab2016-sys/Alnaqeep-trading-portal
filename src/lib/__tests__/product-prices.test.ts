@@ -203,7 +203,17 @@ describe("product price persistence guards", () => {
         3,
         "حفظ الأسعار",
       ),
-    ).toThrow(/لم يكتمل حفظ الأسعار/);
+    ).toThrow(/لم يكتمل الحفظ/);
+  });
+
+  it("rejects a failed import job before downstream price writes", () => {
+    expect(() =>
+      assertImportJobFullyWritten(
+        { ...baseResult, written: 0, inserted: 0, failed: 366, status: "failed" },
+        366,
+        "حفظ الأصناف والمخزون",
+      ),
+    ).toThrow(/لم يكتمل الحفظ/);
   });
 
   it("rejects partial writes even when the import job status says completed", () => {
