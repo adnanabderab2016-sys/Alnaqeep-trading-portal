@@ -11,6 +11,12 @@ VALUES (
 )
 ON CONFLICT (id) DO UPDATE SET organization_id = EXCLUDED.organization_id;
 
+-- The atomic pricing RPC now verifies the caller's own role; seed the test
+-- actor as an administrator instead of bypassing the real authorization path.
+INSERT INTO public.user_roles(user_id, role)
+VALUES ('11111111-1111-4111-8111-111111111111', 'admin')
+ON CONFLICT (user_id, role) DO NOTHING;
+
 INSERT INTO public.products(id, sku, name, organization_id)
 VALUES
   ('10000000-0000-4000-8000-000000000001', 'PRICE-001', 'Base price item', 'default'),
