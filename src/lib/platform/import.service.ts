@@ -404,6 +404,12 @@ export interface ApplyResult {
   stagedProducts?: number;
   /** أصناف احتوت على رصيد مخزون صريح في الملف. */
   stockKnownProducts?: number;
+  /** Exact-unit stock rows planned by the import; alternate package rows never summed. */
+  stockRowsPlanned?: number;
+  stockUnitRowsSkipped?: number;
+  stockFractionalRows?: number;
+  stockOrderableProducts?: number;
+  stockBelowOneUnitProducts?: number;
   /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
   publishedProducts?: number;
   pricingRowsWritten?: number;
