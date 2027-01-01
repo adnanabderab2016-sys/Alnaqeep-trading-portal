@@ -70,6 +70,31 @@ jobs:
             bunx prettier --write --ignore-unknown -- "${files[@]}"
           fi
 
+          set +e
+          bunx eslint . --format json --output-file "$RUNNER_TEMP/eslint-mid.json"
+          lint_status=$?
+          set -e
+          if [ "$lint_status" -gt 1 ]; then
+            echo "ESLint failed while collecting residual formatting findings (exit $lint_status)." >&2
+            exit "$lint_status"
+          fi
+
+          node --input-type=module - "$RUNNER_TEMP/eslint-mid.json" > "$RUNNER_TEMP/prettier-residual-files.nul" <<'NODE'
+          import { readFileSync } from "node:fs";
+          const results = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const files = [...new Set(results
+            .filter((result) => result.messages.some((message) => message.ruleId === "prettier/prettier"))
+            .map((result) => result.filePath))].sort();
+          process.stderr.write(`Files requiring ESLint layout fix: ${files.length}\n`);
+          for (const file of files) process.stdout.write(file + "\0");
+          NODE
+
+          mapfile -d '' -t residual_files < "$RUNNER_TEMP/prettier-residual-files.nul"
+          if [ "${#residual_files[@]}" -gt 0 ]; then
+            # Apply only ESLint's layout fixes on the remaining Prettier findings.
+            bunx eslint --fix --fix-type layout -- "${residual_files[@]}"
+          fi
+
       - name: Verify configuration and recovery contracts
         run: |
           bun run verify:config
