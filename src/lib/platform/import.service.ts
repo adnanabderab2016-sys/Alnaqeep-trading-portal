@@ -1048,11 +1048,13 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
 
       // Stock-only update: do not overwrite product names, units, visibility or activation flags.
-      rowsToWrite = selection.rows.map((row) => ({
-        sku: row.sku,
-        stock: row.stock,
-        stock_known: true,
-      }));
+      rowsToWrite = canonicalizeRows(
+        selection.rows.map((row) => ({
+          sku: row.sku,
+          stock: row.stock,
+          stock_known: true,
+        })),
+      );
     } else {
       const safety = stageUnsafeNewProducts(rowsToWrite, existingProducts);
       rowsToWrite = safety.rows as Record<string, any>[];
