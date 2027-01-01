@@ -51,7 +51,7 @@ export function filterVisible<
     // number is not orderable, and fractional balances below one full sales unit
     // cannot be selected because order quantities are integer units.
     const stock = Number(product.stock ?? 0);
-    if (product.stock_known !== true || !Number.isFinite(stock) || Math.floor(stock + 0.000001) < 1) {
+    if (product.stock_known !== true || !Number.isFinite(stock) || Math.floor(stock) < 1) {
       return false;
     }
     // Public catalog visibility is mandatory, not an optional administrator whitelist.
