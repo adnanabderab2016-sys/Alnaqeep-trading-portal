@@ -198,7 +198,7 @@ export function buildProductPriceImportPlan(
           : Number.NaN;
       if (!Number.isFinite(price) || price < 0) {
         const rawPreview = String(raw)
-          .replace(/[\\r\\n\\t]+/g, " ")
+          .replace(/[\r\n\t]+/g, " ")
           .slice(0, 48);
         throw new Error(
           `قيمة ${source.label} «${rawPreview}» للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب ألا تكون سالبة وبحد أقصى منزلتين عشريتين.`,
