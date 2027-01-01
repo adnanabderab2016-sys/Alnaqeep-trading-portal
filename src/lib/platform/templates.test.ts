@@ -48,13 +48,7 @@ describe("semantic import template detection", () => {
   });
 
   it("routes mixed catalog, stock and generic-price workbooks through product import", () => {
-    const headers = [
-      "رقم الصنف",
-      "اسم الصنف",
-      "الوحدة",
-      "الكمية\nالمتوفرة",
-      "السعر",
-    ];
+    const headers = ["رقم الصنف", "اسم الصنف", "الوحدة", "الكمية\nالمتوفرة", "السعر"];
     const detected = detectTemplate(BUILTIN_TEMPLATES, headers);
     const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, headers);
 
