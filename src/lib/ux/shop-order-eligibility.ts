@@ -8,7 +8,7 @@ export interface ShopOrderEligibilityInput {
 export function getMaxOrderableQuantity(stock: number | string | null | undefined): number {
   const value = Number(stock);
   if (!Number.isFinite(value) || value <= 0) return 0;
-  return Math.max(0, Math.floor(value + 0.000001));
+  return Math.max(0, Math.floor(value));
 }
 
 /** Only verified stock that can cover at least one full sale unit is orderable. */
