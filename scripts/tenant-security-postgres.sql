@@ -65,29 +65,29 @@ AS $$
   )
 $$;
 
-CREATE OR REPLACE FUNCTION public.is_system_admin(_uid uuid)
+CREATE OR REPLACE FUNCTION public.is_system_admin(_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $$
+AS $
   SELECT EXISTS (
     SELECT 1 FROM public.user_roles
-    WHERE user_id = _uid AND role = 'system_admin'
+    WHERE user_id = _user_id AND role = 'system_admin'
   )
-$$;
+$;
 
-CREATE OR REPLACE FUNCTION public.is_staff(_uid uuid)
+CREATE OR REPLACE FUNCTION public.is_staff(_user_id uuid)
 RETURNS boolean
 LANGUAGE sql STABLE
-AS $$
+AS $
   SELECT EXISTS (
     SELECT 1 FROM public.user_roles
-    WHERE user_id = _uid
+    WHERE user_id = _user_id
       AND role IN (
         'admin', 'system_admin', 'manager',
         'warehouse', 'accountant', 'customer_manager'
       )
   )
-$$;
+$;
 
 CREATE OR REPLACE FUNCTION public.fixture_auth_user_created()
 RETURNS trigger
