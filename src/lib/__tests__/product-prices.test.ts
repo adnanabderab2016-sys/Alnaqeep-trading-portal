@@ -122,9 +122,9 @@ describe("product price persistence guards", () => {
     expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: 125.678 }])).toThrow(
       /«125.678».*بحد أقصى منزلتين عشريتين/,
     );
-    expect(() =>
-      buildProductPriceInputs([{ sku: "A-114", price_retail: "۱۲۵٫۶۷۸" }]),
-    ).toThrow(/«۱۲۵٫۶۷۸».*بحد أقصى منزلتين عشريتين/);
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "۱۲۵٫۶۷۸" }])).toThrow(
+      /«۱۲۵٫۶۷۸».*بحد أقصى منزلتين عشريتين/,
+    );
     expect(buildProductPriceInputs([{ sku: "A-114", price_retail: 125.67 }])).toEqual([
       { sku: "A-114", tier: "retail", price: 125.67 },
     ]);
