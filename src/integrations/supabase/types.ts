@@ -3289,7 +3289,7 @@ export type Database = {
       claim_owner_bootstrap: { Args: never; Returns: string };
       admin_confirm_order: {
         Args: { _approved_items: Json; _order_id: string };
-        Returns: { order_code: string; order_id: string; total: number }[];
+        Returns: { order_code: string | null; order_id: string; total: number }[];
       };
       create_order: {
         Args: { _items: Json; _notes?: string };
