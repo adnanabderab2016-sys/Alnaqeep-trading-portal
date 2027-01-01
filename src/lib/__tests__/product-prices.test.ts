@@ -107,9 +107,7 @@ describe("product price persistence guards", () => {
       { sku: "A-115", price_wholesale_wholesale: 0 },
     ]);
 
-    expect(plan.inputs).toEqual([
-      { sku: "A-114", tier: "wholesale_wholesale", price: 12000 },
-    ]);
+    expect(plan.inputs).toEqual([{ sku: "A-114", tier: "wholesale_wholesale", price: 12000 }]);
     expect(plan.zeroPriceCells).toEqual([
       {
         sku: "A-115",
@@ -120,9 +118,9 @@ describe("product price persistence guards", () => {
         raw: "0",
       },
     ]);
-    expect(findZeroPriceImportCells([
-      { sku: "A-115", price_wholesale_wholesale: 0 },
-    ])).toHaveLength(1);
+    expect(findZeroPriceImportCells([{ sku: "A-115", price_wholesale_wholesale: 0 }])).toHaveLength(
+      1,
+    );
   });
 
   it("rejects negative, malformed and over-precision prices with the exact spreadsheet row", () => {
