@@ -504,10 +504,22 @@ BEGIN
   IF _uid IS NULL OR NOT public.is_admin_any(_uid) THEN RAISE EXCEPTION 'unauthorized' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.onyx_datasets d WHERE d.id=_dataset_id AND d.organization_id=_org)
   THEN RAISE EXCEPTION 'dataset_not_found' USING ERRCODE='P0002'; END IF;
+  -- A single missing quantity invalidates this stock reconciliation. Never sum
+  -- only the known warehouse rows or convert NULL into an apparent zero balance.
+  IF EXISTS (
+    SELECT 1
+    FROM public.onyx_dataset_rows r
+    WHERE r.dataset_id = _dataset_id
+      AND r.organization_id = _org
+      AND r.kind IN ('stock', 'products')
+      AND r.quantity IS NULL
+  ) THEN
+    RAISE EXCEPTION 'onyx_stock_quantity_missing' USING ERRCODE = '22023';
+  END IF;
   IF EXISTS (
     SELECT 1
     FROM (
-      SELECT NULLIF(TRIM(r.sku), '') AS sku, SUM(COALESCE(r.quantity, 0)) AS qty
+      SELECT NULLIF(TRIM(r.sku), '') AS sku, SUM(r.quantity) AS qty
       FROM public.onyx_dataset_rows r
       WHERE r.dataset_id = _dataset_id
         AND r.organization_id = _org
@@ -519,7 +531,7 @@ BEGIN
     RAISE EXCEPTION 'stock_quantity_precision_exceeds_3_decimals' USING ERRCODE = '22023';
   END IF;
   WITH src AS (
-    SELECT NULLIF(TRIM(r.sku),'') sku,SUM(COALESCE(r.quantity,0)) qty,MAX(COALESCE(r.price,r.cost,0)) unit_value
+    SELECT NULLIF(TRIM(r.sku),'') sku,SUM(r.quantity) qty,MAX(COALESCE(r.price,r.cost,0)) unit_value
     FROM public.onyx_dataset_rows r
     WHERE r.dataset_id=_dataset_id AND r.organization_id=_org AND r.kind IN('stock','products')
     GROUP BY 1
@@ -567,6 +579,18 @@ BEGIN
   IF _uid IS NULL OR NOT public.is_admin_any(_uid) THEN RAISE EXCEPTION 'unauthorized' USING ERRCODE='42501'; END IF;
   IF NOT EXISTS(SELECT 1 FROM public.onyx_datasets d WHERE d.id=_dataset_id AND d.organization_id=_org)
   THEN RAISE EXCEPTION 'dataset_not_found' USING ERRCODE='P0002'; END IF;
+  -- A single missing quantity invalidates this stock reconciliation. Never sum
+  -- only the known warehouse rows or convert NULL into an apparent zero balance.
+  IF EXISTS (
+    SELECT 1
+    FROM public.onyx_dataset_rows r
+    WHERE r.dataset_id = _dataset_id
+      AND r.organization_id = _org
+      AND r.kind IN ('stock', 'products')
+      AND r.quantity IS NULL
+  ) THEN
+    RAISE EXCEPTION 'onyx_stock_quantity_missing' USING ERRCODE = '22023';
+  END IF;
   _summary:=public.onyx_reconcile_preview(_dataset_id);
 
   WITH src AS (
@@ -583,12 +607,24 @@ BEGIN
     WHERE s.sku IS NOT NULL
   ),
   cnt AS(SELECT sku,count(*) n FROM cand GROUP BY sku)
-  SELECT COALESCE(jsonb_agg(jsonb_build_object('product_id',c.product_id,'sku',c.sku,'name',c.p_name,'old',c.p_stock,'new',c.qty::numeric(14,3))),'[]'::jsonb)
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'product_id', c.product_id,
+        'sku', c.sku,
+        'name', c.p_name,
+        'old', c.p_stock,
+        'old_stock_known', p.stock_known,
+        'new', c.qty::numeric(14,3)
+      )
+    ),
+    '[]'::jsonb
+  )
   INTO _changes FROM cand c JOIN cnt ON cnt.sku=c.sku WHERE cnt.n=1 AND c.qty::numeric(14,3) IS DISTINCT FROM c.p_stock;
 
   INSERT INTO public.stock_sync_snapshots(created_by,summary,changes,organization_id)
   VALUES(_uid,_summary,_changes,_org) RETURNING id INTO _snap;
-  UPDATE public.products p SET stock=(ch->>'new')::numeric(14,3),updated_at=now()
+  UPDATE public.products p SET stock=(ch->>'new')::numeric(14,3),stock_known=true,updated_at=now()
   FROM jsonb_array_elements(_changes) ch WHERE p.id=(ch->>'product_id')::uuid AND p.organization_id=_org;
   GET DIAGNOSTICS _updated=ROW_COUNT;
 
