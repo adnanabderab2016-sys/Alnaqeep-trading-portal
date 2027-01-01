@@ -1373,3 +1373,19 @@ No Production deployment, PR merge, production database write, invented price/st
 - Workbook remains blocked for stock/unit import: 436 rows / 366 unique SKUs / 70 multi-unit SKUs (62 with differing per-unit prices); 28 fractional stock values; 58 SKUs have no positive sale price; SKU `10301003` is zero-priced in the saved workbook. Live stock columns remain integer and `product_units` does not exist. Do not run the mixed workbook or apply stock migrations until end-to-end unit support and backup/restore approval exist.
 - Vercel: no deploy/build credits consumed. The existing project domain `alnaqeep-trading-portal.vercel.app` is verified on the project, but no active alias is assigned and project `live=false`; preserve it as the intended free URL and use only for the final release after approval gates. Never use `alamri.app`.
 - Next P1: reduce remaining lint debt without exemptions, and implement/test unit-aware catalog, price, cart/order, stock-sync and rollback contracts on disposable PostgreSQL 17. Next P2: prove backup/restore and tenant isolation, then review/apply migrations in order only after the approved recovery gate. P3 owns any merge to `main`, global handoff/matrix/status updates, and the final single Vercel deployment.
+
+---
+
+## Onyx fractional-stock reconciliation fix — 2027-01-01
+
+- PR #11 (formatting + exact-base lint regression gate) was merged into `fix/zero-price-import-exclusions` with merge commit `265586ff22275bf4c1a99d7d093cfb37eb2e210d`. PR #10 is now tested as a stacked integration against the resulting head; `main` remains unchanged.
+- Latest code changes before this checkpoint entry:
+  - `supabase/migrations/20270101041000_preserve_fractional_stock_sync.sql`: both Onyx preview and apply reject any missing stock quantity for the selected stock dataset (`onyx_stock_quantity_missing`); aggregate sums no longer coalesce NULL into zero; successful reconcile sets `products.stock_known=true`; snapshots store the previous `stock_known` flag and rollback restores it.
+  - `scripts/fractional-stock-postgres.sql`: added PostgreSQL 17 integration coverage for missing-quantity rejection/no write, a two-warehouse fractional total (1.25 + 0.50 = 1.75), apply/known marker, and rollback to the original 0.025 quantity and unknown marker.
+  - `scripts/import-rpc-postgres-fixture.sql`: the products fixture now includes the production `updated_at` column used by the reconciliation RPC.
+- Defects found by disposable PostgreSQL 17 tests and corrected:
+  1. Run `53089530087` on the earlier head failed because the snapshot query referenced `p.stock_known` outside its candidate query. The candidate now explicitly projects `p.stock_known AS p_stock_known`, and the snapshot reads `c.p_stock_known`.
+  2. Run `53089666076` on head `04783fc0c5d6b15c59071d37edc4ae262297e674` failed because the disposable products fixture lacked `updated_at`. The fixture schema was corrected; this was a test-schema mismatch, not a production schema change.
+- The final post-merge head `265586ff22275bf4c1a99d7d093cfb37eb2e210d` has new exact-head runs `53089805469` (PostgreSQL 17) and `53089805466` (Pull Request CI). Both were IN_PROGRESS at checkpoint time; do not report either as passing until completed.
+- No production Supabase migration, DML, import, Vercel build/deployment, live Onyx call, or change to `main` was performed.
+- Next: require both exact-head runs to pass, then merge PR #10 into `security/supabase-definer-execution`; retest the resulting PR #2 head before any main merge. Existing launch gates (real business-data restore, tenant A/B proof, backup/restore drill, browser/Safe Browsing acceptance, leaked-password protection and individual SECURITY DEFINER review) remain open.
