@@ -1210,3 +1210,29 @@ No Production deployment, PR merge, production database write, invented price/st
 - Latest PR head: `10025724f6286c9a88fa69c7c7c400bd699862a5`; PR #10 remains OPEN against `security/supabase-definer-execution`. Exact-head Pull Request CI run `53065186996` and PostgreSQL 17 run `53065186986` have started. At this checkpoint update both are IN_PROGRESS; do not attribute results from earlier SHAs to this head.
 - Earlier run on `3156eb9`: TypeScript **PASS**, Vite/Nitro build **PASS**, PostgreSQL 17 had passed database setup, import/cancel race, zero-write audit/lock/tenant checks, order base-price fallback, and tenant RPC checks before the final pricing/idempotency/outbox test completed. Unit suite had one stale assertion and focused lint had one Prettier finding; both have been corrected on the latest head. Repository-wide lint remains a blocking failure with legacy existing findings; it was never relaxed and the attempted workflow policy change was reverted.
 - No live import, price write, migration, Production change, Vercel build/deployment, main merge, or alias change.
+
+
+
+## Zero-price import fix — final preview verification — 2027-01-01
+
+### Exact application source
+- PR #10 head / application source SHA: `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`, base `security/supabase-definer-execution`; PR remains OPEN / NOT MERGED.
+- Zero sale-price cells are excluded from persisted price rows, existing prices are not cleared/replaced, positive price entries continue, and invalid/negative/over-precision values remain blockers. Preview warns about skipped zero cells and job/audit metadata records the exclusion counts.
+
+### Exact-SHA verification
+- Pull Request CI run [53065269094](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53065269094): configuration/independence PASS; recovery/admin contracts PASS; TypeScript PASS; unit/integration PASS; focused lint PASS; Vite/Nitro build PASS. Overall CI **FAIL** because repository-wide lint reported 8,241 problems (8,212 errors / 29 warnings).
+- Lint output includes 123 Prettier findings in `src/lib/platform/import.service.ts`, 9 in `src/lib/platform/preview.ts`, and 137 in `src/routes/admin.data-center.tsx`. The new price helper and price tests had zero findings in this run. Do not suppress or downgrade the repository-wide gate.
+- PostgreSQL 17 workflow [53065269092](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53065269092): **SUCCESS**. All disposable migration, cancellation race, zero-write/audit/lock/tenant, customer order price fallback/tier, tenant-scoped RPC, atomic pricing, idempotency and outbox rollback steps passed.
+
+### Vercel Preview — exact application SHA
+- Deployment `dpl_27zzowf9UoSrphK42TM6N4GPD7R7` is **READY**, target Preview, branch `fix/zero-price-import-exclusions`, exact source SHA `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`.
+- URL: https://alnaqeep-trading-portal-a8qhx00jg-aghbari-technologies1.vercel.app
+- Vercel authenticated fetch returned HTTP 200 for `/`, `/auth`, and `/admin/data-center`. The data-center page HTML loads the current admin/import/pricing bundles, including `admin.data-center` and `product-prices`.
+- A temporary shareable access URL was created/reused for user access; it expires 2027-01-02 00:19 UTC. The share token is intentionally not stored in Git or this checkpoint.
+- Preview only. No Production target, production alias change or domain promotion.
+
+### Merge / business-data gates
+- PR #10 has not been merged into the integration branch. PR #2 remains OPEN / NOT MERGED to `main`; P3 retains main merge and release ownership.
+- The repository-wide lint check remains failed under the existing blocking policy. Do not merge or promote Production while that gate is unresolved.
+- No workbook was imported, no real product/price/stock/order rows were changed, no production Supabase migration/write was made, and no Production deployment occurred.
+- Next: resolve the existing lint gate without weakening CI, rerun exact-SHA workflows, and then hand PR #10 plus the release evidence to P3 for integration/release review. User browser acceptance and workbook preview/approval remain pending.
