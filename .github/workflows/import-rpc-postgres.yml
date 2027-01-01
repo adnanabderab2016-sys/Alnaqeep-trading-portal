@@ -16,6 +16,9 @@ on:
       - "supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql"
       - "supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql"
       - "supabase/migrations/20270101020000_expand_atomic_pricing_batch_to_2000_rows.sql"
+      - "supabase/migrations/20270101040000_preserve_fractional_product_stock.sql"
+      - "supabase/migrations/20270101041000_preserve_fractional_stock_sync.sql"
+      - "scripts/fractional-stock-postgres.sql"
       - "src/lib/platform/import.service.ts"
       - "src/routes/admin.data-center.tsx"
       - "src/lib/platform/product-prices.ts"
@@ -45,6 +48,9 @@ on:
       - "supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql"
       - "supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql"
       - "supabase/migrations/20270101020000_expand_atomic_pricing_batch_to_2000_rows.sql"
+      - "supabase/migrations/20270101040000_preserve_fractional_product_stock.sql"
+      - "supabase/migrations/20270101041000_preserve_fractional_stock_sync.sql"
+      - "scripts/fractional-stock-postgres.sql"
       - "src/lib/platform/import.service.ts"
       - "src/routes/admin.data-center.tsx"
       - "src/lib/platform/product-prices.ts"
@@ -94,6 +100,9 @@ jobs:
 
       - name: Apply migrations to disposable PostgreSQL 17
         run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/import-rpc-postgres-fixture.sql
+
+      - name: Verify fractional inventory precision and baseline trigger
+        run: psql "$DATABASE_URL" -X -v ON_ERROR_STOP=1 -f scripts/fractional-stock-postgres.sql
 
       - name: Race chunk commit against cancellation
         shell: bash
