@@ -19,6 +19,7 @@ describe("customer product visibility", () => {
     ];
 
     expect(filterVisible(products, minimumStock).map((product) => product.id)).toEqual([
+      "known-low",
       "known-enough",
     ]);
   });
@@ -52,7 +53,7 @@ describe("customer product visibility", () => {
     ).toEqual(["visible"]);
   });
 
-  it("applies the optional minimum after the required in-stock filter", () => {
+  it("does not hide positive stock because of an optional minimum threshold", () => {
     expect(
       filterVisible(
         [
