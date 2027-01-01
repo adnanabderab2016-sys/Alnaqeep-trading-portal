@@ -1246,3 +1246,38 @@ No Production deployment, PR merge, production database write, invented price/st
 - Vercel fetch using the renewed shareable URL returned **HTTP 200**. The link token is a bearer credential and is intentionally not stored in Git.
 - This changes only Vercel Deployment Protection for this preview URL. It does not disable application authentication or publish Production.
 - Vercel Hobby permits one shareable link per account; the prior temporary link was revoked as part of renewal. No plan upgrade or additional charge.
+
+
+
+## Incident AMR-20270101013152-UWELI — mixed products/stock/prices workbook — 2027-01-01
+
+### Original workbook preservation and read-only analysis
+- User workbook preserved in Library: `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`.
+- Original workbook SHA-256: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`; 436 rows, 18 columns; 366 unique SKUs after the configured SKU-level duplicate policy; 70 additional same-SKU rows.
+- Workbook has 66 raw zero-price rows; after the existing last-row-per-SKU dedupe this becomes 58 zero-price SKU rows and 308 positive-price SKUs. This exactly explains the UI preview counts (58 no-change/skip, 308 price updates, 0 rejected).
+- 28 deduped stock rows contain fractions, with up to three decimal places (examples include 20.75, 0.25, 143.875 and 0.025). Current live `products.stock` and `stock_baseline` were INTEGER; prior app normalizer rounded both fields. The workbook therefore requires a decimal-safe inventory schema, not only a UI/parser adjustment.
+
+### Production incident evidence — read only; no changes by this task
+- Support reference `AMR-20270101013152-UWELI`; Supabase error log ID `83e1eb72-bc84-42b0-9c54-98df26dd947d`.
+- Database error: `null value in column "is_active" of relation "products" violates not-null constraint`.
+- Import job `3265d0be-85c5-4eb9-ac63-9e148b0cb96e`: 366 rows read; 0 inserted; 0 updated; 366 failed; cursor 366; status was incorrectly set to `completed`; no remaining table lock.
+- All 366 import error rows have the same NOT NULL schema-contract failure. Existing product updates were serialized into one-row isolation attempts because SQLSTATE 23502 was incorrectly treated as a row-isolatable constraint.
+- The separate pricing batch `dd1941f1-d8bb-8405-bd12-0a25f736799e` was committed by the user's original approval before product write completion was checked. It contains 308 unique product prices, sum `3,922,520.00`. The sorted SKU/price digest from Excel and the database change log matches exactly: `f4d4c833d4efeb2ceb9d27afc1d6003ec9e7df65de6e2c2810ee6a845c2fa15b`.
+- Do not replay the full workbook blindly. These 308 user-approved prices already exist and must not be rewritten by a retry. This task did not insert, change or roll back any price or stock data.
+
+### Source corrections on P1 branch
+- Existing product publication flags are fetched from the catalog as actual booleans and passed into staged rows; no explicit NULL is sent for `is_active` or `is_customer_visible`.
+- SQLSTATE 23502 is removed from recursive row-isolation codes. Product catalog/stock writes use strict chunk behavior and must prove every row is written before the separate price batch can run.
+- Any rejected/failed row makes the import job terminal status `failed`; it can no longer report `completed` after 366 failures.
+- Mixed import surfaces a clear product-write error before pricing starts; the UI clears stale progress and returns the phase to ready/read after failure.
+- Removed stock and stock-baseline from INTEGER coercion. Only `low_stock_threshold` remains an integer field.
+- Source migration `20270101040000_preserve_fractional_product_stock.sql` changes `products.stock` and `products.stock_baseline` to `numeric(14,3)`; it does not rewrite business rows. Product stock editor accepts fractional quantities with `step=any`.
+- Source migration `20270101041000_preserve_fractional_stock_sync.sql` updates AI and Onyx stock-sync preview/apply/rollback functions to retain three decimal places and reject more precise values instead of flooring them. Existing SECURITY DEFINER, authorization and search_path contracts are retained via same-signature CREATE OR REPLACE definitions.
+
+### Verification and deployment gates
+- Exact source head before the P1 checkpoint append: `31a73b668bbcea320ba94e1e83f587ffa4c066a7`; a docs-only checkpoint commit follows.
+- Prior run on source head `05cc236e23fa8d1e127b17bb998891e6a04353e0`: 410 tests **PASS**, TypeScript **PASS**, build **PASS**, PostgreSQL 17 **SUCCESS**. Focused lint had three Prettier formatting failures in two tests; they were corrected in the following commit. These are not claimed as passes for the latest head.
+- Prior repository-wide lint reported 8,265 problems (8,236 errors / 29 warnings); do not suppress, downgrade or report this gate as passed.
+- Exact-head GitHub CI and PostgreSQL 17 reruns are required for the post-format, post-sync-migration SHA before release.
+- Both new migrations are source-only and **NOT applied to live Supabase**. No workbook import was executed by this repair, no live product/price/stock mutation was made, no Vercel deployment was triggered, and no PR/main merge occurred.
+- PR #10 remains a feature PR targeting `security/supabase-definer-execution`; PR #2/main merge and Production release remain P3-owned. User must not retry the real mixed workbook until the source and required migrations are deployed and verified; after that, reconcile the 308 already-imported prices and ensure the retry only applies rows still missing, without duplicate price changes.
