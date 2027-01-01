@@ -7,7 +7,7 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
-DO $
+DO $$
 BEGIN
   CREATE TYPE public.app_role AS ENUM (
     'admin', 'system_admin', 'manager', 'warehouse',
@@ -16,7 +16,7 @@ BEGIN
 EXCEPTION
   WHEN duplicate_object THEN NULL;
 END;
-$;
+$$;
 
 CREATE TABLE public.user_roles (
   user_id uuid NOT NULL,
@@ -132,7 +132,7 @@ SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 SET request.jwt.claim.role = 'authenticated';
 SET app.test_org = 'org-a';
 
-DO $
+DO $$
 DECLARE
   _self uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
   _other uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2';
@@ -163,19 +163,19 @@ BEGIN
     RAISE EXCEPTION 'authorization_predicate_not_self_scoped';
   END IF;
 END;
-$;
+$$;
 
 -- Trusted backend service_role retains the ability to inspect target-user roles.
 SET request.jwt.claim.sub = '';
 SET request.jwt.claim.role = 'service_role';
-DO $
+DO $$
 BEGIN
   IF NOT public.is_admin_any('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')
      OR NOT public.can_manage_orders('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2') THEN
     RAISE EXCEPTION 'service_role_role_inspection_regressed';
   END IF;
 END;
-$;
+$$;
 
 SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
 SET request.jwt.claim.role = 'authenticated';
