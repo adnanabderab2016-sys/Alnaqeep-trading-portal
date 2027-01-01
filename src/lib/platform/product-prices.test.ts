@@ -3,6 +3,7 @@ import {
   buildProductPriceImportPlan,
   selectPriceRowsForCatalogUnit,
   partitionProductPriceChanges,
+  type ProductPriceRow,
 } from "./product-prices";
 
 describe("unit-aware price import", () => {
@@ -145,7 +146,9 @@ describe("unit-aware price import", () => {
   });
 
   it("rejects a changed locked price but accepts an identical locked price", () => {
-    const expected = [{ product_id: "product-4", tier: "retail", price: 300 }];
+    const expected: ProductPriceRow[] = [
+      { product_id: "product-4", tier: "retail", price: 300 },
+    ];
     expect(() =>
       partitionProductPriceChanges(
         expected,
