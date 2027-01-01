@@ -1236,3 +1236,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - The repository-wide lint check remains failed under the existing blocking policy. Do not merge or promote Production while that gate is unresolved.
 - No workbook was imported, no real product/price/stock/order rows were changed, no production Supabase migration/write was made, and no Production deployment occurred.
 - Next: resolve the existing lint gate without weakening CI, rerun exact-SHA workflows, and then hand PR #10 plus the release evidence to P3 for integration/release review. User browser acceptance and workbook preview/approval remain pending.
+
+
+
+### Share-link renewal — free Hobby plan — 2027-01-01
+
+- The original temporary Vercel share link (default ~23-hour lifetime) was revoked and replaced with one shareable link at the maximum supported 730-day TTL.
+- The current shareable link targets Preview deployment `dpl_27zzowf9UoSrphK42TM6N4GPD7R7` and expires **2028-12-31 01:21:42 UTC** (2028-12-31 04:21:42 Asia/Aden).
+- Vercel fetch using the renewed shareable URL returned **HTTP 200**. The link token is a bearer credential and is intentionally not stored in Git.
+- This changes only Vercel Deployment Protection for this preview URL. It does not disable application authentication or publish Production.
+- Vercel Hobby permits one shareable link per account; the prior temporary link was revoked as part of renewal. No plan upgrade or additional charge.
