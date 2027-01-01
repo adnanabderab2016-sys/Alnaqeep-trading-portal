@@ -259,7 +259,7 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
 
   // Inspect the original workbook rows before the sandbox's SKU duplicate
   // policy collapses records with different package units into one product.
-  if (effectiveTemplate.targetTable === "products" && sandbox.headerMap.unit) {
+  if (effectiveTemplate.targetTable === "products" && Object.values(sandbox.headerMap).includes("unit")) {
     const sourceRows = parsed.rows.map((row) =>
       applyTemplate(effectiveTemplate, row, sandbox.headerMap),
     );
@@ -334,7 +334,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
   // Recheck the raw rows at the commit boundary; a caller cannot bypass the
   // preview blocker and silently persist only one of multiple SKU units.
-  if (!dryRun && sandbox.template.targetTable === "products" && sandbox.headerMap.unit) {
+  if (!dryRun && sandbox.template.targetTable === "products" && Object.values(sandbox.headerMap).includes("unit")) {
     const sourceRows = parsed.rows.map((row) =>
       applyTemplate(sandbox.template, row, sandbox.headerMap),
     );
