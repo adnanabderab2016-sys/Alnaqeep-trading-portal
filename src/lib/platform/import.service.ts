@@ -55,6 +55,7 @@ import {
   validateProductCategoryPlan,
   type ProductCategoryPlan,
 } from "./product-category-inference";
+import { selectStockRowsForCatalogUnit } from "./onyx-stock-quantity";
 import {
   assertImportJobFullyWritten,
   applyImportedProductPriceBatch,
@@ -255,6 +256,30 @@ export function preferPriceOnlyTemplateForMultiUnitFile(
   return findConflictingProductUnits(sourceRows).length > 0 ? candidate : null;
 }
 
+/** Prefer the existing-product stock workflow for files with multiple sale units per SKU. */
+export function preferStockBalanceTemplateForMultiUnitFile(
+  parsed: ParsedFile,
+  templates: readonly TemplateDef[],
+  learned?: Readonly<Record<string, string>>,
+): TemplateDef | null {
+  const candidate = templates.find(
+    (template) =>
+      template.key === "onyx.stock" &&
+      template.status === "active" &&
+      template.kind === "import",
+  );
+  if (!candidate) return null;
+
+  const plan = buildMappingPlan(candidate, parsed.headers, learned);
+  const mappedFields = new Set(Object.values(plan.map));
+  if (!mappedFields.has("sku") || !mappedFields.has("unit") || !mappedFields.has("stock")) {
+    return null;
+  }
+
+  const sourceRows = parsed.rows.map((row) => applyTemplate(candidate, row, plan.map));
+  return findConflictingProductUnits(sourceRows).length > 0 ? candidate : null;
+}
+
 /** قائمة القوالب الفعّالة (مدمجة + مخزّنة). */
 export async function loadTemplates(): Promise<TemplateDef[]> {
   return templatesRepo.effective();
@@ -274,12 +299,17 @@ export interface ValidateOptions {
 /** التحقق الكامل في المنطقة المؤقتة — لا كتابة على الإطلاق. */
 export function validateImport(opts: ValidateOptions): SandboxResult {
   const { parsed, templates, config, templateKey, policyOverride } = opts;
-  const preferredPriceTemplate = templateKey
+  const preferredStockTemplate = templateKey
     ? null
-    : preferPriceOnlyTemplateForMultiUnitFile(parsed, templates, opts.learned);
+    : preferStockBalanceTemplateForMultiUnitFile(parsed, templates, opts.learned);
+  const preferredPriceTemplate =
+    templateKey || preferredStockTemplate
+      ? null
+      : preferPriceOnlyTemplateForMultiUnitFile(parsed, templates, opts.learned);
   const chosen = templateKey
     ? templates.find((t) => t.key === templateKey)
-    : (preferredPriceTemplate ??
+    : (preferredStockTemplate ??
+      preferredPriceTemplate ??
       detectTemplate(templates, parsed.headers, opts.learned)?.template ??
       // القوالب اختيارية: عند عدم وجود مطابقة يُبنى قالب تلقائي من الأعمدة.
       buildAutoTemplate(templates, parsed.headers, opts.learned) ??
@@ -315,6 +345,7 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
   if (
     effectiveTemplate.targetTable === "products" &&
     !isPriceOnlyTemplate(effectiveTemplate) &&
+    !isStockBalanceTemplate(effectiveTemplate) &&
     Object.values(sandbox.headerMap).includes("unit")
   ) {
     const sourceRows = parsed.rows.map((row) =>
@@ -414,6 +445,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     !dryRun &&
     sandbox.template.targetTable === "products" &&
     !isPriceOnlyTemplate(sandbox.template) &&
+    !isStockBalanceTemplate(sandbox.template) &&
     Object.values(sandbox.headerMap).includes("unit")
   ) {
     const sourceRows = parsed.rows.map((row) =>
@@ -512,7 +544,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           ...applyTemplate(sandbox.template, row, sandbox.headerMap),
           __sourceRowNumber: index + 2,
         }));
-      } else {
+      } else if (!isStockBalanceTemplate(sandbox.template)) {
         const pricePlan = buildProductPriceImportPlan(priceInputRows);
         productPriceInputs = pricePlan.inputs;
         zeroPriceCells = pricePlan.zeroPriceCells;
@@ -544,6 +576,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   let stockKnownProductCount = 0;
   let readyProductSkus: string[] = [];
   let publishedProductCount = 0;
+  let stockUnitRowsSkipped = 0;
+  let stockRowsPlanned = 0;
+  let stockFractionalRows = 0;
+  let stockOrderableProducts = 0;
+  let stockBelowOneUnitProducts = 0;
   let pricingRowsWritten = 0;
   let pricingBatchesReplayed = 0;
   const pricingBatchIds: string[] = [];
@@ -899,14 +936,21 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     );
     const existingProducts = new Map<
       string,
-      { is_active: boolean; is_customer_visible: boolean }
+      {
+        id: string;
+        sku: string;
+        unit: string | null;
+        is_active: boolean;
+        is_customer_visible: boolean;
+      }
     >();
+    const existingProductIdentities: Array<{ id: string; sku: string | null; unit: string | null }> = [];
     const lookupBatchSize = 100;
     for (let offset = 0; offset < skuValues.length; offset += lookupBatchSize) {
       const batch = skuValues.slice(offset, offset + lookupBatchSize);
       const { data: existingRows, error: lookupError } = await supabase
         .from("products")
-        .select("sku,is_active,is_customer_visible")
+        .select("id,sku,unit,is_active,is_customer_visible")
         .in("sku", batch)
         .is("deleted_at", null);
       if (lookupError) {
@@ -926,7 +970,15 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
             `تعذر قراءة حالة النشر الحالية للصنف ${product.sku}؛ أوقفنا الاستيراد دون كتابة.`,
           );
         }
+        existingProductIdentities.push({
+          id: product.id,
+          sku: String(product.sku).trim(),
+          unit: product.unit,
+        });
         existingProducts.set(String(product.sku).trim(), {
+          id: product.id,
+          sku: String(product.sku).trim(),
+          unit: product.unit,
           is_active: product.is_active,
           is_customer_visible: product.is_customer_visible,
         });
@@ -935,26 +987,73 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     const existingSkus = new Set(existingProducts.keys());
 
     if (isStockBalanceTemplate(sandbox.template)) {
-      const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
-      if (stockCheck.invalidRows > 0) {
+      const sourceStockRows = parsed.rows.map((row, index) => ({
+        ...applyTemplate(sandbox.template, row, sandbox.headerMap),
+        __sourceRowNumber: index + 2,
+      }));
+      let selection: ReturnType<typeof selectStockRowsForCatalogUnit>;
+      try {
+        selection = selectStockRowsForCatalogUnit(sourceStockRows, existingProductIdentities);
+      } catch (error) {
+        throw new ImportPlatformError(
+          "stock_unit_match_failed",
+          error instanceof Error ? error.message : "تعذر مطابقة وحدات أرصدة المخزون؛ لم تُكتب أي بيانات.",
+        );
+      }
+
+      const stockCheck = validateExistingStockImport(selection.rows, existingSkus);
+      if (stockCheck.invalidRows > 0 || stockCheck.unknownSkus.length > 0) {
         throw new ImportPlatformError(
           "stock_balance_required",
-          `ملف أرصدة المخزون يحتوي على ${stockCheck.invalidRows} صفوف بلا رقم صنف أو برصيد مفقود/غير رقمي/سالب؛ لم تُكتب بيانات.`,
+          "ملف أرصدة المخزون يحتوي على صنف غير موجود أو كمية غير صالحة؛ لم تُكتب أي بيانات.",
         );
       }
-      if (stockCheck.unknownSkus.length > 0) {
-        throw new ImportPlatformError(
-          "stock_new_products_blocked",
-          `قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. ${stockCheck.unknownSkus.length} رقم صنف غير موجود؛ استخدم قالب الأصناف أولًا. لم تُكتب بيانات.`,
-        );
-      }
-    }
 
-    const safety = stageUnsafeNewProducts(rowsToWrite, existingProducts);
-    rowsToWrite = safety.rows as Record<string, any>[];
-    stagedProductCount = safety.stagedSkus.length;
-    stockKnownProductCount = safety.stockKnownCount;
-    readyProductSkus = safety.readyToPublishSkus;
+      stockUnitRowsSkipped = selection.skippedRows.length;
+      stockRowsPlanned = selection.rows.length;
+      stockFractionalRows = selection.fractionalRows;
+      stockOrderableProducts = selection.orderableProducts;
+      stockBelowOneUnitProducts = selection.belowOneUnitProducts;
+      stockKnownProductCount = selection.rows.length;
+      priceInputRows = selection.rows;
+      try {
+        const pricePlan = buildProductPriceImportPlan(priceInputRows);
+        productPriceInputs = pricePlan.inputs;
+        zeroPriceCells = pricePlan.zeroPriceCells;
+        zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
+      } catch (error) {
+        throw new ImportPlatformError(
+          "invalid_product_price",
+          error instanceof Error ? error.message : "قيمة سعر غير صالحة؛ لم يتم اعتماد الاستيراد.",
+        );
+      }
+
+      // Fail closed until the deployed DB schema can preserve the file's 3-decimal balances.
+      if (!dryRun && stockFractionalRows > 0) {
+        const { data: fractionalSchemaReady, error: fractionalSchemaError } = await supabase.rpc(
+          "assert_fractional_product_stock_schema" as any,
+        );
+        if (fractionalSchemaError || fractionalSchemaReady !== true) {
+          throw new ImportPlatformError(
+            "fractional_stock_schema_required",
+            "يتطلب هذا الملف تفعيل تخزين رصيد المخزون بثلاث منازل عشرية في قاعدة البيانات قبل الاعتماد. لم تُكتب أي أرصدة أو أسعار.",
+          );
+        }
+      }
+
+      // Stock-only update: do not overwrite product names, units, visibility or activation flags.
+      rowsToWrite = selection.rows.map((row) => ({
+        sku: row.sku,
+        stock: row.stock,
+        stock_known: true,
+      }));
+    } else {
+      const safety = stageUnsafeNewProducts(rowsToWrite, existingProducts);
+      rowsToWrite = safety.rows as Record<string, any>[];
+      stagedProductCount = safety.stagedSkus.length;
+      stockKnownProductCount = safety.stockKnownCount;
+      readyProductSkus = safety.readyToPublishSkus;
+    }
 
     const explicitCategoryNames = Array.from(
       new Set(rowsToWrite.map((row) => String(row.category ?? "").trim()).filter(Boolean)),
@@ -1485,6 +1584,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               temporal_rejected: temporalRejected,
               staged_products: stagedProductCount,
               stock_known_products: stockKnownProductCount,
+              stock_unit_rows_skipped: stockUnitRowsSkipped,
+              stock_rows_planned: stockRowsPlanned,
+              stock_fractional_rows: stockFractionalRows,
+              stock_orderable_products: stockOrderableProducts,
+              stock_below_one_unit_products: stockBelowOneUnitProducts,
               published_products: publishedProductCount,
               product_price_import: {
                 rows_verified: pricingRowsWritten,
@@ -1513,6 +1617,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           file: parsed.fileName,
           staged_products: stagedProductCount,
           stock_known_products: stockKnownProductCount,
+          stock_unit_rows_skipped: stockUnitRowsSkipped,
+          stock_rows_planned: stockRowsPlanned,
+          stock_fractional_rows: stockFractionalRows,
+          stock_orderable_products: stockOrderableProducts,
+          stock_below_one_unit_products: stockBelowOneUnitProducts,
           published_products: publishedProductCount,
           pricing_rows_verified: pricingRowsWritten,
           zero_price_cells_skipped: zeroPriceCells.length,
@@ -1536,6 +1645,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stagedProducts: stagedProductCount,
         stockKnownProducts: stockKnownProductCount,
         publishedProducts: publishedProductCount,
+        stockRowsPlanned,
+        stockUnitRowsSkipped,
+        stockFractionalRows,
+        stockOrderableProducts,
+        stockBelowOneUnitProducts,
         pricingRowsWritten,
         pricingRowsSkipped: zeroPriceCells.length,
         pricingBatchIds,
