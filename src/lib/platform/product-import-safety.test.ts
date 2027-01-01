@@ -56,12 +56,12 @@ describe("product import publication safety", () => {
     expect(result.rows[0]?.is_customer_visible).not.toBeNull();
   });
 
-  it("marks stock as known when a non-negative quantity is explicitly supplied", () => {
-    const result = stageUnsafeNewProducts([{ sku: "NEW-2", stock: 0 }], new Map());
+  it("preserves fractional stock quantities to three decimal places", () => {
+    const result = stageUnsafeNewProducts([{ sku: "NEW-2", stock: 0.025 }], new Map());
 
     expect(result.stockKnownCount).toBe(1);
     expect(result.rows[0]).toMatchObject({
-      stock: 0,
+      stock: 0.025,
       stock_known: true,
       is_active: false,
       is_customer_visible: false,

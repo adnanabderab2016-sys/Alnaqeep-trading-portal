@@ -83,9 +83,8 @@ export const IMPORT_KEYS: Record<string, ImportKey> = {
 const DATE_SENTINEL = "1970-01-01";
 
 /**
- * الأعمدة الصحيحة (INTEGER) في قاعدة البيانات.
- * ملفات أونكس برو قد تحتوي كميات عشرية («34.25») بينما العمود عدد صحيح،
- * فيرفضها Postgres وتفشل الدفعة بالكامل. نقرّبها هنا قبل الكتابة.
+ * أعمدة العدّ الصحيحة فقط. مخزون المنتجات وخط أساسه NUMERIC لدعم الكسور
+ * الفعلية، ولا يجوز تقريبهما قبل الإرسال إلى Postgres.
  */
 const INT_COLUMNS: Record<string, string[]> = {
   // Product stock and baseline support fractional inventory; only thresholds remain integral.

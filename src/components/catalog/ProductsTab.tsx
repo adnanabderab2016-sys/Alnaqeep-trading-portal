@@ -510,7 +510,7 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
             <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full min-h-16 rounded-lg border bg-background p-2" />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <TextInput label="المخزون" value={String(stock)} onChange={(v) => { setStock(Number(v)); setStockKnown(true); }} type="number" />
+            <TextInput label="المخزون" value={String(stock)} onChange={(v) => { setStock(Number(v)); setStockKnown(true); }} type="number" step="any" />
             {!stockKnown && <p className="text-xs text-amber-700">رصيد المخزون غير محدد؛ إدخال قيمة صريحة سيعتمدها كرصيد معلوم.</p>}
             <TextInput label="الوحدة" value={unit} onChange={setUnit} />
           </div>
@@ -571,12 +571,13 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
   );
 }
 
-function TextInput({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
+function TextInput({ label, value, onChange, type = "text", step }: { label: string; value: string; onChange: (v: string) => void; type?: string; step?: number | "any" }) {
   return (
     <div>
       <label className="text-sm font-medium">{label}</label>
       <input
         type={type}
+        step={step}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onFocus={(e) => { if (type === "number") e.target.select(); }}
