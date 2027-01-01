@@ -256,7 +256,7 @@ BEGIN
   changes := _changes;
   RETURN NEXT;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.preview_ai_stock_sync()
@@ -423,7 +423,7 @@ BEGIN
       '[]'::jsonb
     );
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.rollback_ai_stock_sync(_snapshot_id uuid)
@@ -490,7 +490,7 @@ BEGIN
   restored := _restored;
   RETURN NEXT;
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.onyx_reconcile_preview(_dataset_id uuid)
@@ -553,7 +553,7 @@ BEGIN
   ) INTO _res FROM j;
   RETURN COALESCE(_res,'{}'::jsonb);
 END;
-$function$
+$function$;
 
 
 CREATE OR REPLACE FUNCTION public.onyx_reconcile_apply(_dataset_id uuid)
@@ -596,7 +596,7 @@ BEGIN
   VALUES(_dataset_id,'apply',_summary||jsonb_build_object('applied',_updated),_snap,_uid,_org) RETURNING id INTO _run;
   RETURN _summary||jsonb_build_object('applied',_updated,'snapshot_id',_snap,'run_id',_run);
 END;
-$function$
+$function$;
 
 
 COMMIT;
