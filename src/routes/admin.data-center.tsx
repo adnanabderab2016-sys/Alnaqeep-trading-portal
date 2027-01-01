@@ -180,6 +180,7 @@ function ImportTab() {
   const [categoryPlan, setCategoryPlan] = useState<ProductCategoryPlan | null>(null);
   const [priceDryRunSummary, setPriceDryRunSummary] = useState<{
     prices: number;
+    unchangedPrices: number;
     zeroPrices: number;
     alternateUnitRows: number;
   } | null>(null);
@@ -390,6 +391,7 @@ function ImportTab() {
       if (dryRun && priceOnly) {
         setPriceDryRunSummary({
           prices: res.pricingRowsPlanned ?? 0,
+          unchangedPrices: res.pricingRowsUnchanged ?? 0,
           zeroPrices: res.pricingRowsSkipped ?? 0,
           alternateUnitRows: res.pricingUnitRowsSkipped ?? 0,
         });
@@ -408,10 +410,9 @@ function ImportTab() {
         !dryRun && res.pricingRowsWritten
           ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
           : "";
-      const plannedPriceNotice =
-        dryRun && res.pricingRowsPlanned
-          ? ` — ${formatInt(res.pricingRowsPlanned)} سعر مطابق جاهز للاعتماد`
-          : "";
+      const unchangedPriceNotice = res.pricingRowsUnchanged
+        ? ` — ${formatInt(res.pricingRowsUnchanged)} سعر محفوظ مسبقاً ولم يُعد تسجيله`
+        : "";
       const skippedPriceNotice = res.pricingRowsSkipped
         ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
         : "";
@@ -425,9 +426,9 @@ function ImportTab() {
       toast.success(
         dryRun
           ? priceOnly
-            ? `تشغيل تجريبي ناجح: ${formatInt(res.pricingRowsPlanned ?? 0)} سعر مطابق لوحدة الكتالوج${skippedUnitNotice}${skippedPriceNotice}`
+            ? `تشغيل تجريبي ناجح: ${formatInt(res.pricingRowsPlanned ?? 0)} سعر لوحدة الكتالوج، منها ${formatInt(res.pricingRowsUnchanged ?? 0)} محفوظ مسبقاً${skippedUnitNotice}${skippedPriceNotice}`
             : `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${skippedUnitNotice}${publishedNotice}${stagedNotice}${plannedPriceNotice}`,
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${unchangedPriceNotice}${skippedPriceNotice}${skippedUnitNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
@@ -726,8 +727,9 @@ function ImportTab() {
                 <b>استيراد أسعار فقط:</b> سيحدّث النظام سعر البيع للصف الذي يطابق رقم الصنف ووحدته
                 المسجلة في الكتالوج. لن يغيّر الأسماء أو الوحدات أو التصنيفات أو المخزون، ولن ينشئ أصنافًا.
                 {priceDryRunSummary ? (
-                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
                     <Stat label="أسعار مطابقة" value={formatInt(priceDryRunSummary.prices)} tone="ok" />
+                    <Stat label="محفوظة مسبقاً" value={formatInt(priceDryRunSummary.unchangedPrices)} tone="mute" />
                     <Stat label="وحدات بديلة مستبعدة" value={formatInt(priceDryRunSummary.alternateUnitRows)} tone="warn" />
                     <Stat label="أسعار صفرية مستبعدة" value={formatInt(priceDryRunSummary.zeroPrices)} tone="mute" />
                   </div>
