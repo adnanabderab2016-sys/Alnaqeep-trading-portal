@@ -29,6 +29,21 @@ const basePriceOrderMigration = readFileSync(
 const stockTemplate = readFileSync(new URL("../platform/templates.ts", import.meta.url), "utf8");
 
 describe("known-stock database safeguards", () => {
+  it("preserves fractional values across Onyx and AI stock sync plus rollback", () => {
+    const syncMigration = readFileSync(
+      new URL("20270101041000_preserve_fractional_stock_sync.sql", migrationRoot),
+      "utf8",
+    );
+    expect(syncMigration).toContain("total_qty::numeric(14,3)");
+    expect(syncMigration).toContain("qty::numeric(14,3)");
+    expect(syncMigration).toContain("(c->>'old')::numeric(14,3)");
+    expect(syncMigration).toContain("(ch->>'new')::numeric(14,3)");
+    expect(syncMigration).not.toContain("floor(total_qty)::integer");
+    expect(syncMigration).not.toContain("floor(qty)::int");
+    expect(syncMigration).not.toContain("floor(c.qty)::int");
+    expect(syncMigration).toContain("stock_quantity_precision_exceeds_3_decimals");
+  });
+
   it("stores fractional stock and baseline quantities without lossy rounding", () => {
     expect(fractionalStockMigration).toMatch(
       /ALTER COLUMN stock TYPE numeric\(14,3\)/i,
