@@ -18,4 +18,5 @@ export * from "./preview";
 export * from "./report-advisor-preflight";
 export * from "./ssot";
 export * from "./stock-reconcile";
+export * from "./onyx-stock-quantity";
 export * from "./product-category-inference";
