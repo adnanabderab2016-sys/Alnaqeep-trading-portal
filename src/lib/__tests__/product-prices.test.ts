@@ -42,6 +42,7 @@ describe("product price persistence guards", () => {
 
   it("requires every price-import row to contain at least one positive sale price", () => {
     expect(hasExplicitSalePrice({ price_wholesale_wholesale: 12000 })).toBe(true);
+    expect(hasExplicitSalePrice({ price_wholesale_wholesale: "١٢٬٠٠٠٫٥٠" })).toBe(true);
     expect(hasExplicitSalePrice({ price_retail: "12,000" })).toBe(false);
     expect(hasExplicitSalePrice({ price_wholesale: 0 })).toBe(false);
     expect(hasExplicitSalePrice({ price_retail: null })).toBe(false);
