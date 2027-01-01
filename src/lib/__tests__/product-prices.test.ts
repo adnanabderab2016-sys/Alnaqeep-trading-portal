@@ -97,9 +97,9 @@ describe("product price persistence guards", () => {
     expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }])).toThrow(
       /A-114 في صف الملف 2/,
     );
-    expect(() => buildProductPriceInputs([{ sku: "A-116", price_wholesale_wholesale: "-" }])).toThrow(
-      /«-».*A-116 في صف الملف 2/,
-    );
+    expect(() =>
+      buildProductPriceInputs([{ sku: "A-116", price_wholesale_wholesale: "-" }]),
+    ).toThrow(/«-».*A-116 في صف الملف 2/);
   });
 
   it("deduplicates identical SKU/tier prices and rejects conflicting duplicate values", () => {
@@ -119,9 +119,9 @@ describe("product price persistence guards", () => {
   });
 
   it("rejects more than two decimal places rather than silently rounding imported prices", () => {
-    expect(() =>
-      buildProductPriceInputs([{ sku: "A-114", price_retail: 125.678 }]),
-    ).toThrow(/«125.678».*بحد أقصى منزلتين عشريتين/);
+    expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: 125.678 }])).toThrow(
+      /«125.678».*بحد أقصى منزلتين عشريتين/,
+    );
     expect(() =>
       buildProductPriceInputs([{ sku: "A-114", price_retail: "۱۲۵٫۶۷۸" }]),
     ).toThrow(/«۱۲۵٫۶۷۸».*بحد أقصى منزلتين عشريتين/);
