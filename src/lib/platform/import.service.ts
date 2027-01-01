@@ -563,28 +563,10 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   // the entire file through one idempotent atomic pricing transaction. No
   // product, category, unit, or stock data is written by this path.
   if (isPriceOnlyTemplate(sandbox.template)) {
-    if (!productPriceInputs.length) {
-      throw new ImportPlatformError(
-        "price_only_empty",
-        "لم يتم العثور على سعر بيع موجب. قيم الصفر تُستبعد ولا تُحفظ كسعر؛ أضف سعراً موجباً قبل اعتماد ملف الأسعار فقط.",
-      );
-    }
     if (sandbox.rejected.length > 0) {
       throw new ImportPlatformError(
         "price_only_rows_rejected",
         `ملف الأسعار يحتوي على ${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الصفوف المرفوضة قبل الاعتماد.`,
-      );
-    }
-
-    // Identical duplicate SKU/tier values are safely deduplicated by
-    // buildProductPriceInputs; conflicting values fail before this branch.
-    const missingPriceRows = priceInputRows.filter(
-      (row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row),
-    );
-    if (missingPriceRows.length) {
-      throw new ImportPlatformError(
-        "price_only_missing_prices",
-        `يوجد ${missingPriceRows.length} صفوف بلا قيمة سعر. لا يمكن تخطي الخلية الفارغة؛ أكمل السعر أو أدخل صفراً صريحاً لتمييز الصنف بلا سعر.`,
       );
     }
 
