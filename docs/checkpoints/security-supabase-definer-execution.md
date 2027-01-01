@@ -1281,3 +1281,27 @@ No Production deployment, PR merge, production database write, invented price/st
 - Exact-head GitHub CI and PostgreSQL 17 reruns are required for the post-format, post-sync-migration SHA before release.
 - Both new migrations are source-only and **NOT applied to live Supabase**. No workbook import was executed by this repair, no live product/price/stock mutation was made, no Vercel deployment was triggered, and no PR/main merge occurred.
 - PR #10 remains a feature PR targeting `security/supabase-definer-execution`; PR #2/main merge and Production release remain P3-owned. User must not retry the real mixed workbook until the source and required migrations are deployed and verified; after that, reconcile the 308 already-imported prices and ensure the retry only applies rows still missing, without duplicate price changes.
+
+
+
+## Final regression verification — mixed Excel catalog/stock/price incident — 2027-01-01
+
+### Exact application source and CI
+- Fully tested application/source SHA: `b82e04e5263147c4bb5e926f213aa235bdd336f2`.
+- PR #10 remains open against `security/supabase-definer-execution`; source branch: `fix/zero-price-import-exclusions`.
+- Exact-head CI run [53074933582](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53074933582): configuration/independence PASS; recovery/admin contracts PASS; TypeScript PASS; unit/integration **411 tests across 54 files PASS**; focused lint PASS; Vite/Nitro build PASS. Repository-wide lint FAIL: **8,262 findings (8,233 errors / 29 warnings)**. This global lint backlog remains a blocking repository policy gate and was not suppressed or downgraded.
+- Exact-head PostgreSQL 17 run [53074933559](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53074933559): **SUCCESS**. It applied both fractional stock migrations, verified insert/update of stock `0.025` and `20.75` with baseline trigger behavior, import-vs-cancel race, zero-write cancellation, audit/lock/tenant isolation, customer price fallback/tier overrides, tenant-scoped RPCs, and atomic pricing batch/idempotency/outbox rollback.
+- The stock precision migration `20270101040000_preserve_fractional_product_stock.sql` replaces `products_stock_baseline` transactionally around the column type change. The sync migration `20270101041000_preserve_fractional_stock_sync.sql` preserves up to three decimals in AI/Onyx preview/apply/rollback. Both are tested on disposable PostgreSQL 17 only.
+
+### Read-only live-data reconciliation
+- The prior user-approved pricing batch `dd1941f1-d8bb-8405-bd12-0a25f736799e` remains present with **308** current product price rows across **308** products, **0 mismatches** against the change log, total **3,922,520.00**. No price was inserted, updated, reverted or replayed by this repair.
+- The original import job `3265d0be-85c5-4eb9-ac63-9e148b0cb96e` still records 366 read / 0 inserted / 0 updated / 366 failed / cursor 366 while status is incorrectly `completed`. No lock remains. The error is the missing NOT NULL product publication flags. This task intentionally did not alter the job or any business data.
+- Source fixes now fetch existing product publication flags as actual booleans, fail fast on SQLSTATE 23502 rather than isolating all 366 rows, mark any failed/rejected import job as failed, and verify every product row before allowing the separate price batch. The UI clears stale progress on error.
+- The workbook is preserved in Library at `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`, SHA-256 `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`. Analysis: 436 rows, 366 SKU rows after duplicate policy, 308 positive price SKUs, 58 zero-price SKUs excluded, and 28 fractional stock rows (up to three decimal places).
+
+### Handoff constraints
+- **No business-data writes, price additions, inventory writes, live migration, workbook approval/import, Vercel deployment, or main merge were performed by this repair.**
+- The original 308 price rows already exist; do not blindly replay the workbook. After source is pulled and both migrations are applied in the proper release process, perform a controlled dry-run and reconcile existing prices by batch/idempotency before the user's own approval.
+- To activate fractional inventory and sync safeguards, migrations `20270101040000_preserve_fractional_product_stock.sql` and `20270101041000_preserve_fractional_stock_sync.sql` must be applied by the release owner to the intended database after the project's backup/recovery gate. They have **not** been applied to live Supabase.
+- The application code tested on SHA `b82e04e5263147c4bb5e926f213aa235bdd336f2` is ready for branch pull/testing. The separate full-repository lint gate remains failed (8,262 findings) and must not be represented as green.
+- PR #10 is not merged. PR #2 and `main` remain unchanged/open; P3 retains main merge and Production authority. No new Vercel preview was created to preserve the reserved free deployment budget.
