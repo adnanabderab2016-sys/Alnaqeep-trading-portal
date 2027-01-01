@@ -63,7 +63,6 @@ import {
   buildProductPriceInputs,
   buildProductPriceImportPlan,
   createProductPriceImportBatchId,
-  matchPriceImportSkusToExistingProducts,
   resolveProductPriceInputs,
   verifyProductPricesPersisted,
   selectPriceRowsForCatalogUnit,
@@ -444,7 +443,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     try {
       gate = await evaluateImportGate({
         data: {
-          table: sandbox.template.targetTable,
+          table: isPriceOnlyTemplate(sandbox.template)
+            ? "product_prices"
+            : sandbox.template.targetTable,
           fileHash: parsed.hash,
           fileName: parsed.fileName,
           score: sandbox.quality.score,
@@ -465,7 +466,9 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     }
     if (!gate.proceed) {
       await logAudit("import.duplicate_ignored", "import_jobs", gate.duplicate?.jobId, {
-        table: sandbox.template.targetTable,
+        table: isPriceOnlyTemplate(sandbox.template)
+          ? "product_prices"
+          : sandbox.template.targetTable,
         hash: parsed.hash,
         file: parsed.fileName,
       }).catch(() => undefined);
@@ -570,9 +573,6 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       );
     }
 
-    const skuValues = [
-      ...new Set(priceInputRows.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
-    ];
     const existingProducts: { id: string; sku: string | null; unit: string | null }[] = [];
     for (let offset = 0; offset < 100000; offset += 1000) {
       const { data: productsPage, error: productLookupError } = await supabase
@@ -702,6 +702,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       zero_price_cells_skipped: zeroPriceCells.length,
       zero_price_only_rows: zeroPriceOnlyRows,
       alternative_unit_rows_skipped: unitVariantRowsSkipped,
+      skipped_unit_rows: unitSelection.skippedRows,
       products_matched: distinctProducts.size,
       pricing_mode: "existing_products_only",
     };
