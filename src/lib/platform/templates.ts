@@ -78,10 +78,10 @@ const col = (
 export const BUILTIN_TEMPLATES: TemplateDef[] = [
   {
     key: "products.prices",
-    version: 1,
+    version: 2,
     name: "استيراد أسعار الأصناف الحالية فقط",
     description:
-      "يحدّث أسعار البيع للأصناف الموجودة برقم الصنف فقط؛ لا ينشئ أصنافًا ولا يغيّر الاسم أو التصنيف أو المخزون.",
+      "يحدّث أسعار الأصناف الموجودة بمطابقة رقم الصنف والوحدة الحالية؛ لا ينشئ أصنافًا ولا يغيّر بيانات الأصناف أو المخزون. عند تكرار رقم الصنف بوحدات مختلفة يُختار الصف المطابق لوحدة الكتالوج فقط.",
     erpSource: "generic",
     kind: "import",
     targetTable: "products",
@@ -95,6 +95,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
         ["sku", "رقم الصنف", "كود الصنف", "رقم المادة", "item code", "item number", "product code"],
         { required: true },
       ),
+      col("unit", "الوحدة", ["unit", "الوحدة", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
       col(
         "price_wholesale_wholesale",
         "السعر الأساسي — السعر المستورد",

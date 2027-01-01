@@ -39,9 +39,11 @@ function CategoryPage() {
       const { data } = await supabase
         .from("products")
         .select(
-          "id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+          "id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
         )
         .eq("is_active", true)
+        .eq("stock_known", true)
+        .gte("stock", 1)
         .is("deleted_at", null)
         .eq("category_id", id)
         .order("sku", { ascending: true, nullsFirst: false })
@@ -107,9 +109,11 @@ function SubcategoryAccordion({
       const { data } = await supabase
         .from("products")
         .select(
-          "id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+          "id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
         )
         .eq("is_active", true)
+        .eq("stock_known", true)
+        .gte("stock", 1)
         .is("deleted_at", null)
         .eq("category_id", sub.id)
         .order("sku", { ascending: true, nullsFirst: false })

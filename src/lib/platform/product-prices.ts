@@ -8,6 +8,8 @@ export type ProductPriceRow = {
   product_id: string;
   tier: Tier;
   price: number;
+  /** Optimistic concurrency baseline passed to the atomic pricing RPC. */
+  old_price?: number;
 };
 
 export type ProductPriceInput = {
@@ -82,7 +84,100 @@ export function findZeroPriceImportCells(
   return cells;
 }
 
-export type ExistingProductIdentity = { id: string; sku: string | null };
+export type ExistingProductIdentity = {
+  id: string;
+  sku: string | null;
+  unit?: string | null;
+};
+
+export type CatalogUnitPriceSelection = {
+  rows: Record<string, unknown>[];
+  productIdsBySku: Map<string, string>;
+  skippedRows: Array<{
+    sku: string;
+    row: number;
+    sourceUnit: string;
+    catalogUnit: string;
+  }>;
+};
+
+/**
+ * For a unit-aware price workbook, keep only the row whose sale unit is the
+ * unit already registered on the existing product. Other package rows are
+ * reported and ignored; prices are never converted or inferred.
+ */
+export function selectPriceRowsForCatalogUnit(
+  rows: readonly Record<string, unknown>[],
+  products: readonly ExistingProductIdentity[],
+): CatalogUnitPriceSelection {
+  const requestedSkus = [
+    ...new Set(rows.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
+  ];
+  const { productIdsBySku, missingSkus } = matchPriceImportSkusToExistingProducts(
+    requestedSkus,
+    products,
+  );
+  if (missingSkus.length) {
+    throw new Error(
+      `أرقام الأصناف غير الموجودة في الكتالوج (${missingSkus.length}): ${missingSkus
+        .slice(0, 20)
+        .join("، ")}؛ لم تُعتمد أي أسعار.`,
+    );
+  }
+
+  // Legacy price files without a unit column remain supported. They still
+  // require an unambiguous SKU and conflicting repeated prices are rejected
+  // later by buildProductPriceImportPlan.
+  const unitColumnMapped = rows.some((row) =>
+    Object.prototype.hasOwnProperty.call(row, "unit"),
+  );
+  if (!unitColumnMapped) {
+    return { rows: [...rows], productIdsBySku, skippedRows: [] };
+  }
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const selectedRows: Record<string, unknown>[] = [];
+  const skippedRows: CatalogUnitPriceSelection["skippedRows"] = [];
+  const matchedSkus = new Set<string>();
+
+  rows.forEach((row, index) => {
+    const sku = String(row.sku ?? "").trim();
+    const productId = productIdsBySku.get(sku);
+    const product = productId ? productsById.get(productId) : undefined;
+    const sourceUnit = String(row.unit ?? "").trim();
+    const catalogUnit = String(product?.unit ?? "").trim();
+    const sourceUnitKey = normalizeKey(sourceUnit);
+    const catalogUnitKey = normalizeKey(catalogUnit);
+    const rowNumberValue = Number(row.__sourceRowNumber);
+    const rowNumber = Number.isSafeInteger(rowNumberValue) && rowNumberValue > 0
+      ? rowNumberValue
+      : index + 2;
+
+    if (!product || !catalogUnitKey || !sourceUnitKey) {
+      throw new Error(
+        `تعذر مطابقة وحدة الصنف ${sku || "بدون رقم"} في صف الملف ${rowNumber} مع وحدة الكتالوج؛ أوقفنا الدفعة دون حفظ.`,
+      );
+    }
+
+    if (sourceUnitKey === catalogUnitKey) {
+      selectedRows.push(row);
+      matchedSkus.add(sku);
+      return;
+    }
+
+    skippedRows.push({ sku, row: rowNumber, sourceUnit, catalogUnit });
+  });
+
+  const missingUnitMatches = requestedSkus.filter((sku) => !matchedSkus.has(sku));
+  if (missingUnitMatches.length) {
+    const examples = missingUnitMatches.slice(0, 8).join("، ");
+    throw new Error(
+      `لا يوجد صف في الملف يطابق وحدة الصنف المسجلة لعدد ${missingUnitMatches.length} أصناف (${examples}). لم تُعتمد أي أسعار؛ راجع وحدات هذه الأصناف قبل المحاولة.`,
+    );
+  }
+
+  return { rows: selectedRows, productIdsBySku, skippedRows };
+}
 
 /** Match every requested SKU to one active existing product; unresolved or ambiguous identities fail closed. */
 export function matchPriceImportSkusToExistingProducts(
@@ -183,7 +278,9 @@ export function buildProductPriceImportPlan(
         continue;
       }
 
-      const sourceRow = rowIndex + 2;
+      const sourceRowValue = Number(row.__sourceRowNumber);
+      const sourceRow =
+        Number.isSafeInteger(sourceRowValue) && sourceRowValue > 0 ? sourceRowValue : rowIndex + 2;
       const sku = String(row.sku ?? "").trim();
       if (!sku) {
         throw new Error(
@@ -253,6 +350,69 @@ export function buildProductPriceInputs(
 }
 
 /** Resolve each explicit SKU/tier price to the saved product id; never drop silently. */
+export type CurrentProductPriceState = {
+  product_id: string;
+  tier: string;
+  price: number | string;
+  is_locked?: boolean | null;
+};
+
+export type ProductPriceChangePartition = {
+  changedRows: ProductPriceRow[];
+  unchangedRows: ProductPriceRow[];
+};
+
+/**
+ * Avoid duplicate price-change entries when an import has already saved the
+ * same values. Locked prices are accepted only when the requested value is
+ * already present; a real change to a locked price fails closed.
+ */
+export function partitionProductPriceChanges(
+  expected: readonly ProductPriceRow[],
+  current: readonly CurrentProductPriceState[],
+): ProductPriceChangePartition {
+  const currentByKey = new Map(
+    current.map((row) => [
+      `${row.product_id}::${row.tier}`,
+      { price: Number(row.price), isLocked: row.is_locked === true },
+    ]),
+  );
+  const changedRows: ProductPriceRow[] = [];
+  const unchangedRows: ProductPriceRow[] = [];
+
+  for (const row of expected) {
+    const saved = currentByKey.get(`${row.product_id}::${row.tier}`);
+    const savedPrice = saved?.price;
+    const isSame =
+      saved !== undefined &&
+      Number.isFinite(saved.price) &&
+      Math.abs(saved.price - Number(row.price)) <= 0.000001;
+
+    if (isSame) {
+      unchangedRows.push(row);
+      continue;
+    }
+
+    if (saved?.isLocked) {
+      throw new Error(
+        `سعر الصنف ${row.product_id} في مستوى ${row.tier} مقفل ولا يطابق السعر المطلوب؛ لم تُعتمد أي أسعار.`,
+      );
+    }
+    if (saved && !Number.isFinite(saved.price)) {
+      throw new Error(
+        `تعذرت قراءة السعر الحالي للصنف ${row.product_id}؛ أوقفنا الاعتماد دون كتابة.`,
+      );
+    }
+
+    changedRows.push({
+      ...row,
+      old_price: saved ? saved.price : 0,
+    });
+  }
+
+  return { changedRows, unchangedRows };
+}
+
 export function resolveProductPriceInputs(
   inputs: readonly ProductPriceInput[],
   productIdsBySku: ReadonlyMap<string, string>,
@@ -368,6 +528,9 @@ export async function createProductPriceImportBatchId(
       product_id: String(row.product_id),
       tier: row.tier,
       price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+      ...(typeof row.old_price === "number"
+        ? { old_price: Number((Number(row.old_price) + Number.EPSILON).toFixed(2)) }
+        : {}),
     }))
     .sort((a, b) => a.product_id.localeCompare(b.product_id) || a.tier.localeCompare(b.tier));
   const identity = JSON.stringify({
@@ -415,6 +578,7 @@ export async function applyImportedProductPriceBatch(
     product_id: row.product_id,
     tier: row.tier,
     new_price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+    ...(typeof row.old_price === "number" ? { old_price: row.old_price } : {}),
   }));
   const { data, error } = await client.rpc(
     "apply_pricing_batch" as never,

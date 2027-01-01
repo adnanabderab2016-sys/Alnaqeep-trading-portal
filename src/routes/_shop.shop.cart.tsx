@@ -8,6 +8,7 @@ import { useDraft } from "@/lib/offline/use-draft";
 import { enqueue } from "@/lib/offline/sync-queue";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { getMaxOrderableQuantity, getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
 
 export const Route = createFileRoute("/_shop/shop/cart")({
   component: CartPage,
@@ -60,6 +61,30 @@ function CartPage() {
         return;
       }
 
+      // Recheck stock from the authoritative catalog before requesting an order.
+      const { data: currentProducts, error: stockError } = await supabase
+        .from("products")
+        .select("id,stock,stock_known,is_customer_visible,is_active,deleted_at")
+        .in("id", items.map((item) => item.productId));
+      if (stockError) throw stockError;
+      const currentById = new Map((currentProducts ?? []).map((product) => [product.id, product]));
+      for (const item of items) {
+        const product = currentById.get(item.productId);
+        if (!product || product.is_active !== true || product.deleted_at) {
+          throw new Error(`الصنف ${item.name} لم يعد متاحاً للطلب.`);
+        }
+        const blocked = getShopOrderBlockReason({
+          stock_known: product.stock_known,
+          stock: product.stock,
+          is_customer_visible: product.is_customer_visible,
+        });
+        if (blocked) throw new Error(`${item.name}: ${blocked}`);
+        const maxQuantity = getMaxOrderableQuantity(product.stock);
+        if (item.quantity > maxQuantity) {
+          throw new Error(`الكمية المطلوبة من ${item.name} تتجاوز الرصيد المتاح (${maxQuantity} ${item.unit}).`);
+        }
+      }
+
       // بروتوكول عدم التكرار (Idempotency): نفس السلة لا تُنشئ طلبين
       // حتى لو تكرر الضغط أو أُعيد الإرسال بعد انقطاع الشبكة.
       const requestHash = await hashRequest({ items: payload, notes: notes.trim() });
@@ -97,8 +122,11 @@ function CartPage() {
         if (m.includes("duplicate_order_rate_limit"))
           throw new Error("تم إرسال عدة طلبات قريبة — انتظر قليلاً");
         if (m.includes("account_not_approved")) throw new Error("حسابك قيد المراجعة");
-        if (m.includes("product_unavailable_or_stock_unknown")) {
-          throw new Error("أحد الأصناف غير متوفر أو أن رصيد مخزونه غير معتمد بعد.");
+        if (
+          m.includes("product_unavailable_or_stock_unknown") ||
+          m.includes("insufficient_product_stock")
+        ) {
+          throw new Error("أحد الأصناف لم يعد متاحاً أو أن الكمية المطلوبة أكبر من الرصيد المعتمد.");
         }
         if (m.includes("price_missing_or_invalid")) {
           throw new Error(
@@ -181,7 +209,10 @@ function CartPage() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="font-semibold text-sm truncate">{i.name}</div>
-              <div className="text-xs text-muted-foreground">الوحدة: {i.unit}</div>
+              <div className="text-xs text-muted-foreground">
+                الوحدة: {i.unit}
+                {typeof i.maxQuantity === "number" ? ` · المتاح ${i.maxQuantity}` : ""}
+              </div>
               <div className="flex items-center justify-between mt-2">
                 <div className="flex items-center border rounded-lg overflow-hidden">
                   <button
@@ -192,8 +223,9 @@ function CartPage() {
                   </button>
                   <span className="w-10 text-center text-sm">{i.quantity}</span>
                   <button
+                    disabled={typeof i.maxQuantity === "number" && i.quantity >= i.maxQuantity}
                     onClick={() => update(i.productId, i.quantity + 1)}
-                    className="p-1.5 hover:bg-muted"
+                    className="p-1.5 hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Plus className="w-3 h-3" />
                   </button>

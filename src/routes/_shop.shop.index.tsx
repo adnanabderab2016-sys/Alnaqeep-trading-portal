@@ -9,7 +9,7 @@ import { useVisibility, filterVisible } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
 import { useCategoryStrip } from "@/lib/ux/category-strip";
 import { belongsToShopSkuGroup, buildShopSkuGroups } from "@/lib/ux/shop-sku-groups";
-import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
+import { getMaxOrderableQuantity, getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
 import type { ExistingProductCategory } from "@/lib/platform/product-category-inference";
 import { readPending, writePending, flushPending, PENDING_QTY_MESSAGE } from "@/lib/ux/pending-qty";
 
@@ -59,6 +59,8 @@ function ShopHome() {
             "id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
           )
           .eq("is_active", true)
+          .eq("stock_known", true)
+          .gte("stock", 1)
           .is("deleted_at", null)
           .order("sku", { ascending: true, nullsFirst: false })
           .range(offset, offset + pageSize - 1);
@@ -113,6 +115,7 @@ function ShopHome() {
           price: product.product_prices[0]?.price ?? 0,
           image: product.image_url,
           unit: product.unit || "قطعة",
+          maxQuantity: getMaxOrderableQuantity(product.stock),
         };
       },
     );
@@ -323,6 +326,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
     is_customer_visible: p.is_customer_visible,
   });
   const canOrder = orderBlockReason === null;
+  const maxQuantity = getMaxOrderableQuantity(p.stock);
 
   // امسح أي كمية مؤقتة قديمة عندما يكون الرصيد مجهولًا أو السعر غير معتمد.
   useEffect(() => {
@@ -331,8 +335,8 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
       writePending(p.id, "");
       return;
     }
-    const value = readPending()[p.id] ?? "";
-    setQty(Number(value) > 0 ? value : "");
+    const value = Number(readPending()[p.id] ?? "");
+    setQty(value > 0 ? String(Math.min(value, maxQuantity)) : "");
   }, [p.id, canOrder]);
 
   const snapshot = () => ({
@@ -343,11 +347,14 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
     price,
     image: p.image_url,
     unit: p.unit || "قطعة",
+    maxQuantity,
   });
 
   const changeQty = (value: string) => {
     if (!canOrder) return;
-    const v = value.replace(/\D/g, "");
+    const parsed = Number(value.replace(/\D/g, ""));
+    const v = parsed > 0 ? String(Math.min(parsed, maxQuantity)) : "";
+    if (parsed > maxQuantity) toast.warning(`الحد المتاح لهذا الصنف ${maxQuantity} ${p.unit || "وحدة"}`);
     setQty(v);
     // القيمة الفارغة أو 0 تُمسح من المخزن ولا تُعتبر خطأ.
     writePending(p.id, v, snapshot());
@@ -357,6 +364,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
     if (orderBlockReason) return toast.error(orderBlockReason);
     const n = Number(qty || 0);
     if (!n) return toast.error("حدّد الكمية أولاً");
+    if (n > maxQuantity) return toast.error(`الحد المتاح لهذا الصنف ${maxQuantity} ${p.unit || "وحدة"}`);
     add(snapshot(), n);
     setQty("");
     writePending(p.id, "");
@@ -422,6 +430,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
             data-1p-ignore="true"
             placeholder="الكمية"
             aria-label="الكمية"
+            max={maxQuantity}
             disabled={!canOrder}
             className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition disabled:cursor-not-allowed disabled:opacity-50 ${
               Number(qty) > 0 && canOrder

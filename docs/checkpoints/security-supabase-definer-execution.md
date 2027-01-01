@@ -1468,3 +1468,49 @@ No Production deployment, PR merge, production database write, invented price/st
 - Latest code head before this checkpoint append: `ce7dc1dee7b6f8a12a14fcb0fbd137f94a10c9a7`. Exact-head PR CI `53091201609` and PostgreSQL 17 `53091201613` had started and were not yet terminal at checkpoint time. Do not report them as passing.
 - These changes are code/type/lint corrections only. No production Supabase writes/migrations, live order confirmation, owner bootstrap execution, Vercel build/deployment, or change to `main` was performed.
 - Next: rerun general CI and PostgreSQL 17 on the exact final head; only merge PR #2 when both are terminal-success. Launch gates for real data restore, tenant A/B proof, Recovery Drill, browser/Safe Browsing acceptance, leaked-password protection and individual SECURITY DEFINER review remain separate from source integration.
+
+## P1 checkpoint — verified-stock ordering and customer catalog — 2027-01-01
+
+- Repository: `adnanabderab2016-sys/Alnaqeep-trading-portal`.
+- Baseline `main` SHA: `591595c6567a98cdc88f6cc47297f5df415fa6d9`.
+- Working branch / PR: `fix/price-only-unit-aware-import-20270101`, PR #12, open against `main`. PR title updated to “Fix unit-aware stock import and in-stock customer catalog”.
+- Code SHA at the last source revision before this checkpoint append: `3c7a0cb1b7f3c0cc044a6b827b63bf9fcc716a20`. The checkpoint append itself creates a docs-only follow-up commit; do not attribute source tests to that docs commit unless workflows run on it.
+- Scope: fix the customer order freeze caused by unverified stock, make the customer catalog positive-stock-only, and safely route the existing multi-unit workbook through the stock-balance template without losing unit identity or fractional quantities.
+
+### Verified live state — read only
+- Supabase project `imrxuwvmgnzbavpdwaty`, PostgreSQL 17.12, ACTIVE_HEALTHY.
+- 537 active products; 178 have positive numeric stock and 359 have zero stock; **0 products** had `stock_known=true` at verification time. All sampled customer-visible/active flags were true. This explains why positive numbers were still blocked from ordering.
+- Live `products.stock` is INTEGER, so the 28 fractional workbook balances cannot be preserved by the live schema yet.
+- The recent `ai_stock_snapshot` batch `19eee952-c984-4f5b-b6b1-a978616e3f34` has 537 rows and no null quantity, but it lacks a verified import-job lineage and mirrors existing product balances; it was **not** treated as authoritative and was not applied.
+- No production DML, import, order, price write, migration application, Supabase setting change, or Vercel deployment was performed.
+
+### Workbook evidence
+- Source workbook: `الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`; SHA-256 `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`.
+- 436 rows, 366 unique SKUs; 70 SKUs have two different sale units; 28 balances have fractional values up to three decimal places.
+- Alternative package units must not be summed or converted. The existing product's saved `unit` is the selection key; no conversion factors were present in the source.
+- Last attempted import for this workbook failed 366/366. The prior 366-row success must not be replayed blindly; price batch reconciliation remains required.
+
+### Source changes on PR #12
+- Added `selectStockRowsForCatalogUnit` and `parseVerifiedStockQuantity`: exact SKU + exact saved-unit matching, skip/log other units, fail closed for missing SKU/unit, duplicate exact-unit rows, negative/malformed balances or precision above 3 decimals. No alternate-unit addition or conversion.
+- Multi-unit workbook detection prefers `onyx.stock` over generic product import / price-only import when SKU, unit and stock are mapped. The workflow updates only `stock` and `stock_known`; it does not overwrite product name, saved unit, category, active or customer visibility flags.
+- Price rows in the combined stock workbook are derived only from the same exact-unit rows. The price batch remains a separate atomic operation, so a price-batch failure after a successful stock chunk must be reconciled from `import_jobs` and audit history; do not call the two phases one transaction.
+- Fractional stock is accepted by the importer only after the admin-only RPC `assert_fractional_product_stock_schema()` confirms live `products.stock` is numeric with scale at least 3. The guard was added inside migration `20270101041000_preserve_fractional_stock_sync.sql`; neither that migration nor `20270101040000_preserve_fractional_product_stock.sql` has been applied live.
+- Customer listing/detail paths require customer publication and `stock_known=true`; in-memory visibility requires at least one whole sale unit. The optional minimum-stock threshold no longer hides other positive/orderable quantities. Cart maximum is `floor(stock)`; server-side order validation remains required.
+- Admin import UI requires a successful dry run before commit and surfaces exact-unit row count, alternate-unit rows skipped, fractional balances and whole-unit orderable count.
+
+### CI / PostgreSQL evidence bound to SHA
+- On source SHA `1c3ad01037a8470786d4caaf86be3220bc906a86`, Pull Request CI run `53100051216` failed in unit/integration tests (TypeScript passed). Two failures were diagnosed:
+  1. A static test expected SKU matching to stay inside `import.service.ts`; matching now resides in the stock helper. The assertion was updated to verify delegation and helper ownership.
+  2. The zero-stock block reason changed; a dedicated zero-stock message was restored while fractional remainders retain a distinct message.
+- Those corrections and the follow-up “show all positive stock above one full unit regardless of optional minimum threshold” changes are committed through source SHA `3c7a0cb1b7f3c0cc044a6b827b63bf9fcc716a20`.
+- No CI run had been returned for `3c7a0cb1b7f3c0cc044a6b827b63bf9fcc716a20` at checkpoint time. CI is therefore **NOT VERIFIED** on the latest source SHA.
+- PostgreSQL 17 run `53100051203` succeeded on the earlier SHA `1c3ad01037a8470786d4caaf86be3220bc906a86`, including migration application to disposable PostgreSQL 17, fractional precision/baseline checks, cancellation/zero-write/audit/tenant tests, order price fallback and pricing idempotency. This is **not** evidence for the newer source SHA.
+- The workflow had reported TypeScript PASS on `1c3ad...`, but its unit/integration stage failed; no build or lint gate ran after that failure. Do not mark tests, build, or lint as PASS for the latest head.
+
+### Remaining gates / handoff
+1. Obtain GitHub Actions results on the latest source SHA (and the final docs-only checkpoint commit if it triggers checks). Diagnose any new failures; do not reuse results from an older SHA.
+2. Run exact workbook dry-run against current catalog identities and saved units. Expected candidate upper bound is 366 exact-unit SKUs with at most 70 alternate-unit rows skipped; fail closed if any SKU lacks exactly one matching unit row. Do not predict the exact orderable count until the dry-run proves it.
+3. Confirm the numeric(14,3) stock migration and guard on disposable PostgreSQL 17. Keep production migration application, stock import, and price reconciliation blocked until a separate controlled production approval.
+4. Verify successful stock write counts, job/audit provenance, read-back of `stock_known` and stored fractional values, then independently reconcile price batches (no replay of the prior 308/320 historical rows).
+5. Complete authenticated customer browser acceptance and server order transaction tests, including zero stock, unknown stock, fractional remainder below one, and stale quantity. The customer pages are not considered live-correct until the branch is merged and deployed.
+6. PR #12 remains open for P3 review. Do not merge to `main`, apply migrations or import data, or deploy Vercel from this P1 checkpoint.

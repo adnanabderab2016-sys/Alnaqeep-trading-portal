@@ -7,7 +7,7 @@ import { useCart } from "@/hooks/use-cart";
 import { supabase } from "@/integrations/supabase/client";
 import { useVisibility } from "@/lib/visibility";
 import { getStockStatus, useLowStockSettings } from "@/lib/stock-status";
-import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
+import { getMaxOrderableQuantity, getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
 
 export const Route = createFileRoute("/_shop/shop/product/$id")({
   component: ProductDetail,
@@ -30,6 +30,11 @@ function ProductDetail() {
           "id,name,sku,barcode,description,image_url,stock,stock_known,unit,is_customer_visible,product_prices(price),categories(name)",
         )
         .eq("id", id)
+        .eq("is_active", true)
+        .eq("stock_known", true)
+        .eq("is_customer_visible", true)
+        .gte("stock", 1)
+        .is("deleted_at", null)
         .maybeSingle();
 
       if (error) throw error;
@@ -60,6 +65,7 @@ function ProductDetail() {
     is_customer_visible: p.is_customer_visible,
   });
   const canOrder = orderBlockReason === null;
+  const maxQuantity = getMaxOrderableQuantity(p.stock);
 
   const addToCart = () => {
     if (orderBlockReason) return toast.error(orderBlockReason);
@@ -72,6 +78,7 @@ function ProductDetail() {
         price: 0,
         image: p.image_url,
         unit: p.unit || "قطعة",
+        maxQuantity,
       },
       qty,
     );
@@ -115,7 +122,7 @@ function ProductDetail() {
             <div className="flex items-center border rounded-lg overflow-hidden">
               <button
                 type="button"
-                disabled={!canOrder}
+                disabled={!canOrder || qty <= 1}
                 onClick={() => setQty(Math.max(1, qty - 1))}
                 className="p-2 hover:bg-muted disabled:opacity-50"
               >
@@ -124,15 +131,18 @@ function ProductDetail() {
               <input
                 type="number"
                 min={1}
+                max={maxQuantity}
                 value={qty}
                 disabled={!canOrder}
-                onChange={(event) => setQty(Math.max(1, Number(event.target.value)))}
+                onChange={(event) =>
+                  setQty(Math.max(1, Math.min(maxQuantity, Number(event.target.value) || 1)))
+                }
                 className="w-14 text-center bg-transparent focus:outline-none disabled:opacity-50"
               />
               <button
                 type="button"
-                disabled={!canOrder}
-                onClick={() => setQty(qty + 1)}
+                onClick={() => setQty(Math.min(maxQuantity, qty + 1))}
+                disabled={!canOrder || qty >= maxQuantity}
                 className="p-2 hover:bg-muted disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />

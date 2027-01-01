@@ -27,14 +27,9 @@ export function useVisibility(): VisibilitySettings {
   };
 }
 
-/** Apply visibility filters to a Supabase products query builder. */
-export function applyVisibility<T extends { gt(column: string, value: number): T }>(
-  query: T,
-  v: VisibilitySettings,
-): T {
-  if (!v.use_min_stock) return query;
-  // Unknown stock is handled by in-memory filtering; the SQL builder only sees verified stock.
-  return query.gt("stock", Math.max(0, v.min_stock - 1) === 0 ? -1 : v.min_stock - 1);
+/** Customer catalog no longer hides positive stock behind an optional minimum threshold. */
+export function applyVisibility<T>(query: T, _v: VisibilitySettings): T {
+  return query;
 }
 
 /** Filter an in-memory list of products against visibility settings. */
@@ -47,15 +42,15 @@ export function filterVisible<
 >(items: T[] | null | undefined, v: VisibilitySettings): T[] {
   const list = items ?? [];
   return list.filter((product) => {
-    // Unknown stock is not zero and must not be hidden by a numeric threshold.
-    if (
-      v.use_min_stock &&
-      product.stock_known === true &&
-      Number(product.stock ?? 0) < v.min_stock
-    ) {
+    // The customer catalog is strictly in-stock only. A positive but unverified
+    // number is not orderable, and fractional balances below one full sales unit
+    // cannot be selected because order quantities are integer units.
+    const stock = Number(product.stock ?? 0);
+    if (product.stock_known !== true || !Number.isFinite(stock) || Math.floor(stock) < 1) {
       return false;
     }
-    if (v.use_whitelist && !product.is_customer_visible) return false;
+    // Public catalog visibility is mandatory, not an optional administrator whitelist.
+    if (product.is_customer_visible !== true) return false;
     return true;
   });
 }

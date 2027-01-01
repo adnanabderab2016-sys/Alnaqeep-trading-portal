@@ -18,8 +18,6 @@ import {
 import { rememberMappings } from "@/lib/platform/mapping-memory";
 import {
   findZeroPriceImportCells,
-  hasExplicitSalePrice,
-  hasOnlyZeroSalePrice,
 } from "@/lib/platform/product-prices";
 import {
   Database,
@@ -62,6 +60,8 @@ import {
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
+  preferPriceOnlyTemplateForMultiUnitFile,
+  preferStockBalanceTemplateForMultiUnitFile,
   type ImportPreview,
   type MappingPlan,
   templatesRepo,
@@ -178,6 +178,19 @@ function ImportTab() {
   const [humanApproved, setHumanApproved] = useState(false);
   const [upload, setUpload] = useState<string>("");
   const [categoryPlan, setCategoryPlan] = useState<ProductCategoryPlan | null>(null);
+  const [priceDryRunSummary, setPriceDryRunSummary] = useState<{
+    prices: number;
+    unchangedPrices: number;
+    zeroPrices: number;
+    alternateUnitRows: number;
+  } | null>(null);
+  const [stockDryRunSummary, setStockDryRunSummary] = useState<{
+    products: number;
+    alternateUnitRows: number;
+    fractionalRows: number;
+    orderableProducts: number;
+    belowOneUnitProducts: number;
+  } | null>(null);
   const onCategoryPlanChange = useCallback((plan: ProductCategoryPlan | null) => {
     setCategoryPlan(plan);
   }, []);
@@ -207,6 +220,8 @@ function ImportTab() {
     setPlan(null);
     setMapping({});
     setCategoryPlan(null);
+    setPriceDryRunSummary(null);
+    setStockDryRunSummary(null);
     setProgress(null);
     setPaused(false);
     setFailedOffsets([]);
@@ -218,6 +233,8 @@ function ImportTab() {
 
   const onPick = async (f: File) => {
     setHumanApproved(false);
+    setPriceDryRunSummary(null);
+    setStockDryRunSummary(null);
     setTemplateKey("");
     setBusy(true);
     setPhase("read");
@@ -245,18 +262,40 @@ function ImportTab() {
       setPlan(null);
       setMapping({});
       setCategoryPlan(null);
-      const t =
+      setPriceDryRunSummary(null);
+      const detectedTemplate =
         detectTemplate(templates, p.headers)?.template ??
         buildAutoTemplate(templates, p.headers) ??
         undefined;
+      const initialTarget = detectedTemplate?.targetTable ?? "products";
+      const initialLearned = await learnedFor(initialTarget);
+      const preferredStockTemplate = preferStockBalanceTemplateForMultiUnitFile(
+        p,
+        templates,
+        initialLearned,
+      );
+      const preferredPriceTemplate = preferredStockTemplate
+        ? null
+        : preferPriceOnlyTemplateForMultiUnitFile(p, templates, initialLearned);
+      const t = preferredStockTemplate ?? preferredPriceTemplate ?? detectedTemplate;
       if (t) {
         setPhase("map");
-        const lm = await learnedFor(t.targetTable);
+        const lm =
+          t.targetTable === initialTarget ? initialLearned : await learnedFor(t.targetTable);
         setLearned(lm);
         const mp = buildMappingPlan(t, p.headers, lm);
         setPlan(mp);
         setMapping(mp.map);
         setTemplateKey(t.key);
+        if (preferredStockTemplate) {
+          toast.info(
+            "اكتُشفت وحدات متعددة للصنف؛ تم اختيار تحديث المخزون والأسعار من صف الوحدة المطابق للكتالوج فقط، دون جمع أو تحويل الوحدات.",
+          );
+        } else if (preferredPriceTemplate) {
+          toast.info(
+            "اكتُشفت وحدات متعددة للصنف نفسه؛ تم اختيار استيراد الأسعار فقط وسيُعتمد صف الوحدة المطابق للكتالوج.",
+          );
+        }
       }
       p.notes.forEach((n) => toast.warning(n));
       toast.success(
@@ -273,6 +312,8 @@ function ImportTab() {
   const validate = async () => {
     if (!parsed) return;
     setHumanApproved(false);
+    setPriceDryRunSummary(null);
+    setStockDryRunSummary(null);
     setBusy(true);
     setPhase("validate");
     setCategoryPlan(null);
@@ -290,11 +331,20 @@ function ImportTab() {
       setTemplateKey(res.template.key);
       if (plan) void rememberMappings(res.template.targetTable, mapping);
       setPhase("merge");
-      const pv = await buildImportPreview(res);
-      setPreview(pv);
-      toast.success(
-        `تم التحقق — ${formatInt(pv.inserts)} جديد · ${formatInt(pv.updates)} تحديث · جودة ${res.quality.score}%`,
-      );
+      if (isPriceOnlyTemplate(res.template) || isStockBalanceTemplate(res.template)) {
+        setPreview(null);
+        toast.success(
+          isStockBalanceTemplate(res.template)
+            ? `تم التحقق من ${formatInt(parsed.rows.length)} صف. ستُحسم مطابقة الوحدات والكميات والأرصدة القابلة للطلب في التشغيل التجريبي.`
+            : `تم التحقق من ${formatInt(parsed.rows.length)} صف. ستُحسم مطابقة الوحدات وعدد الأسعار في التشغيل التجريبي.`,
+        );
+      } else {
+        const pv = await buildImportPreview(res);
+        setPreview(pv);
+        toast.success(
+          `تم التحقق — ${formatInt(pv.inserts)} جديد · ${formatInt(pv.updates)} تحديث · جودة ${res.quality.score}%`,
+        );
+      }
     } catch (e) {
       toast.error(userMessage(e));
     } finally {
@@ -304,6 +354,18 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
+    const priceOnly = isPriceOnlyTemplate(sandbox.template);
+    const stockOnly = isStockBalanceTemplate(sandbox.template);
+    if (!dryRun && priceOnly && !priceDryRunSummary) {
+      toast.error("شغّل المعاينة التجريبية أولاً؛ لن يُفتح الاعتماد قبل مطابقة أسعار ووحدات الأصناف.");
+      return;
+    }
+    if (dryRun && priceOnly) setPriceDryRunSummary(null);
+    if (dryRun && stockOnly) setStockDryRunSummary(null);
+    if (!dryRun && stockOnly && !stockDryRunSummary) {
+      toast.error("شغّل المعاينة التجريبية أولاً؛ يجب مطابقة وحدة كل صنف وحساب الرصيد القابل للطلب قبل الاعتماد.");
+      return;
+    }
     if (
       sandbox.template.targetTable === "products" &&
       !isStockBalanceTemplate(sandbox.template) &&
@@ -351,6 +413,23 @@ function ImportTab() {
           setPaused(!!p.paused);
         },
       });
+      if (dryRun && priceOnly) {
+        setPriceDryRunSummary({
+          prices: res.pricingRowsPlanned ?? 0,
+          unchangedPrices: res.pricingRowsUnchanged ?? 0,
+          zeroPrices: res.pricingRowsSkipped ?? 0,
+          alternateUnitRows: res.pricingUnitRowsSkipped ?? 0,
+        });
+      }
+      if (dryRun && stockOnly) {
+        setStockDryRunSummary({
+          products: res.stockRowsPlanned ?? 0,
+          alternateUnitRows: res.stockUnitRowsSkipped ?? 0,
+          fractionalRows: res.stockFractionalRows ?? 0,
+          orderableProducts: res.stockOrderableProducts ?? 0,
+          belowOneUnitProducts: res.stockBelowOneUnitProducts ?? 0,
+        });
+      }
       setFailedOffsets(res.failedChunkOffsets ?? []);
       if (res.skipped) {
         toast.warning("ملف مكرر — تم تجاهله حسب الإجراء المحدد.");
@@ -365,17 +444,31 @@ function ImportTab() {
         !dryRun && res.pricingRowsWritten
           ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
           : "";
+      const unchangedPriceNotice = res.pricingRowsUnchanged
+        ? ` — ${formatInt(res.pricingRowsUnchanged)} سعر محفوظ مسبقاً ولم يُعد تسجيله`
+        : "";
       const skippedPriceNotice = res.pricingRowsSkipped
         ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
         : "";
+      const skippedUnitNotice = res.pricingUnitRowsSkipped
+        ? ` — استُبعد ${formatInt(res.pricingUnitRowsSkipped)} صف لوحدة بديلة غير معتمدة`
+        : "";
+      const stockNotice =
+        stockOnly && !dryRun
+          ? ` — تم تحديث أرصدة ${formatInt(res.stockRowsPlanned ?? 0)} صنف${res.stockUnitRowsSkipped ? ` مع استبعاد ${formatInt(res.stockUnitRowsSkipped)} صف لوحدة بديلة` : ""}`
+          : "";
       const publishedNotice =
         !dryRun && res.publishedProducts
           ? ` — نُشر ${formatInt(res.publishedProducts)} صنف بعد التحقق من الأسعار والمخزون المحفوظين`
           : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${publishedNotice}${stagedNotice}`,
+          ? priceOnly
+            ? `تشغيل تجريبي ناجح: ${formatInt(res.pricingRowsPlanned ?? 0)} سعر لوحدة الكتالوج، منها ${formatInt(res.pricingRowsUnchanged ?? 0)} محفوظ مسبقاً${skippedUnitNotice}${skippedPriceNotice}`
+            : stockOnly
+              ? `تشغيل تجريبي ناجح: ${formatInt(res.stockRowsPlanned ?? 0)} رصيد مطابق للوحدة، ${formatInt(res.stockUnitRowsSkipped ?? 0)} وحدة بديلة مستبعدة، ${formatInt(res.stockFractionalRows ?? 0)} رصيد كسري، ${formatInt(res.stockOrderableProducts ?? 0)} صنف قابل للطلب`
+              : `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${unchangedPriceNotice}${skippedPriceNotice}${skippedUnitNotice}${stockNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
@@ -426,23 +519,18 @@ function ImportTab() {
 
   const effective = templateKey ? templates.find((t) => t.key === templateKey) : undefined;
   const stockPreviewBlocked =
-    !!sandbox &&
-    isStockBalanceTemplate(sandbox.template) &&
-    (!preview || !preview.comparisonAvailable || preview.inserts > 0);
+    !!sandbox && isStockBalanceTemplate(sandbox.template) && !stockDryRunSummary;
   const zeroPriceCells = useMemo(
     () =>
-      sandbox?.template.targetTable === "products" ? findZeroPriceImportCells(sandbox.rows) : [],
+      sandbox?.template.targetTable === "products" && !isStockBalanceTemplate(sandbox.template)
+        ? findZeroPriceImportCells(sandbox.rows)
+        : [],
     [sandbox],
   );
   const pricePreviewBlocked =
     !!sandbox &&
     isPriceOnlyTemplate(sandbox.template) &&
-    (!preview ||
-      !preview.comparisonAvailable ||
-      preview.inserts > 0 ||
-      sandbox.rejected.length > 0 ||
-      !sandbox.rows.some(hasExplicitSalePrice) ||
-      sandbox.rows.some((row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row)));
+    (sandbox.rejected.length > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -486,11 +574,21 @@ function ImportTab() {
               setPreview(null);
               setCategoryPlan(null);
               setHumanApproved(false);
+              setPriceDryRunSummary(null);
+              setStockDryRunSummary(null);
               if (!parsed) return;
 
+              const preferredStockTemplate = nextKey
+                ? null
+                : preferStockBalanceTemplateForMultiUnitFile(parsed, templates, learned);
+              const preferredPriceTemplate = nextKey || preferredStockTemplate
+                ? null
+                : preferPriceOnlyTemplateForMultiUnitFile(parsed, templates, learned);
               const nextTemplate = nextKey
                 ? templates.find((candidate) => candidate.key === nextKey)
-                : (detectTemplate(templates, parsed.headers, learned)?.template ??
+                : (preferredStockTemplate ??
+                  preferredPriceTemplate ??
+                  detectTemplate(templates, parsed.headers, learned)?.template ??
                   buildAutoTemplate(templates, parsed.headers, learned) ??
                   undefined);
 
@@ -525,6 +623,8 @@ function ImportTab() {
               setPreview(null);
               setCategoryPlan(null);
               setHumanApproved(false);
+              setPriceDryRunSummary(null);
+              setStockDryRunSummary(null);
             }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
@@ -600,6 +700,8 @@ function ImportTab() {
               onChange={(next) => {
                 setMapping(next);
                 setHumanApproved(false);
+                setPriceDryRunSummary(null);
+                setStockDryRunSummary(null);
               }}
               sampleRow={parsed?.rows[0]}
             />
@@ -671,14 +773,46 @@ function ImportTab() {
                 <ProductCategoryPreview rows={sandbox.rows} onPlanChange={onCategoryPlanChange} />
               )}
 
-            {isPriceOnlyTemplate(sandbox.template) && (
+            {isStockBalanceTemplate(sandbox.template) && (
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
-                <b>استيراد أسعار فقط:</b> سيحدّث النظام أسعار الأصناف الموجودة برقم الصنف، ولن يغيّر
-                الأسماء أو التصنيفات أو أرصدة المخزون، ولن ينشئ أصنافًا جديدة.
+                <b>تحديث المخزون حسب الوحدة المسجلة:</b> سيعتمد النظام رصيد الصف الذي يطابق وحدة الصنف المحفوظة فقط. لن يجمع صفوف الكيس والقطمة أو الكرتون، ولن يغيّر اسم الصنف أو وحدته أو حالة نشره.
+                {stockDryRunSummary ? (
+                  <div className="mt-2 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    <Stat label="أرصدة مطابقة" value={formatInt(stockDryRunSummary.products)} tone="ok" />
+                    <Stat label="وحدات بديلة مستبعدة" value={formatInt(stockDryRunSummary.alternateUnitRows)} tone="warn" />
+                    <Stat label="أرصدة كسرية محفوظة" value={formatInt(stockDryRunSummary.fractionalRows)} tone="ok" />
+                    <Stat label="أصناف يمكن طلبها" value={formatInt(stockDryRunSummary.orderableProducts)} tone="ok" />
+                    <Stat label="أقل من وحدة كاملة" value={formatInt(stockDryRunSummary.belowOneUnitProducts)} tone="warn" />
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs">
+                    نفّذ «تشغيل تجريبي» لمطابقة كل SKU بوحدته المحفوظة وحساب كمية الطلب الصحيحة. لن تُكتب أي بيانات في هذه الخطوة.
+                  </p>
+                )}
               </div>
             )}
 
-            {zeroPriceCells.length > 0 && (
+            {isPriceOnlyTemplate(sandbox.template) && (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+                <b>استيراد أسعار فقط:</b> سيحدّث النظام سعر البيع للصف الذي يطابق رقم الصنف ووحدته
+                المسجلة في الكتالوج. لن يغيّر الأسماء أو الوحدات أو التصنيفات أو المخزون، ولن ينشئ أصنافًا.
+                {priceDryRunSummary ? (
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
+                    <Stat label="أسعار مطابقة" value={formatInt(priceDryRunSummary.prices)} tone="ok" />
+                    <Stat label="محفوظة مسبقاً" value={formatInt(priceDryRunSummary.unchangedPrices)} tone="ok" />
+                    <Stat label="وحدات بديلة مستبعدة" value={formatInt(priceDryRunSummary.alternateUnitRows)} tone="warn" />
+                    <Stat label="أسعار صفرية مستبعدة" value={formatInt(priceDryRunSummary.zeroPrices)} tone="warn" />
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs">
+                    نفّذ «تشغيل تجريبي» أولاً لقراءة وحدة كل صنف ومراجعة عدد الأسعار المطابقة؛ لن تُكتب
+                    أي أسعار أثناء هذه الخطوة.
+                  </p>
+                )}
+              </div>
+            )}
+
+            {!isPriceOnlyTemplate(sandbox.template) && zeroPriceCells.length > 0 && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <b>تنبيه الأسعار الصفرية:</b> وُجدت {formatInt(zeroPriceCells.length)} قيمة صفرية.
                 سيُستبعد كل صفر من الحفظ ولن يغيّر سعر الصنف القائم. الصنف الجديد الذي لا يملك سعراً
@@ -696,15 +830,19 @@ function ImportTab() {
               title="المعاينة والاعتماد — البيانات الفعلية"
               icon={<FileSpreadsheet className="w-4 h-4" />}
             >
-              {preview ? (
+              {isPriceOnlyTemplate(sandbox.template) || isStockBalanceTemplate(sandbox.template) ? (
+                <p className="text-xs text-muted-foreground">
+                  معاينة الأصناف العامة لا تمثل عملية التسعير. نتيجة الأسعار الدقيقة والوحدات المستبعدة
+                  تظهر في نتيجة التشغيل التجريبي أعلاه.
+                </p>
+              ) : preview ? (
                 <ImportPreviewTable preview={preview} />
               ) : (
                 <p className="text-xs text-muted-foreground">جارٍ تجهيز المعاينة…</p>
               )}
               {stockPreviewBlocked && (
                 <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                  قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. المعاينة غير مكتملة أو تتضمن أصنافًا
-                  جديدة؛ أعد اختيار قالب الأصناف أو صحّح أرقام الأصناف قبل الاعتماد.
+                  لا يمكن اعتماد أرصدة المخزون قبل نجاح التشغيل التجريبي ومطابقة كل رقم صنف مع وحدة الكتالوج دون تكرار أو رصيد مجهول.
                 </div>
               )}
               {pricePreviewBlocked && (
@@ -727,7 +865,8 @@ function ImportTab() {
                     !canProceedWithImport(sandbox, humanApproved) ||
                     !categoryPlanReady ||
                     stockPreviewBlocked ||
-                    pricePreviewBlocked
+                    pricePreviewBlocked ||
+                    (isPriceOnlyTemplate(sandbox.template) && !priceDryRunSummary)
                   }
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"

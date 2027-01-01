@@ -44,6 +44,24 @@ describe("known-stock database safeguards", () => {
     expect(syncMigration).toContain("stock_quantity_precision_exceeds_3_decimals");
   });
 
+  it("enforces whole-unit stock availability and pending reservations in the order RPC", () => {
+    const syncMigration = readFileSync(
+      new URL("20270101041000_preserve_fractional_stock_sync.sql", migrationRoot),
+      "utf8",
+    );
+    expect(syncMigration).toContain("CREATE OR REPLACE FUNCTION public.create_order");
+    expect(syncMigration).toContain("FOR UPDATE");
+    expect(syncMigration).toContain("_requested_qty <> trunc(_requested_qty)");
+    expect(syncMigration).toContain("floor(COALESCE(_prod.stock, 0))");
+    expect(syncMigration).toContain("o.status::text IN ('pending', 'reviewing')");
+    expect(syncMigration).toContain("COALESCE(o.stock_deducted, false) IS FALSE");
+    expect(syncMigration).toContain("_reserved_qty + COALESCE(_current_order_qty, 0) + _qty");
+    expect(syncMigration).toContain("insufficient_product_stock");
+    expect(syncMigration).toContain(
+      "REVOKE EXECUTE ON FUNCTION public.create_order(jsonb, text) FROM PUBLIC, anon",
+    );
+  });
+
   it("stores fractional stock and baseline quantities without lossy rounding", () => {
     expect(fractionalStockMigration).toMatch(/ALTER COLUMN stock TYPE numeric\(14,3\)/i);
     expect(fractionalStockMigration).toMatch(/ALTER COLUMN stock_baseline TYPE numeric\(14,3\)/i);
