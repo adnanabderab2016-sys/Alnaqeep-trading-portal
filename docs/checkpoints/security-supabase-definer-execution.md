@@ -1167,3 +1167,20 @@ No Production deployment, PR merge, production database write, invented price/st
 - Google Safe Browsing status for this new deployment URL could not be verified through the public Transparency Report endpoint in this session. Do not suppress or bypass any Chrome warning, and do not enter owner credentials while a warning appears. The browser-warning issue is not considered closed.
 - Exact code verification remains CI run `53059989066` (TypeScript, tests, focused lint, build **PASS**; repository-wide lint **FAIL**, 8,238 pre-existing findings) and PostgreSQL 17 run `53059989036` (**SUCCESS**). No live data import, production DDL, or business-data write was performed.
 - PR #2 remains OPEN / NOT MERGED. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. Current branch documentation head is updated after this checkpoint; deployed source SHA remains `7a79fd2...`.
+
+
+## Explicit zero sale-price handling — support ref AMR-20270101001653-9W0Y9 — 2027-01-01
+
+- Confirmed source cell: SKU `10301003`, workbook row 28, mapped base sale price is the literal numeric value `0`; this is not a locale/digit parsing defect.
+- Previous behavior treated any nonblank zero as a fatal row error and stopped the complete import before writes. This protects the database from zero sale prices, but it also unnecessarily blocks valid positive prices elsewhere in the same workbook.
+- New source policy on the P1 branch `fix/zero-price-import-exclusions`:
+  - Explicit numeric zero at a sale-price tier is classified as **unpriced for that tier**, excluded from the pricing RPC, and reported by SKU / workbook row.
+  - A skipped zero never writes a zero-price record and never deletes or overwrites an existing price. A different positive tier on the same row can still be imported explicitly.
+  - Positive values still require at most two decimal places. Negative, malformed, and excessive-precision values remain hard blockers before catalog/price writes. Blank-only price rows remain blockers in the price-only template.
+  - A price-only file containing no positive sale price is rejected without creating a pricing batch; it cannot report success with zero applied prices.
+  - In mixed catalog/stock imports, product and stock fields continue through their existing guarded pipeline; zero is stripped from price persistence. New items without a positive base price remain unpublished/hidden under the existing publication checks.
+- The import preview now warns how many zero-price cells will be omitted, lists sample SKUs/rows, and the completion toast reports the skipped count. Import-job metadata and audit detail record zero-price cells / zero-only rows.
+- Regression tests cover Arabic zero, zero-only rows, exclusion with valid positive rows, and continued rejection of negative / malformed / over-precision values.
+- Application source/test commit before this documentation append: `8315f060ff1606b8d63224be3ef1df4bf8fc6b8e`. Exact-SHA GitHub Actions and PostgreSQL 17 verification are **PENDING**; do not claim PASS until terminal results are read for the PR head.
+- No database migration, live import, price write, Vercel build/deployment, Production change, or `main` merge was performed. The one reserved Vercel Preview upload remains reserved for the final fully checked release.
+- Next: open a draft PR to `security/supabase-definer-execution`, run exact-head GitHub CI and PostgreSQL 17, correct any failures, then update this checkpoint. P3 retains main merge / release ownership.
