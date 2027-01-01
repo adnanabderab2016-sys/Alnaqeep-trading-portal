@@ -1389,3 +1389,13 @@ No Production deployment, PR merge, production database write, invented price/st
 - The final post-merge head `265586ff22275bf4c1a99d7d093cfb37eb2e210d` has new exact-head runs `53089805469` (PostgreSQL 17) and `53089805466` (Pull Request CI). Both were IN_PROGRESS at checkpoint time; do not report either as passing until completed.
 - No production Supabase migration, DML, import, Vercel build/deployment, live Onyx call, or change to `main` was performed.
 - Next: require both exact-head runs to pass, then merge PR #10 into `security/supabase-definer-execution`; retest the resulting PR #2 head before any main merge. Existing launch gates (real business-data restore, tenant A/B proof, backup/restore drill, browser/Safe Browsing acceptance, leaked-password protection and individual SECURITY DEFINER review) remain open.
+
+## Exact-head lint regression correction — 2027-01-01
+
+- A no-regression check on head `0ce94685327ab9861e92d29babd77569e8246d56` identified two additional `@typescript-eslint/no-explicit-any` findings in the new `src/lib/__tests__/import-int-coercion.test.ts` assertions (6 findings on base, 8 on head).
+- Removed the two unnecessary casts; the test now relies on the inferred row type and contains no `any` assertions. The check itself remains strict and unchanged.
+- PostgreSQL 17 run `53089897166` completed **SUCCESS** on exact SHA `0ce94685327ab9861e92d29babd77569e8246d56`: migrations, fractional product stock, Onyx unknown-quantity rejection, multi-warehouse 1.75 balance, stock_known apply/rollback, import chunk/cancel race, tenant boundary, order tier pricing and atomic pricing/idempotency/outbox rollback all passed.
+- General CI run `53089897172` on that same SHA failed only at the new Lint regression gate due to the two casts described above; TypeScript and all unit/integration tests passed. Focused lint/build were skipped because the regression gate stopped the job. Do not report it as fully green.
+- Corrected test commit: `f2680ac0cc01e01ee35b01e000e092ca72290d13`. The PostgreSQL workflow path filter now includes the import coercion regression test. PR #10 checks `53090063541` (PostgreSQL 17) and `53090063511` (general CI) were started on this corrected test head.
+- No live database writes, production migrations, Excel imports, Vercel builds/deployments, or `main` changes were performed.
+- Final exact-head tests must be rerun after the checkpoint/CI-trigger update below; merge PR #10 only after both PostgreSQL 17 and general CI are terminal-success.
