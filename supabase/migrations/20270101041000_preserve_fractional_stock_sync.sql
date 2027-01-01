@@ -600,7 +600,7 @@ BEGIN
     GROUP BY 1
   ),
   cand AS (
-    SELECT s.sku,s.qty,p.id product_id,p.name p_name,COALESCE(p.stock,0) p_stock
+    SELECT s.sku,s.qty,p.id product_id,p.name p_name,COALESCE(p.stock,0) p_stock,p.stock_known p_stock_known
     FROM src s JOIN public.products p
       ON p.organization_id=_org AND p.deleted_at IS NULL
      AND ((p.sku IS NOT NULL AND TRIM(p.sku)=s.sku) OR (p.barcode IS NOT NULL AND TRIM(p.barcode)=s.sku))
@@ -614,7 +614,7 @@ BEGIN
         'sku', c.sku,
         'name', c.p_name,
         'old', c.p_stock,
-        'old_stock_known', p.stock_known,
+        'old_stock_known', c.p_stock_known,
         'new', c.qty::numeric(14,3)
       )
     ),
