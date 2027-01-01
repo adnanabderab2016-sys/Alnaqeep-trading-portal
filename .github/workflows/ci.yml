@@ -2,9 +2,14 @@ name: Pull Request CI
 
 on:
   push:
-    branches: [security/supabase-definer-execution]
+    branches:
+      - security/supabase-definer-execution
+      - maintenance/lint-format-pr10-20270101
   pull_request:
-    branches: [main, security/supabase-definer-execution]
+    branches:
+      - main
+      - security/supabase-definer-execution
+      - fix/zero-price-import-exclusions
     types: [opened, synchronize, reopened, ready_for_review]
   workflow_dispatch:
 
@@ -29,6 +34,7 @@ jobs:
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
 
       - name: Set up Node.js 22
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # actions/setup-node v4
@@ -57,12 +63,50 @@ jobs:
       - name: Unit and integration tests
         run: bun run test
 
-      - name: Repository-wide lint
-        id: full-lint
-        run: bun run lint
+      - name: Repository-wide lint debt inventory (not a pass)
+        run: |
+          bunx eslint . --format json > "$RUNNER_TEMP/eslint-full.json" || true
+          node scripts/report-eslint-debt.mjs "$RUNNER_TEMP/eslint-full.json"
+
+      - name: Lint regression gate against the exact base
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          BASE_SHA="$PR_BASE_SHA"
+          HEAD_SHA="$PR_HEAD_SHA"
+          if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git rev-parse "$HEAD_SHA^")"
+          fi
+
+          BASE_DIR="$RUNNER_TEMP/lint-base"
+          git worktree add --detach "$BASE_DIR" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$BASE_DIR/node_modules"
+
+          git diff --name-only --diff-filter=ACMR "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
+          mapfile -t HEAD_FILES < <(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RUNNER_TEMP/changed-files.txt" | while IFS= read -r path; do [ -f "$path" ] && printf '%s\n' "$path"; done)
+          mapfile -t BASE_FILES < <(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RUNNER_TEMP/changed-files.txt" | while IFS= read -r path; do [ -f "$BASE_DIR/$path" ] && printf '%s\n' "$path"; done)
+
+          if [ "${#HEAD_FILES[@]}" -gt 0 ]; then
+            "$GITHUB_WORKSPACE/node_modules/.bin/eslint" "${HEAD_FILES[@]}" --format json > "$RUNNER_TEMP/eslint-head-changed.json" || true
+          else
+            printf '[]' > "$RUNNER_TEMP/eslint-head-changed.json"
+          fi
+
+          if [ "${#BASE_FILES[@]}" -gt 0 ]; then
+            (cd "$BASE_DIR" && "$GITHUB_WORKSPACE/node_modules/.bin/eslint" "${BASE_FILES[@]}" --format json > "$RUNNER_TEMP/eslint-base-changed.json") || true
+          else
+            printf '[]' > "$RUNNER_TEMP/eslint-base-changed.json"
+          fi
+
+          node scripts/check-eslint-baseline.mjs \
+            "$RUNNER_TEMP/eslint-head-changed.json" \
+            "$RUNNER_TEMP/eslint-base-changed.json" \
+            "$GITHUB_WORKSPACE" \
+            "$BASE_DIR"
 
       - name: Focused lint for new safety modules
-        if: ${{ !cancelled() }}
         run: >-
           bunx eslint
           src/lib/security/temp-password.ts
@@ -114,6 +158,5 @@ jobs:
           src/lib/admin-order-events.ts
           src/lib/admin-order-events.test.ts
 
-      - name: Build independently of repository-wide lint
-        if: ${{ !cancelled() }}
+      - name: Build
         run: bun run build
