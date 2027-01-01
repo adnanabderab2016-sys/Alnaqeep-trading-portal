@@ -19,7 +19,6 @@ import { rememberMappings } from "@/lib/platform/mapping-memory";
 import {
   findZeroPriceImportCells,
   hasExplicitSalePrice,
-  hasOnlyZeroSalePrice,
 } from "@/lib/platform/product-prices";
 import {
   Database,
@@ -179,6 +178,11 @@ function ImportTab() {
   const [humanApproved, setHumanApproved] = useState(false);
   const [upload, setUpload] = useState<string>("");
   const [categoryPlan, setCategoryPlan] = useState<ProductCategoryPlan | null>(null);
+  const [priceDryRunSummary, setPriceDryRunSummary] = useState<{
+    prices: number;
+    zeroPrices: number;
+    alternateUnitRows: number;
+  } | null>(null);
   const onCategoryPlanChange = useCallback((plan: ProductCategoryPlan | null) => {
     setCategoryPlan(plan);
   }, []);
@@ -208,6 +212,7 @@ function ImportTab() {
     setPlan(null);
     setMapping({});
     setCategoryPlan(null);
+    setPriceDryRunSummary(null);
     setProgress(null);
     setPaused(false);
     setFailedOffsets([]);
@@ -219,6 +224,7 @@ function ImportTab() {
 
   const onPick = async (f: File) => {
     setHumanApproved(false);
+    setPriceDryRunSummary(null);
     setTemplateKey("");
     setBusy(true);
     setPhase("read");
@@ -246,6 +252,7 @@ function ImportTab() {
       setPlan(null);
       setMapping({});
       setCategoryPlan(null);
+      setPriceDryRunSummary(null);
       const detectedTemplate =
         detectTemplate(templates, p.headers)?.template ??
         buildAutoTemplate(templates, p.headers) ??
@@ -288,6 +295,7 @@ function ImportTab() {
   const validate = async () => {
     if (!parsed) return;
     setHumanApproved(false);
+    setPriceDryRunSummary(null);
     setBusy(true);
     setPhase("validate");
     setCategoryPlan(null);
@@ -305,11 +313,18 @@ function ImportTab() {
       setTemplateKey(res.template.key);
       if (plan) void rememberMappings(res.template.targetTable, mapping);
       setPhase("merge");
-      const pv = await buildImportPreview(res);
-      setPreview(pv);
-      toast.success(
-        `تم التحقق — ${formatInt(pv.inserts)} جديد · ${formatInt(pv.updates)} تحديث · جودة ${res.quality.score}%`,
-      );
+      if (isPriceOnlyTemplate(res.template)) {
+        setPreview(null);
+        toast.success(
+          `تم التحقق من ${formatInt(parsed.rows.length)} صف. ستُحسم مطابقة الوحدات وعدد الأسعار في التشغيل التجريبي.`,
+        );
+      } else {
+        const pv = await buildImportPreview(res);
+        setPreview(pv);
+        toast.success(
+          `تم التحقق — ${formatInt(pv.inserts)} جديد · ${formatInt(pv.updates)} تحديث · جودة ${res.quality.score}%`,
+        );
+      }
     } catch (e) {
       toast.error(userMessage(e));
     } finally {
@@ -319,6 +334,12 @@ function ImportTab() {
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
+    const priceOnly = isPriceOnlyTemplate(sandbox.template);
+    if (!dryRun && priceOnly && !priceDryRunSummary) {
+      toast.error("شغّل المعاينة التجريبية أولاً؛ لن يُفتح الاعتماد قبل مطابقة أسعار ووحدات الأصناف.");
+      return;
+    }
+    if (dryRun && priceOnly) setPriceDryRunSummary(null);
     if (
       sandbox.template.targetTable === "products" &&
       !isStockBalanceTemplate(sandbox.template) &&
@@ -366,6 +387,13 @@ function ImportTab() {
           setPaused(!!p.paused);
         },
       });
+      if (dryRun && priceOnly) {
+        setPriceDryRunSummary({
+          prices: res.pricingRowsPlanned ?? 0,
+          zeroPrices: res.pricingRowsSkipped ?? 0,
+          alternateUnitRows: res.pricingUnitRowsSkipped ?? 0,
+        });
+      }
       setFailedOffsets(res.failedChunkOffsets ?? []);
       if (res.skipped) {
         toast.warning("ملف مكرر — تم تجاهله حسب الإجراء المحدد.");
@@ -380,6 +408,10 @@ function ImportTab() {
         !dryRun && res.pricingRowsWritten
           ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
           : "";
+      const plannedPriceNotice =
+        dryRun && res.pricingRowsPlanned
+          ? ` — ${formatInt(res.pricingRowsPlanned)} سعر مطابق جاهز للاعتماد`
+          : "";
       const skippedPriceNotice = res.pricingRowsSkipped
         ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
         : "";
@@ -392,8 +424,10 @@ function ImportTab() {
           : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${skippedUnitNotice}${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${skippedUnitNotice}${publishedNotice}${stagedNotice}`,
+          ? priceOnly
+            ? `تشغيل تجريبي ناجح: ${formatInt(res.pricingRowsPlanned ?? 0)} سعر مطابق لوحدة الكتالوج${skippedUnitNotice}${skippedPriceNotice}`
+            : `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${skippedUnitNotice}${publishedNotice}${stagedNotice}${plannedPriceNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
@@ -455,12 +489,7 @@ function ImportTab() {
   const pricePreviewBlocked =
     !!sandbox &&
     isPriceOnlyTemplate(sandbox.template) &&
-    (!preview ||
-      !preview.comparisonAvailable ||
-      preview.inserts > 0 ||
-      sandbox.rejected.length > 0 ||
-      !sandbox.rows.some(hasExplicitSalePrice) ||
-      sandbox.rows.some((row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row)));
+    (sandbox.rejected.length > 0 || !sandbox.rows.some(hasExplicitSalePrice));
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -618,6 +647,7 @@ function ImportTab() {
               onChange={(next) => {
                 setMapping(next);
                 setHumanApproved(false);
+                setPriceDryRunSummary(null);
               }}
               sampleRow={parsed?.rows[0]}
             />
@@ -691,12 +721,24 @@ function ImportTab() {
 
             {isPriceOnlyTemplate(sandbox.template) && (
               <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
-                <b>استيراد أسعار فقط:</b> سيحدّث النظام أسعار الأصناف الموجودة برقم الصنف، ولن يغيّر
-                الأسماء أو التصنيفات أو أرصدة المخزون، ولن ينشئ أصنافًا جديدة.
+                <b>استيراد أسعار فقط:</b> سيحدّث النظام سعر البيع للصف الذي يطابق رقم الصنف ووحدته
+                المسجلة في الكتالوج. لن يغيّر الأسماء أو الوحدات أو التصنيفات أو المخزون، ولن ينشئ أصنافًا.
+                {priceDryRunSummary ? (
+                  <div className="mt-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <Stat label="أسعار مطابقة" value={formatInt(priceDryRunSummary.prices)} tone="ok" />
+                    <Stat label="وحدات بديلة مستبعدة" value={formatInt(priceDryRunSummary.alternateUnitRows)} tone="warn" />
+                    <Stat label="أسعار صفرية مستبعدة" value={formatInt(priceDryRunSummary.zeroPrices)} tone="mute" />
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs">
+                    نفّذ «تشغيل تجريبي» أولاً لقراءة وحدة كل صنف ومراجعة عدد الأسعار المطابقة؛ لن تُكتب
+                    أي أسعار أثناء هذه الخطوة.
+                  </p>
+                )}
               </div>
             )}
 
-            {zeroPriceCells.length > 0 && (
+            {!isPriceOnlyTemplate(sandbox.template) && zeroPriceCells.length > 0 && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <b>تنبيه الأسعار الصفرية:</b> وُجدت {formatInt(zeroPriceCells.length)} قيمة صفرية.
                 سيُستبعد كل صفر من الحفظ ولن يغيّر سعر الصنف القائم. الصنف الجديد الذي لا يملك سعراً
@@ -714,7 +756,12 @@ function ImportTab() {
               title="المعاينة والاعتماد — البيانات الفعلية"
               icon={<FileSpreadsheet className="w-4 h-4" />}
             >
-              {preview ? (
+              {isPriceOnlyTemplate(sandbox.template) ? (
+                <p className="text-xs text-muted-foreground">
+                  معاينة الأصناف العامة لا تمثل عملية التسعير. نتيجة الأسعار الدقيقة والوحدات المستبعدة
+                  تظهر في نتيجة التشغيل التجريبي أعلاه.
+                </p>
+              ) : preview ? (
                 <ImportPreviewTable preview={preview} />
               ) : (
                 <p className="text-xs text-muted-foreground">جارٍ تجهيز المعاينة…</p>
@@ -745,7 +792,8 @@ function ImportTab() {
                     !canProceedWithImport(sandbox, humanApproved) ||
                     !categoryPlanReady ||
                     stockPreviewBlocked ||
-                    pricePreviewBlocked
+                    pricePreviewBlocked ||
+                    (isPriceOnlyTemplate(sandbox.template) && !priceDryRunSummary)
                   }
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
