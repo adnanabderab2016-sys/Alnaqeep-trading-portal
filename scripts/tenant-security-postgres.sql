@@ -7,10 +7,27 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true,
   ADD COLUMN IF NOT EXISTS archived_at timestamptz;
 
+DO $
+BEGIN
+  CREATE TYPE public.app_role AS ENUM (
+    'admin', 'system_admin', 'manager', 'warehouse',
+    'accountant', 'customer_manager', 'customer'
+  );
+EXCEPTION
+  WHEN duplicate_object THEN NULL;
+END;
+$;
+
 CREATE TABLE public.user_roles (
   user_id uuid NOT NULL,
   role text NOT NULL,
   UNIQUE (user_id, role)
+);
+
+CREATE TABLE public.role_permissions (
+  role text NOT NULL,
+  permission text NOT NULL,
+  UNIQUE (role, permission)
 );
 
 CREATE TABLE public.user_devices (
@@ -104,6 +121,65 @@ INSERT INTO public.user_roles(user_id, role) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'admin'),
   ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2', 'admin'),
   ('cccccccc-cccc-4ccc-8ccc-ccccccccccc3', 'system_admin');
+
+INSERT INTO public.role_permissions(role, permission)
+VALUES ('admin', 'catalog.manage');
+
+\i supabase/migrations/20270101042000_scope_role_predicate_rpc_to_actor.sql
+
+-- Authenticated role predicates may inspect only the caller's own grants.
+SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+SET request.jwt.claim.role = 'authenticated';
+SET app.test_org = 'org-a';
+
+DO $
+DECLARE
+  _self uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+  _other uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2';
+BEGIN
+  IF NOT public.is_admin_any(_self)
+     OR public.is_admin_any(_other) THEN
+    RAISE EXCEPTION 'admin_role_predicate_not_self_scoped';
+  END IF;
+  IF public.is_system_admin(_other) OR NOT public.is_staff(_self) THEN
+    RAISE EXCEPTION 'system_admin_or_staff_predicate_scope_invalid';
+  END IF;
+  IF NOT public.has_role(_self, 'admin'::public.app_role)
+     OR public.has_role(_other, 'admin'::public.app_role) THEN
+    RAISE EXCEPTION 'has_role_predicate_not_self_scoped';
+  END IF;
+  IF NOT public.has_permission(_self, 'catalog.manage')
+     OR public.has_permission(_other, 'catalog.manage') THEN
+    RAISE EXCEPTION 'has_permission_predicate_not_self_scoped';
+  END IF;
+  IF NOT public.can_edit_prices(_self) OR public.can_edit_prices(_other)
+     OR NOT public.can_edit_stock(_self) OR public.can_edit_stock(_other)
+     OR NOT public.can_manage_catalog(_self) OR public.can_manage_catalog(_other)
+     OR NOT public.can_manage_customers(_self) OR public.can_manage_customers(_other)
+     OR NOT public.can_manage_orders(_self) OR public.can_manage_orders(_other)
+     OR NOT public.can_run_import(_self) OR public.can_run_import(_other)
+     OR NOT public.can_import(_self, 'products')
+     OR public.can_import(_other, 'products') THEN
+    RAISE EXCEPTION 'authorization_predicate_not_self_scoped';
+  END IF;
+END;
+$;
+
+-- Trusted backend service_role retains the ability to inspect target-user roles.
+SET request.jwt.claim.sub = '';
+SET request.jwt.claim.role = 'service_role';
+DO $
+BEGIN
+  IF NOT public.is_admin_any('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2')
+     OR NOT public.can_manage_orders('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb2') THEN
+    RAISE EXCEPTION 'service_role_role_inspection_regressed';
+  END IF;
+END;
+$;
+
+SET request.jwt.claim.sub = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1';
+SET request.jwt.claim.role = 'authenticated';
+SET app.test_org = 'org-a';
 
 INSERT INTO public.user_devices(user_id, device_id, device_label) VALUES
   ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1', 'DEVICE-ORG-A', 'Org A owner device'),
