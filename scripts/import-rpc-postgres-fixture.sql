@@ -102,7 +102,8 @@ CREATE TABLE public.products (
   is_active boolean NOT NULL DEFAULT true,
   stock_known boolean NOT NULL DEFAULT false,
   deleted_at timestamptz,
-  is_customer_visible boolean NOT NULL DEFAULT true
+  is_customer_visible boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE FUNCTION public.maintain_stock_baseline()
