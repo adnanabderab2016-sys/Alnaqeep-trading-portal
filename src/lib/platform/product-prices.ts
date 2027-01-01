@@ -35,10 +35,8 @@ export function hasOnlyZeroSalePrice(row: Readonly<Record<string, unknown>>): bo
       value !== "" &&
       !(typeof value === "string" && value.trim() === ""),
   );
-  return (
-    supplied.length > 0 &&
-    supplied.every(({ field, value }) => coerceValue(field, value) === 0)
-  );
+  if (supplied.length === 0) return false;
+  return supplied.every(({ field, value }) => coerceValue(field, value) === 0);
 }
 
 export type ZeroPriceImportCell = {
