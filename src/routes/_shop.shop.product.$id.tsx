@@ -121,7 +121,7 @@ function ProductDetail() {
             <div className="flex items-center border rounded-lg overflow-hidden">
               <button
                 type="button"
-                disabled={!canOrder}
+                disabled={!canOrder || qty <= 1}
                 onClick={() => setQty(Math.max(1, qty - 1))}
                 className="p-2 hover:bg-muted disabled:opacity-50"
               >
