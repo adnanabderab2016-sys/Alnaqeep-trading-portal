@@ -385,8 +385,8 @@ export function partitionProductPriceChanges(
     const savedPrice = saved?.price;
     const isSame =
       saved !== undefined &&
-      Number.isFinite(savedPrice) &&
-      Math.abs(savedPrice - Number(row.price)) <= 0.000001;
+      Number.isFinite(saved.price) &&
+      Math.abs(saved.price - Number(row.price)) <= 0.000001;
 
     if (isSame) {
       unchangedRows.push(row);
