@@ -22,18 +22,23 @@ export function hasExplicitSalePrice(row: Readonly<Record<string, unknown>>): bo
   return SALE_PRICE_FIELDS.some((field) => {
     const value = row[field];
     if (value === null || value === undefined || value === "") return false;
-    const price = Number(value);
-    return Number.isFinite(price) && price > 0;
+    const price = coerceValue(field, value);
+    return typeof price === "number" && Number.isFinite(price) && price > 0;
   });
 }
 
 export function hasOnlyZeroSalePrice(row: Readonly<Record<string, unknown>>): boolean {
-  const supplied = SALE_PRICE_FIELDS
-    .map((field) => ({ field, value: row[field] }))
-    .filter(({ value }) => value !== null && value !== undefined && value !== ""
-      && !(typeof value === "string" && value.trim() === ""));
-  return supplied.length > 0
-    && supplied.every(({ field, value }) => coerceValue(field, value) === 0);
+  const supplied = SALE_PRICE_FIELDS.map((field) => ({ field, value: row[field] })).filter(
+    ({ value }) =>
+      value !== null &&
+      value !== undefined &&
+      value !== "" &&
+      !(typeof value === "string" && value.trim() === ""),
+  );
+  return (
+    supplied.length > 0 &&
+    supplied.every(({ field, value }) => coerceValue(field, value) === 0)
+  );
 }
 
 export type ZeroPriceImportCell = {
@@ -57,8 +62,14 @@ export function findZeroPriceImportCells(
   for (const [rowIndex, row] of rows.entries()) {
     for (const source of PRICE_SOURCE_FIELDS) {
       const raw = row[source.field];
-      if (raw === null || raw === undefined || raw === ""
-        || (typeof raw === "string" && raw.trim() === "")) continue;
+      if (
+        raw === null ||
+        raw === undefined ||
+        raw === "" ||
+        (typeof raw === "string" && raw.trim() === "")
+      ) {
+        continue;
+      }
       if (coerceValue(source.field, raw) !== 0) continue;
       cells.push({
         sku: String(row.sku ?? "").trim() || "بدون رقم صنف",
