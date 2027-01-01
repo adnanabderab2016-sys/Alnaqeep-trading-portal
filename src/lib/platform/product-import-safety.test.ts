@@ -191,7 +191,6 @@ describe("existing-product stock import guard", () => {
   });
 });
 
-
 describe("multi-unit product import guard", () => {
   it("detects one SKU mapped to separate sale units and preserves source row numbers", () => {
     expect(

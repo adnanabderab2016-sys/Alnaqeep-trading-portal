@@ -21,10 +21,7 @@ export interface ProductUnitConflict {
 export function findConflictingProductUnits(
   rows: readonly ProductImportRow[],
 ): ProductUnitConflict[] {
-  const grouped = new Map<
-    string,
-    { sku: string; units: Map<string, string>; rows: number[] }
-  >();
+  const grouped = new Map<string, { sku: string; units: Map<string, string>; rows: number[] }>();
 
   rows.forEach((row, index) => {
     const sku = String(row.sku ?? "").trim();
