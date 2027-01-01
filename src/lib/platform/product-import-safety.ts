@@ -1,3 +1,5 @@
+import { normalizeMatchKey } from "./match-key";
+
 /**
  * Product import safety policy.
  *
@@ -9,9 +11,72 @@ export const REQUIRED_BASE_PRICE_FIELD = "price_wholesale_wholesale" as const;
 
 export type ProductImportRow = Record<string, unknown>;
 
+export interface ProductUnitConflict {
+  sku: string;
+  units: string[];
+  rows: number[];
+}
+
+/** Detect repeated product codes that represent different sale/stock units. */
+export function findConflictingProductUnits(
+  rows: readonly ProductImportRow[],
+): ProductUnitConflict[] {
+  const grouped = new Map<string, { sku: string; units: Map<string, string>; rows: number[] }>();
+
+  rows.forEach((row, index) => {
+    const sku = String(row.sku ?? "").trim();
+    const skuKey = normalizeMatchKey(sku);
+    if (!sku || !skuKey) return;
+
+    const rawUnit = row.unit;
+    const unit =
+      rawUnit === null || rawUnit === undefined || String(rawUnit).trim() === ""
+        ? "بدون وحدة"
+        : String(rawUnit).trim();
+    const unitKey = normalizeMatchKey(unit) || "__MISSING_UNIT__";
+    const entry = grouped.get(skuKey) ?? {
+      sku,
+      units: new Map<string, string>(),
+      rows: [],
+    };
+    entry.units.set(unitKey, unit);
+    entry.rows.push(index + 2);
+    grouped.set(skuKey, entry);
+  });
+
+  return [...grouped.values()]
+    .filter((entry) => entry.units.size > 1)
+    .map((entry) => ({
+      sku: entry.sku,
+      units: [...entry.units.values()],
+      rows: entry.rows,
+    }))
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
+/** Arabic, actionable reason displayed by both preview and commit boundaries. */
+export function formatProductUnitConflictMessage(
+  conflicts: readonly ProductUnitConflict[],
+): string {
+  const examples = conflicts
+    .slice(0, 6)
+    .map((conflict) => {
+      const rows = conflict.rows.join("، ");
+      return `${conflict.sku} (${conflict.units.join(" / ")}) — صفوف ${rows}`;
+    })
+    .join("؛ ");
+  const remaining = conflicts.length > 6 ? `؛ وهناك ${conflicts.length - 6} أرقام أخرى` : "";
+  return `أُوقف الاستيراد قبل الكتابة: ${conflicts.length} رقم صنف مكرر بوحدات مختلفة. قاعدة البيانات الحالية لا تحفظ وحدة أو سعراً أو رصيداً مستقلاً لكل وحدة. أمثلة: ${examples}${remaining}. لا يمكن تجاوز هذا التحذير بالموافقة البشرية، ولا يجوز استنتاج معامل التحويل من السعر؛ يلزم تفعيل وحدات الصنف ومعامل تحويل معتمد لكل وحدة.`;
+}
+
 export interface ExistingStockImportCheck {
   invalidRows: number;
   unknownSkus: string[];
+}
+
+export interface ExistingProductImportFlags {
+  is_active: boolean;
+  is_customer_visible: boolean;
 }
 
 /** يشترط SKU معروفًا وكمية صريحة غير سالبة لكل صف في ملف الأرصدة. */
@@ -72,7 +137,7 @@ function hasValidBasePrice(row: ProductImportRow): boolean {
  */
 export function stageUnsafeNewProducts(
   rows: readonly ProductImportRow[],
-  existingSkus: ReadonlySet<string>,
+  existingProducts: ReadonlyMap<string, ExistingProductImportFlags>,
 ): ProductImportSafetyResult {
   const stagedSkus: string[] = [];
   const readyToPublishSkus: string[] = [];
@@ -80,17 +145,19 @@ export function stageUnsafeNewProducts(
 
   const result = rows.map((row) => {
     const sku = String(row.sku ?? "").trim();
-    const isExisting = sku.length > 0 && existingSkus.has(sku);
+    const existingFlags = sku ? existingProducts.get(sku) : undefined;
+    const isExisting = !!existingFlags;
     const stockKnown = hasKnownStock(row);
     if (stockKnown) stockKnownCount += 1;
 
     const withStockKnowledge: ProductImportRow = {
       ...row,
-      // Explicit nulls keep the JSON record shape stable for mixed existing/new
-      // rows while COALESCE preserves the stored value for existing products.
+      // Preserve the current publication flags for existing products using
+      // actual database booleans. Explicit NULL fails PostgreSQL NOT NULL
+      // constraints before ON CONFLICT can apply COALESCE.
       stock_known: stockKnown ? true : isExisting ? null : false,
-      is_active: isExisting ? (row.is_active ?? null) : false,
-      is_customer_visible: isExisting ? (row.is_customer_visible ?? null) : false,
+      is_active: row.is_active ?? existingFlags?.is_active ?? false,
+      is_customer_visible: row.is_customer_visible ?? existingFlags?.is_customer_visible ?? false,
     };
 
     // Never hide or deactivate an existing product because the import omitted

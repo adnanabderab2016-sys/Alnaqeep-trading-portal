@@ -4,10 +4,18 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { buildCsv, downloadCsv } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileSpreadsheet, Loader2, CheckCircle2, XCircle, Ban, Clock, Undo2 } from "lucide-react";
+import {
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Ban,
+  Clock,
+  Undo2,
+} from "lucide-react";
 import { undoImportJob } from "@/lib/import-upsert";
 import { toast } from "sonner";
-
 
 export const Route = createFileRoute("/admin/import-logs")({
   component: ImportLogs,
@@ -29,7 +37,6 @@ const STATUS_CLR: Record<string, string> = {
   cancelled: "bg-slate-200 text-slate-600",
   rolled_back: "bg-amber-100 text-amber-800",
 };
-
 
 function ImportLogs() {
   const [selected, setSelected] = useState<string | null>(null);
@@ -128,7 +135,6 @@ function ImportLogs() {
     }
   };
 
-
   const uniqueTables = Array.from(new Set((jobs ?? []).map((job) => job.table_name)));
 
   return (
@@ -148,7 +154,11 @@ function ImportLogs() {
           className="h-9 border rounded-lg px-2 text-sm"
         >
           <option value="">كل الجداول</option>
-          {uniqueTables.map((t) => <option key={t} value={t}>{t}</option>)}
+          {uniqueTables.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -181,7 +191,9 @@ function ImportLogs() {
                     {j.file_name || <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="p-2">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${STATUS_CLR[j.status]}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${STATUS_CLR[j.status]}`}
+                    >
                       {STATUS_ICON[j.status]} {j.status}
                     </span>
                   </td>
@@ -234,7 +246,6 @@ function ImportLogs() {
                         تم التراجع
                       </span>
                     )}
-
                   </td>
                 </tr>
               ))}
@@ -254,10 +265,7 @@ function ImportLogs() {
         <div className="border rounded-xl bg-white overflow-hidden">
           <div className="p-3 border-b flex items-center justify-between">
             <div className="font-bold text-sm">تفاصيل الصفوف المرفوضة/الفاشلة</div>
-            <button
-              onClick={() => setSelected(null)}
-              className="text-xs underline"
-            >
+            <button onClick={() => setSelected(null)} className="text-xs underline">
               إغلاق
             </button>
           </div>
@@ -277,9 +285,7 @@ function ImportLogs() {
                     <td className="p-2 text-center">{r.row_index}</td>
                     <td className="p-2 text-center">{r.kind}</td>
                     <td className="p-2 text-red-700">{r.reason}</td>
-                    <td className="p-2 font-mono text-[10px] break-all">
-                      {JSON.stringify(r.raw)}
-                    </td>
+                    <td className="p-2 font-mono text-[10px] break-all">{JSON.stringify(r.raw)}</td>
                   </tr>
                 ))}
                 {!rows?.length && (

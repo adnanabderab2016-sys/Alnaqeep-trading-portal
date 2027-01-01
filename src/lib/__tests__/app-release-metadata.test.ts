@@ -20,16 +20,10 @@ describe("Android release metadata consistency", () => {
 
   it("matches versionName and versionCode across source and workflow", () => {
     expect(gradle).toContain(`versionName "${APP_RELEASE.versionName}"`);
-    expect(gradle).toMatch(
-      new RegExp(`versionCode\\s+${APP_RELEASE.versionCode}\\b`),
-    );
+    expect(gradle).toMatch(new RegExp(`versionCode\\s+${APP_RELEASE.versionCode}\\b`));
     if (workflow) {
-      expect(workflow).toContain(
-        `EXPECTED_VERSION_NAME: "${APP_RELEASE.versionName}"`,
-      );
-      expect(workflow).toContain(
-        `EXPECTED_VERSION_CODE: "${APP_RELEASE.versionCode}"`,
-      );
+      expect(workflow).toContain(`EXPECTED_VERSION_NAME: "${APP_RELEASE.versionName}"`);
+      expect(workflow).toContain(`EXPECTED_VERSION_CODE: "${APP_RELEASE.versionCode}"`);
     }
   });
 });

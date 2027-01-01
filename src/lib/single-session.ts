@@ -14,13 +14,25 @@ const KEY = "alamri.session.key";
 export function localSessionKey(): string {
   if (typeof window === "undefined") return "";
   let k: string | null = null;
-  try { k = localStorage.getItem(KEY); } catch { /* تخزين محجوب */ }
+  try {
+    k = localStorage.getItem(KEY);
+  } catch {
+    /* تخزين محجوب */
+  }
   if (!k) {
     // ترحيل المفتاح القديم من sessionStorage إن وُجد حتى لا يُطرد المستخدم الحالي.
-    try { k = sessionStorage.getItem(KEY); } catch { /* ignore */ }
+    try {
+      k = sessionStorage.getItem(KEY);
+    } catch {
+      /* ignore */
+    }
   }
   if (!k) k = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  try { localStorage.setItem(KEY, k); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(KEY, k);
+  } catch {
+    /* ignore */
+  }
   return k;
 }
 

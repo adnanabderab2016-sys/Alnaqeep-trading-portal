@@ -32,7 +32,10 @@ export const JOB_TIMEOUT_BUDGETS = {
 export type JobKind = keyof typeof JOB_TIMEOUT_BUDGETS;
 
 export class JobTimeoutError extends Error {
-  constructor(public kind: JobKind, public budgetMs: number) {
+  constructor(
+    public kind: JobKind,
+    public budgetMs: number,
+  ) {
     super(`تجاوزت المهمة «${kind}» ميزانيتها الزمنية (${budgetMs} مللي ثانية) وأُلغيت بأمان.`);
     this.name = "JobTimeoutError";
   }

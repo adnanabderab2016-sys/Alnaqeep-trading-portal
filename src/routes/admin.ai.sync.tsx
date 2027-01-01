@@ -4,8 +4,26 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { buildCsv, downloadCsv } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { Upload, Trash2, FileSpreadsheet, AlertTriangle, CheckCircle2, Database, ShieldCheck, Loader2, XCircle, Download, FlaskConical } from "lucide-react";
-import { parseOnyxFile, KIND_LABEL, TARGET_TABLE, type OnyxReportKind, type ParseResult } from "@/lib/onyx-import";
+import {
+  Upload,
+  Trash2,
+  FileSpreadsheet,
+  AlertTriangle,
+  CheckCircle2,
+  Database,
+  ShieldCheck,
+  Loader2,
+  XCircle,
+  Download,
+  FlaskConical,
+} from "lucide-react";
+import {
+  parseOnyxFile,
+  KIND_LABEL,
+  TARGET_TABLE,
+  type OnyxReportKind,
+  type ParseResult,
+} from "@/lib/onyx-import";
 import { assertWriteAllowed, canonicalizeRows } from "@/lib/platform/ssot";
 import { runImportJob, type ImportProgress, type ImportJobResult } from "@/lib/import-upsert";
 
@@ -26,13 +44,29 @@ function AiSync() {
   const { data: batches } = useQuery({
     queryKey: ["ai-batches"],
     queryFn: async () =>
-      (await supabase.from("ai_sync_batches").select("*").order("created_at", { ascending: false }).limit(100)).data ?? [],
+      (
+        await supabase
+          .from("ai_sync_batches")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(100)
+      ).data ?? [],
   });
 
   const counts = useQuery({
     queryKey: ["ai-counts"],
     queryFn: async () => {
-      const tables = ["ai_products_snapshot", "ai_stock_snapshot", "ai_sales_snapshot", "ai_customers_snapshot", "ai_stock_movements_snapshot", "ai_purchases_snapshot", "ai_supplier_obligations_snapshot", "ai_customer_receivables_snapshot", "ai_cashiers_snapshot"] as const;
+      const tables = [
+        "ai_products_snapshot",
+        "ai_stock_snapshot",
+        "ai_sales_snapshot",
+        "ai_customers_snapshot",
+        "ai_stock_movements_snapshot",
+        "ai_purchases_snapshot",
+        "ai_supplier_obligations_snapshot",
+        "ai_customer_receivables_snapshot",
+        "ai_cashiers_snapshot",
+      ] as const;
       const out: Record<string, number> = {};
       for (const t of tables) {
         const { count } = await supabase.from(t as any).select("*", { count: "exact", head: true });
@@ -82,13 +116,18 @@ function AiSync() {
       .single();
     // بوابة SSOT: مسار أونكس تحليلي معزول + مفاتيح تجارية قياسية.
     assertWriteAllowed(preview.targetTable, "onyx_pro");
-    const rows = canonicalizeRows(
-      preview.validRows.map((r) => ({ ...r, batch_id: batch?.id })),
-    );
+    const rows = canonicalizeRows(preview.validRows.map((r) => ({ ...r, batch_id: batch?.id })));
 
     const controller = new AbortController();
     abortRef.current = controller;
-    setProgress({ processed: 0, total: rows.length, inserted: 0, updated: 0, failed: 0, etaMs: null });
+    setProgress({
+      processed: 0,
+      total: rows.length,
+      inserted: 0,
+      updated: 0,
+      failed: 0,
+      etaMs: null,
+    });
     setRunResult(null);
     try {
       const res = await runImportJob({
@@ -108,7 +147,7 @@ function AiSync() {
         dryRun
           ? `وضع تجربة — ${res.read} صف مقروء، ${res.deduped} مكرر، ${res.failed} مرفوض`
           : `تم استيراد ${res.written} صف (مُضاف ${res.inserted} • مُحدَّث ${res.updated})` +
-            (res.deduped ? ` • دمج ${res.deduped} مكرر داخل الملف` : ""),
+              (res.deduped ? ` • دمج ${res.deduped} مكرر داخل الملف` : ""),
       );
       if (!dryRun) {
         setPreview(null);
@@ -131,9 +170,13 @@ function AiSync() {
   const cancelImport = async () => {
     abortRef.current?.abort();
     if (runResult?.jobId) {
-      await supabase.from("import_jobs").update({
-        status: "cancelled", cancelled_at: new Date().toISOString(),
-      }).eq("id", runResult.jobId);
+      await supabase
+        .from("import_jobs")
+        .update({
+          status: "cancelled",
+          cancelled_at: new Date().toISOString(),
+        })
+        .eq("id", runResult.jobId);
     }
   };
 
@@ -145,11 +188,15 @@ function AiSync() {
       .eq("job_id", runResult.jobId);
     const csv = buildCsv(
       ["row_index", "kind", "reason", "raw"],
-      (data ?? []).map((r: any) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
+      (data ?? []).map((r: any) => [
+        r.row_index,
+        r.kind,
+        JSON.stringify(r.reason),
+        JSON.stringify(r.raw ?? {}),
+      ]),
     );
     downloadCsv(`import-errors-${runResult.jobId}.csv`, csv);
   };
-
 
   const delBatch = useMutation({
     mutationFn: async (id: string) => {
@@ -193,24 +240,39 @@ function AiSync() {
           <ShieldCheck className="w-6 h-6 text-emerald-600 shrink-0 mt-0.5" />
           <div className="text-sm text-emerald-900">
             <div className="font-bold mb-1">استيراد من Onyx Pro 8.2 — بيئة تحليل معزولة</div>
-            جميع البيانات المستوردة تُحفظ حصراً في جداول <code className="bg-white px-1 rounded">ai_*</code> ولا تمس أي جدول من بوابة النقيب (المنتجات، العملاء، الطلبات). يتم استخراج البيانات من الملف ثم يُتخلَّص منه فوراً — لا يتم تخزين ملفات Excel داخل النظام.
+            جميع البيانات المستوردة تُحفظ حصراً في جداول{" "}
+            <code className="bg-white px-1 rounded">ai_*</code> ولا تمس أي جدول من بوابة النقيب
+            (المنتجات، العملاء، الطلبات). يتم استخراج البيانات من الملف ثم يُتخلَّص منه فوراً — لا
+            يتم تخزين ملفات Excel داخل النظام.
           </div>
         </div>
       </div>
 
       {/* Data sources overview */}
       <div className="rounded-xl border p-4 bg-white">
-        <div className="font-bold mb-3 flex items-center gap-2"><Database className="w-4 h-4" /> مصادر البيانات الحالية داخل نظام الذكاء الاصطناعي</div>
+        <div className="font-bold mb-3 flex items-center gap-2">
+          <Database className="w-4 h-4" /> مصادر البيانات الحالية داخل نظام الذكاء الاصطناعي
+        </div>
         <div className="grid md:grid-cols-3 gap-2 text-sm">
           {(["onyx", "demo", "manual"] as const).map((k) => (
             <div key={k} className="border rounded-lg p-3 flex items-center justify-between">
               <div>
-                <div className="font-semibold">{k === "onyx" ? "مستورد من Onyx" : k === "demo" ? "بيانات تجريبية" : "استيراد يدوي"}</div>
-                <div className="text-xs text-muted-foreground">{bySource[k]?.count ?? 0} دفعة • {bySource[k]?.rows ?? 0} صف</div>
+                <div className="font-semibold">
+                  {k === "onyx"
+                    ? "مستورد من Onyx"
+                    : k === "demo"
+                      ? "بيانات تجريبية"
+                      : "استيراد يدوي"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {bySource[k]?.count ?? 0} دفعة • {bySource[k]?.rows ?? 0} صف
+                </div>
               </div>
               {(bySource[k]?.count ?? 0) > 0 && (
                 <button
-                  onClick={() => { if (confirm(`حذف كل بيانات ${k}؟ لا يمكن التراجع.`)) purgeKind.mutate(k); }}
+                  onClick={() => {
+                    if (confirm(`حذف كل بيانات ${k}؟ لا يمكن التراجع.`)) purgeKind.mutate(k);
+                  }}
                   className="text-destructive hover:bg-destructive/10 px-2 py-1 rounded text-xs flex items-center gap-1"
                 >
                   <Trash2 className="w-3 h-3" /> حذف الكل
@@ -223,7 +285,9 @@ function AiSync() {
           <div className="mt-3 grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
             {Object.entries(counts.data).map(([t, n]) => (
               <div key={t} className="border rounded p-2 bg-muted/30">
-                <div className="text-muted-foreground truncate" title={t}>{t.replace("ai_", "").replace("_snapshot", "")}</div>
+                <div className="text-muted-foreground truncate" title={t}>
+                  {t.replace("ai_", "").replace("_snapshot", "")}
+                </div>
                 <div className="font-bold">{n.toLocaleString("ar-EG")}</div>
               </div>
             ))}
@@ -233,21 +297,34 @@ function AiSync() {
 
       {/* Import */}
       <div className="rounded-xl border p-4 bg-white">
-        <div className="font-bold mb-3 flex items-center gap-2"><FileSpreadsheet className="w-4 h-4" /> رفع ملف Onyx</div>
+        <div className="font-bold mb-3 flex items-center gap-2">
+          <FileSpreadsheet className="w-4 h-4" /> رفع ملف Onyx
+        </div>
         <div className="grid md:grid-cols-3 gap-3">
           <div>
             <label className="text-xs text-muted-foreground">نوع التقرير</label>
             <select
               value={kind}
-              onChange={(e) => { setKind(e.target.value as OnyxReportKind); setPreview(null); }}
+              onChange={(e) => {
+                setKind(e.target.value as OnyxReportKind);
+                setPreview(null);
+              }}
               className="w-full h-10 border rounded-lg px-2"
             >
-              {KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABEL[k]}
+                </option>
+              ))}
             </select>
-            <div className="text-[11px] text-muted-foreground mt-1">الهدف: {TARGET_TABLE[kind]}</div>
+            <div className="text-[11px] text-muted-foreground mt-1">
+              الهدف: {TARGET_TABLE[kind]}
+            </div>
           </div>
           <div className="md:col-span-2">
-            <label className="text-xs text-muted-foreground">ملف Excel أو CSV أو PDF (يتم تحليل الأعمدة تلقائيًا)</label>
+            <label className="text-xs text-muted-foreground">
+              ملف Excel أو CSV أو PDF (يتم تحليل الأعمدة تلقائيًا)
+            </label>
             <input
               type="file"
               accept=".xlsx,.xls,.csv,.pdf,application/pdf"
@@ -281,12 +358,16 @@ function AiSync() {
                 معاينة الاستيراد — {KIND_LABEL[preview.kind]}
               </div>
               <div className="text-xs text-muted-foreground mt-0.5">
-                صف العناوين: {preview.headerRow} • إجمالي الصفوف: {preview.totalRows} • صالح: {preview.validRows.length} • أخطاء: {preview.errors.length}
+                صف العناوين: {preview.headerRow} • إجمالي الصفوف: {preview.totalRows} • صالح:{" "}
+                {preview.validRows.length} • أخطاء: {preview.errors.length}
               </div>
             </div>
             <div className="flex gap-2 flex-wrap">
               <button
-                onClick={() => { setPreview(null); setFile(null); }}
+                onClick={() => {
+                  setPreview(null);
+                  setFile(null);
+                }}
                 disabled={!!progress}
                 className="h-10 px-3 border rounded-lg text-sm hover:bg-muted disabled:opacity-50"
               >
@@ -317,7 +398,8 @@ function AiSync() {
               <div className="flex items-center justify-between text-sm">
                 <div className="flex items-center gap-2 font-semibold">
                   <Loader2 className="w-4 h-4 animate-spin text-primary" />
-                  التقدم: {progress.total ? Math.round((progress.processed / progress.total) * 100) : 0}%
+                  التقدم:{" "}
+                  {progress.total ? Math.round((progress.processed / progress.total) * 100) : 0}%
                 </div>
                 <button
                   onClick={cancelImport}
@@ -329,14 +411,20 @@ function AiSync() {
               <div className="h-2 bg-white rounded-full overflow-hidden border">
                 <div
                   className="h-full bg-primary transition-all"
-                  style={{ width: `${progress.total ? (progress.processed / progress.total) * 100 : 0}%` }}
+                  style={{
+                    width: `${progress.total ? (progress.processed / progress.total) * 100 : 0}%`,
+                  }}
                 />
               </div>
               <div className="text-xs text-muted-foreground grid grid-cols-2 md:grid-cols-4 gap-2">
-                <span>مُنجز: {progress.processed} / {progress.total}</span>
+                <span>
+                  مُنجز: {progress.processed} / {progress.total}
+                </span>
                 <span>مُضاف: {progress.inserted}</span>
                 <span>مُحدَّث: {progress.updated}</span>
-                <span>الوقت المتبقي: {progress.etaMs ? `${Math.ceil(progress.etaMs / 1000)} ث` : "—"}</span>
+                <span>
+                  الوقت المتبقي: {progress.etaMs ? `${Math.ceil(progress.etaMs / 1000)} ث` : "—"}
+                </span>
               </div>
             </div>
           )}
@@ -345,7 +433,8 @@ function AiSync() {
           {runResult && !progress && (
             <div className="px-4 py-3 border-b bg-emerald-50 space-y-2">
               <div className="flex items-center gap-2 font-semibold text-emerald-800 text-sm">
-                <CheckCircle2 className="w-4 h-4" /> اكتمل — {runResult.status === "dry_run" ? "وضع تجربة" : "الاستيراد"}
+                <CheckCircle2 className="w-4 h-4" /> اكتمل —{" "}
+                {runResult.status === "dry_run" ? "وضع تجربة" : "الاستيراد"}
               </div>
               <div className="text-xs grid grid-cols-2 md:grid-cols-4 gap-2 text-emerald-900">
                 <span>مقروء: {runResult.read}</span>
@@ -366,7 +455,6 @@ function AiSync() {
             </div>
           )}
 
-
           {Object.keys(preview.detectedColumns).length > 0 && (
             <div className="px-4 py-3 border-b bg-muted/30">
               <div className="text-xs font-bold mb-1">الأعمدة المكتشفة تلقائيًا:</div>
@@ -385,13 +473,20 @@ function AiSync() {
           {preview.errors.length > 0 && (
             <div className="px-4 py-3 border-b bg-amber-50">
               <div className="text-xs font-bold mb-1 flex items-center gap-1 text-amber-800">
-                <AlertTriangle className="w-3 h-3" /> صفوف تم تجاوزها ({preview.errors.length}) — لن توقف الاستيراد
+                <AlertTriangle className="w-3 h-3" /> صفوف تم تجاوزها ({preview.errors.length}) — لن
+                توقف الاستيراد
               </div>
               <div className="max-h-32 overflow-auto text-xs space-y-0.5">
                 {preview.errors.slice(0, 50).map((e, i) => (
-                  <div key={i} className="text-amber-900">صف {e.row}: {e.reason}</div>
+                  <div key={i} className="text-amber-900">
+                    صف {e.row}: {e.reason}
+                  </div>
                 ))}
-                {preview.errors.length > 50 && <div className="text-muted-foreground">... و {preview.errors.length - 50} أخرى</div>}
+                {preview.errors.length > 50 && (
+                  <div className="text-muted-foreground">
+                    ... و {preview.errors.length - 50} أخرى
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -401,13 +496,21 @@ function AiSync() {
               <table className="w-full text-xs">
                 <thead className="bg-muted sticky top-0">
                   <tr>
-                    {Object.keys(preview.validRows[0]).map((k) => <th key={k} className="p-2 text-right">{k}</th>)}
+                    {Object.keys(preview.validRows[0]).map((k) => (
+                      <th key={k} className="p-2 text-right">
+                        {k}
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
                   {preview.validRows.slice(0, 50).map((r, i) => (
                     <tr key={i} className="border-t">
-                      {Object.values(r).map((v: any, j) => <td key={j} className="p-2">{v === null ? "—" : String(v)}</td>)}
+                      {Object.values(r).map((v: any, j) => (
+                        <td key={j} className="p-2">
+                          {v === null ? "—" : String(v)}
+                        </td>
+                      ))}
                     </tr>
                   ))}
                 </tbody>
@@ -431,9 +534,17 @@ function AiSync() {
               <div className="min-w-0">
                 <div className="font-semibold flex items-center gap-2 flex-wrap">
                   <span>{KIND_LABEL[b.data_type as OnyxReportKind] || b.data_type}</span>
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-muted">{b.rows_count} صف</span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${b.source_kind === "onyx" ? "bg-emerald-100 text-emerald-800" : b.source_kind === "demo" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}>
-                    {b.source_kind === "onyx" ? "Onyx" : b.source_kind === "demo" ? "تجريبي" : "يدوي"}
+                  <span className="text-xs px-2 py-0.5 rounded-full bg-muted">
+                    {b.rows_count} صف
+                  </span>
+                  <span
+                    className={`text-xs px-2 py-0.5 rounded-full ${b.source_kind === "onyx" ? "bg-emerald-100 text-emerald-800" : b.source_kind === "demo" ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-700"}`}
+                  >
+                    {b.source_kind === "onyx"
+                      ? "Onyx"
+                      : b.source_kind === "demo"
+                        ? "تجريبي"
+                        : "يدوي"}
                   </span>
                 </div>
                 <div className="text-xs text-muted-foreground truncate">
@@ -441,14 +552,18 @@ function AiSync() {
                 </div>
               </div>
               <button
-                onClick={() => { if (confirm("حذف هذه الدفعة وكل بياناتها؟")) delBatch.mutate(b.id); }}
+                onClick={() => {
+                  if (confirm("حذف هذه الدفعة وكل بياناتها؟")) delBatch.mutate(b.id);
+                }}
                 className="text-destructive hover:bg-destructive/10 p-2 rounded shrink-0"
               >
                 <Trash2 className="w-4 h-4" />
               </button>
             </div>
           ))}
-          {!batches?.length && <div className="p-6 text-center text-sm text-muted-foreground">لا توجد دفعات بعد</div>}
+          {!batches?.length && (
+            <div className="p-6 text-center text-sm text-muted-foreground">لا توجد دفعات بعد</div>
+          )}
         </div>
       </div>
     </div>

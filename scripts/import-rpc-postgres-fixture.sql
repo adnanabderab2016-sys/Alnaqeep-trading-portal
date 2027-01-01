@@ -96,13 +96,31 @@ CREATE TABLE public.products (
   name text NOT NULL,
   organization_id text NOT NULL,
   stock integer NOT NULL DEFAULT 0,
+  stock_baseline integer NOT NULL DEFAULT 0,
   unit text,
   barcode text,
   is_active boolean NOT NULL DEFAULT true,
   stock_known boolean NOT NULL DEFAULT false,
   deleted_at timestamptz,
-  is_customer_visible boolean NOT NULL DEFAULT true
+  is_customer_visible boolean NOT NULL DEFAULT true,
+  updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE FUNCTION public.maintain_stock_baseline()
+RETURNS trigger LANGUAGE plpgsql
+AS $function$
+BEGIN
+  IF TG_OP = 'UPDATE' AND NEW.stock_baseline IS DISTINCT FROM OLD.stock_baseline THEN
+    RETURN NEW;
+  END IF;
+  NEW.stock_baseline := GREATEST(COALESCE(NEW.stock_baseline, 0), COALESCE(NEW.stock, 0));
+  RETURN NEW;
+END;
+$function$;
+
+CREATE TRIGGER products_stock_baseline
+BEFORE INSERT OR UPDATE OF stock, stock_baseline ON public.products
+FOR EACH ROW EXECUTE FUNCTION public.maintain_stock_baseline();
 
 CREATE TABLE public.categories (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -313,6 +331,8 @@ FOR EACH ROW EXECUTE FUNCTION public.test_delay_product_insert();
 \i supabase/migrations/20261231030000_apply_pricing_batch_atomically.sql
 \i supabase/migrations/20261231040000_import_prices_atomically_and_enforce_price_permissions.sql
 \i supabase/migrations/20270101020000_expand_atomic_pricing_batch_to_2000_rows.sql
+\i supabase/migrations/20270101040000_preserve_fractional_product_stock.sql
+\i supabase/migrations/20270101041000_preserve_fractional_stock_sync.sql
 -- Re-applying the tenant-scoped name migration must also remain safe.
 \i supabase/migrations/20261230012000_scope_category_name_uniqueness.sql
 

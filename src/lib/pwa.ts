@@ -40,8 +40,12 @@ export function registerPWA() {
 
   const host = window.location.hostname;
   const inIframe = window.self !== window.top;
-  const PRODUCTION_HOSTS: string[] = String(import.meta.env.VITE_PWA_PRODUCTION_HOSTS || "").split(",").map((host: string) => host.trim().toLowerCase()).filter(Boolean);
-  const nativeBridge = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  const PRODUCTION_HOSTS: string[] = String(import.meta.env.VITE_PWA_PRODUCTION_HOSTS || "")
+    .split(",")
+    .map((host: string) => host.trim().toLowerCase())
+    .filter(Boolean);
+  const nativeBridge = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean } })
+    .Capacitor;
   const isNativeApp =
     nativeBridge?.isNativePlatform?.() === true ||
     host === "localhost" ||
@@ -70,5 +74,7 @@ export function registerPWA() {
   void removeLegacyPwaCaches(caches)
     .then(() => unregisterLegacyWorkers(navigator.serviceWorker))
     .catch(() => false)
-    .finally(() => navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}));
+    .finally(() =>
+      navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).catch(() => {}),
+    );
 }

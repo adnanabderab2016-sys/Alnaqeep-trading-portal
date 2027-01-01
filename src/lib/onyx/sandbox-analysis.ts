@@ -60,7 +60,11 @@ export interface OnyxAnalysis {
 }
 
 const EMPTY_KINDS: Record<OnyxRowKind, number> = {
-  products: 0, stock: 0, sales: 0, purchases: 0, customers: 0,
+  products: 0,
+  stock: 0,
+  sales: 0,
+  purchases: 0,
+  customers: 0,
 };
 
 /** التحليل الكامل لملف أونكس مستورد — لا مدخلات أخرى، لا مصادر أخرى. */
@@ -111,7 +115,8 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
   let salesQty = 0;
   for (const s of sales) {
     const qty = n(s.quantity);
-    const amount = s.amount != null ? n(s.amount) : qty * n(s.price ?? priceBySku.get(key(s.sku)) ?? 0);
+    const amount =
+      s.amount != null ? n(s.amount) : qty * n(s.price ?? priceBySku.get(key(s.sku)) ?? 0);
     salesAmount += amount;
     salesQty += qty;
     const m = String(s.doc_date ?? "").slice(0, 7) || "غير مؤرخ";
@@ -139,7 +144,12 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
     .map(([month, v]) => ({ month, amount: Math.round(v.amount), qty: v.qty }));
 
   const topItems = [...saleBySku.entries()]
-    .map(([sku, v]) => ({ sku, name: nameBySku.get(sku) ?? "", qty: v.qty, amount: Math.round(v.amount) }))
+    .map(([sku, v]) => ({
+      sku,
+      name: nameBySku.get(sku) ?? "",
+      qty: v.qty,
+      amount: Math.round(v.amount),
+    }))
     .sort((a, b) => b.amount - a.amount)
     .slice(0, 25);
 
@@ -164,7 +174,11 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
   // ---------- ABC ----------
   const sortedSales = [...saleBySku.values()].map((v) => v.amount).sort((a, b) => b - a);
   const totalSalesAmt = sortedSales.reduce((a, b) => a + b, 0);
-  const abcBuckets = { A: { skus: 0, amount: 0 }, B: { skus: 0, amount: 0 }, C: { skus: 0, amount: 0 } };
+  const abcBuckets = {
+    A: { skus: 0, amount: 0 },
+    B: { skus: 0, amount: 0 },
+    C: { skus: 0, amount: 0 },
+  };
   let cum = 0;
   for (const amt of sortedSales) {
     cum += amt;
@@ -187,7 +201,13 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
       const monthlyAvg = v.qty / months;
       const st = stockBySku.get(sku) ?? 0;
       const daysCover = monthlyAvg > 0 ? Math.round((st / monthlyAvg) * 30) : 9999;
-      return { sku, name: nameBySku.get(sku) ?? "", monthlyAvg: Math.round(monthlyAvg * 10) / 10, stock: st, daysCover };
+      return {
+        sku,
+        name: nameBySku.get(sku) ?? "",
+        monthlyAvg: Math.round(monthlyAvg * 10) / 10,
+        stock: st,
+        daysCover,
+      };
     })
     .sort((a, b) => a.daysCover - b.daysCover)
     .slice(0, 25);
@@ -196,12 +216,24 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
   const alerts: OnyxAnalysis["alerts"] = [];
   const negative = [...stockBySku.values()].filter((q) => q < 0).length;
   const zero = [...stockBySku.values()].filter((q) => q === 0).length;
-  if (negative) alerts.push({ level: "critical", message: `${negative} صنفًا برصيد سالب في الملف المستورد` });
+  if (negative)
+    alerts.push({ level: "critical", message: `${negative} صنفًا برصيد سالب في الملف المستورد` });
   for (const f of forecasts.filter((f) => f.daysCover < 15 && f.monthlyAvg > 0).slice(0, 10)) {
-    alerts.push({ level: "warning", message: `${f.name || f.sku}: تغطية ${f.daysCover} يومًا فقط بحسب الملف` });
+    alerts.push({
+      level: "warning",
+      message: `${f.name || f.sku}: تغطية ${f.daysCover} يومًا فقط بحسب الملف`,
+    });
   }
-  if (slowItems.length) alerts.push({ level: "info", message: `${slowItems.length} صنفًا راكدًا بلا مبيعات في هذا الملف` });
-  if (!sales.length) alerts.push({ level: "info", message: "الملف لا يحتوي صفوف مبيعات — التحليل يقتصر على المخزون والأصناف" });
+  if (slowItems.length)
+    alerts.push({
+      level: "info",
+      message: `${slowItems.length} صنفًا راكدًا بلا مبيعات في هذا الملف`,
+    });
+  if (!sales.length)
+    alerts.push({
+      level: "info",
+      message: "الملف لا يحتوي صفوف مبيعات — التحليل يقتصر على المخزون والأصناف",
+    });
 
   // ---------- التوصيات ----------
   const recommendations: OnyxAnalysis["recommendations"] = [];
@@ -235,11 +267,23 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
     });
   }
   if (!recommendations.length) {
-    recommendations.push({ title: "لا توصيات حرجة", detail: "لم يُظهر الملف مؤشرات خطر واضحة.", severity: "low" });
+    recommendations.push({
+      title: "لا توصيات حرجة",
+      detail: "لم يُظهر الملف مؤشرات خطر واضحة.",
+      severity: "low",
+    });
   }
 
   const grossMargin = salesAmount
-    ? Math.round(((salesAmount - [...saleBySku.entries()].reduce((acc, [sku, v]) => acc + (costBySku.get(sku) ?? 0) * v.qty, 0)) / salesAmount) * 100)
+    ? Math.round(
+        ((salesAmount -
+          [...saleBySku.entries()].reduce(
+            (acc, [sku, v]) => acc + (costBySku.get(sku) ?? 0) * v.qty,
+            0,
+          )) /
+          salesAmount) *
+          100,
+      )
     : 0;
 
   const kpis: OnyxKpi[] = [
@@ -266,7 +310,10 @@ export function analyzeOnyxDataset(rows: readonly OnyxRow[]): OnyxAnalysis {
       title: "تقرير المخزون",
       rows: [
         { label: "عدد الأصناف", value: String(stockBySku.size) },
-        { label: "إجمالي الكميات", value: String([...stockBySku.values()].reduce((a, b) => a + b, 0)) },
+        {
+          label: "إجمالي الكميات",
+          value: String([...stockBySku.values()].reduce((a, b) => a + b, 0)),
+        },
         { label: "أصناف بصفر رصيد", value: String(zero) },
         { label: "أصناف برصيد سالب", value: String(negative) },
       ],

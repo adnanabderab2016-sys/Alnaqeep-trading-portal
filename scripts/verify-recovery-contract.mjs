@@ -24,20 +24,46 @@ const assertions = [
   [restore.includes("pg_restore"), "restore drill must use pg_restore"],
   [restore.includes("RESTORE_DRILL_ACK"), "restore drill must require explicit acknowledgement"],
   [restore.includes("SOURCE_DATABASE_URL"), "restore drill must know the source database"],
-  [restore.includes("RESTORE_DATABASE_URL"), "restore drill must require a separate restore database"],
+  [
+    restore.includes("RESTORE_DATABASE_URL"),
+    "restore drill must require a separate restore database",
+  ],
   [workflow.includes("workflow_dispatch"), "recovery workflow must be manual"],
-  [workflow.includes("confirm_disposable_target"), "recovery workflow must require target acknowledgement"],
-  [workflow.includes("RECOVERY_SOURCE_DATABASE_URL"), "workflow must use the dedicated source secret"],
-  [workflow.includes("RECOVERY_RESTORE_DATABASE_URL"), "workflow must use the dedicated restore secret"],
-  [workflow.includes("RECOVERY_ARTIFACT_ENCRYPTION_KEY"), "workflow must use a private encryption secret"],
-  [workflow.includes("gpg --batch") && workflow.includes("--cipher-algo AES256"), "workflow must encrypt backups before upload"],
+  [
+    workflow.includes("confirm_disposable_target"),
+    "recovery workflow must require target acknowledgement",
+  ],
+  [
+    workflow.includes("RECOVERY_SOURCE_DATABASE_URL"),
+    "workflow must use the dedicated source secret",
+  ],
+  [
+    workflow.includes("RECOVERY_RESTORE_DATABASE_URL"),
+    "workflow must use the dedicated restore secret",
+  ],
+  [
+    workflow.includes("RECOVERY_ARTIFACT_ENCRYPTION_KEY"),
+    "workflow must use a private encryption secret",
+  ],
+  [
+    workflow.includes("gpg --batch") && workflow.includes("--cipher-algo AES256"),
+    "workflow must encrypt backups before upload",
+  ],
   [workflow.includes("retention-days: 3"), "encrypted drill artifact retention must be limited"],
-  [runbook.includes("RECOVERY_ARTIFACT_ENCRYPTION_KEY"), "runbook must document the encryption secret"],
-  [runbook.includes("ليس نظام نسخ احتياطي دائم"), "runbook must not imply durable off-site backup storage"],
+  [
+    runbook.includes("RECOVERY_ARTIFACT_ENCRYPTION_KEY"),
+    "runbook must document the encryption secret",
+  ],
+  [
+    runbook.includes("ليس نظام نسخ احتياطي دائم"),
+    "runbook must not imply durable off-site backup storage",
+  ],
 ];
 
 for (const [ok, message] of assertions) {
   if (!ok) throw new Error(`Recovery contract violation: ${message}`);
 }
 
-console.log("Recovery contract verified: manual, acknowledged, encrypted backup and isolated restore drill.");
+console.log(
+  "Recovery contract verified: manual, acknowledged, encrypted backup and isolated restore drill.",
+);

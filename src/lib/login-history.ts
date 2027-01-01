@@ -13,11 +13,15 @@ function detectDevice(ua: string): string {
 // Best-effort public IP (privacy-friendly, non-blocking).
 async function getIP(): Promise<string | null> {
   try {
-    const res = await fetch("https://api.ipify.org?format=json", { signal: AbortSignal.timeout(2000) });
+    const res = await fetch("https://api.ipify.org?format=json", {
+      signal: AbortSignal.timeout(2000),
+    });
     if (!res.ok) return null;
     const j = await res.json();
     return j.ip ?? null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export async function recordLogin(userId: string) {
@@ -30,5 +34,7 @@ export async function recordLogin(userId: string) {
       user_agent: ua,
       device: detectDevice(ua),
     });
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 }

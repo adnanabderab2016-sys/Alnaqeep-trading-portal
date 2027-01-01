@@ -57,7 +57,10 @@ function AppearancePage() {
       theme_preset: preset,
       theme_custom: Object.keys(custom).length ? custom : null,
     };
-    const { error } = await supabase.from("admin_settings").update(payload as any).eq("id", 1);
+    const { error } = await supabase
+      .from("admin_settings")
+      .update(payload as any)
+      .eq("id", 1);
     setSaving(false);
     if (error) return toast.error("تعذر حفظ المظهر: " + error.message);
     qc.invalidateQueries({ queryKey: ["appearance-settings"] });
@@ -74,7 +77,9 @@ function AppearancePage() {
         </div>
         <div className="min-w-0">
           <h1 className="text-lg font-extrabold leading-tight">إعدادات مظهر التطبيق</h1>
-          <p className="text-xs text-muted-foreground">اختر قالب الألوان المعتمد أو خصص الهوية البصرية.</p>
+          <p className="text-xs text-muted-foreground">
+            اختر قالب الألوان المعتمد أو خصص الهوية البصرية.
+          </p>
         </div>
       </div>
 
@@ -121,7 +126,8 @@ function AppearancePage() {
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           {CUSTOM_FIELDS.map((f) => {
-            const value = (custom[f.key] as string) || (getPreset(preset).vars[f.key] as string) || "#ffffff";
+            const value =
+              (custom[f.key] as string) || (getPreset(preset).vars[f.key] as string) || "#ffffff";
             return (
               <label key={String(f.key)} className="flex items-center gap-2 rounded-xl border p-2">
                 <input
@@ -146,7 +152,10 @@ function AppearancePage() {
           {saving ? "جارٍ الحفظ..." : "حفظ المظهر"}
         </button>
         <button
-          onClick={() => { setPreset(data?.preset ?? "current"); setCustom(data?.custom ?? {}); }}
+          onClick={() => {
+            setPreset(data?.preset ?? "current");
+            setCustom(data?.custom ?? {});
+          }}
           className="h-11 px-5 rounded-xl border font-bold text-sm hover:bg-muted"
         >
           إلغاء التغييرات

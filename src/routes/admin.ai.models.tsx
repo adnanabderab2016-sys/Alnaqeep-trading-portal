@@ -14,9 +14,15 @@ export const Route = createFileRoute("/admin/ai/models")({
   head: () => ({
     meta: [
       { title: "إدارة نماذج الذكاء | بوابة النقيب" },
-      { name: "description", content: "اختيار النموذج الافتراضي والبديل وضبط حدود الاستهلاك لمنصة الذكاء الاصطناعي." },
+      {
+        name: "description",
+        content: "اختيار النموذج الافتراضي والبديل وضبط حدود الاستهلاك لمنصة الذكاء الاصطناعي.",
+      },
       { property: "og:title", content: "إدارة نماذج الذكاء" },
-      { property: "og:description", content: "تحكم مركزي في النماذج ودرجة الإبداع وحدود الاستهلاك." },
+      {
+        property: "og:description",
+        content: "تحكم مركزي في النماذج ودرجة الإبداع وحدود الاستهلاك.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -39,40 +45,87 @@ function Models() {
   const [d, setD] = useState(config.ai);
   const [busy, setBusy] = useState(false);
   const [snap, setSnap] = useState(config.ai);
-  if (snap !== config.ai) { setSnap(config.ai); setD(config.ai); }
+  if (snap !== config.ai) {
+    setSnap(config.ai);
+    setD(config.ai);
+  }
 
   const persist = async () => {
     setBusy(true);
     try {
-      await save({ ai: { defaultModel: d.defaultModel, fallbackModel: d.fallbackModel, temperature: d.temperature, maxTokens: d.maxTokens } });
+      await save({
+        ai: {
+          defaultModel: d.defaultModel,
+          fallbackModel: d.fallbackModel,
+          temperature: d.temperature,
+          maxTokens: d.maxTokens,
+        },
+      });
       toast.success("تم حفظ إعدادات النماذج");
-    } catch (e) { toast.error(userMessage(e)); } finally { setBusy(false); }
+    } catch (e) {
+      toast.error(userMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <div className="space-y-4 max-w-2xl" dir="rtl">
-      <h1 className="text-lg font-extrabold flex items-center gap-2"><Cpu className="w-5 h-5 text-primary" /> إدارة النماذج</h1>
+      <h1 className="text-lg font-extrabold flex items-center gap-2">
+        <Cpu className="w-5 h-5 text-primary" /> إدارة النماذج
+      </h1>
       <div className="rounded-2xl border bg-card p-4 space-y-3">
         <Field label="النموذج الافتراضي">
-          <select value={d.defaultModel} onChange={(e) => setD({ ...d, defaultModel: e.target.value })} className="w-full h-10 rounded-lg border bg-background px-2 text-sm">
-            {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          <select
+            value={d.defaultModel}
+            onChange={(e) => setD({ ...d, defaultModel: e.target.value })}
+            className="w-full h-10 rounded-lg border bg-background px-2 text-sm"
+          >
+            {MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label="النموذج البديل عند التعذّر">
-          <select value={d.fallbackModel} onChange={(e) => setD({ ...d, fallbackModel: e.target.value })} className="w-full h-10 rounded-lg border bg-background px-2 text-sm">
-            {MODELS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+          <select
+            value={d.fallbackModel}
+            onChange={(e) => setD({ ...d, fallbackModel: e.target.value })}
+            className="w-full h-10 rounded-lg border bg-background px-2 text-sm"
+          >
+            {MODELS.map((m) => (
+              <option key={m.id} value={m.id}>
+                {m.label}
+              </option>
+            ))}
           </select>
         </Field>
         <Field label={`درجة الإبداع (${d.temperature})`}>
-          <input type="range" min={0} max={1} step={0.1} value={d.temperature}
-            onChange={(e) => setD({ ...d, temperature: Number(e.target.value) })} className="w-full accent-[hsl(var(--primary))]" />
+          <input
+            type="range"
+            min={0}
+            max={1}
+            step={0.1}
+            value={d.temperature}
+            onChange={(e) => setD({ ...d, temperature: Number(e.target.value) })}
+            className="w-full accent-[hsl(var(--primary))]"
+          />
         </Field>
         <Field label="أقصى عدد وحدات في الرد">
-          <input type="number" value={d.maxTokens} onFocus={(e) => e.currentTarget.select()}
+          <input
+            type="number"
+            value={d.maxTokens}
+            onFocus={(e) => e.currentTarget.select()}
             onChange={(e) => setD({ ...d, maxTokens: Number(e.target.value) })}
-            className="w-full h-10 rounded-lg border bg-background px-2 text-sm text-left" />
+            className="w-full h-10 rounded-lg border bg-background px-2 text-sm text-left"
+          />
         </Field>
-        <button disabled={busy} onClick={() => void persist()} className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-60">
+        <button
+          disabled={busy}
+          onClick={() => void persist()}
+          className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-60"
+        >
           <Save className="w-4 h-4" /> حفظ
         </button>
       </div>

@@ -60,29 +60,32 @@ export function QuickEditPanel() {
     },
   });
 
-  const columns = useMemo<GridColumn<Row>[]>(() => [
-    {
-      key: "name",
-      label: "الصنف",
-      value: (row) => (row.sku ? `${row.name} — ${row.sku}` : row.name),
-    },
-    {
-      key: "stock",
-      label: "الرصيد المعتمد",
-      value: (row) => row.stockKnown ? row.stock : "غير معروف",
-      editable: false,
-      width: "24%",
-      align: "center",
-    },
-    {
-      key: "base",
-      label: "السعر الأساسي",
-      value: (row) => row.base,
-      editable: canPrice,
-      width: "28%",
-      align: "center",
-    },
-  ], [canPrice]);
+  const columns = useMemo<GridColumn<Row>[]>(
+    () => [
+      {
+        key: "name",
+        label: "الصنف",
+        value: (row) => (row.sku ? `${row.name} — ${row.sku}` : row.name),
+      },
+      {
+        key: "stock",
+        label: "الرصيد المعتمد",
+        value: (row) => (row.stockKnown ? row.stock : "غير معروف"),
+        editable: false,
+        width: "24%",
+        align: "center",
+      },
+      {
+        key: "base",
+        label: "السعر الأساسي",
+        value: (row) => row.base,
+        editable: canPrice,
+        width: "28%",
+        align: "center",
+      },
+    ],
+    [canPrice],
+  );
 
   const onSave = async (changes: Record<string, Record<string, number>>) => {
     const ids = Object.keys(changes);
@@ -103,14 +106,17 @@ export function QuickEditPanel() {
       const value = changes[id].base;
       if (value === undefined) return [];
       const row = rowById.get(id);
-      if (!row) throw new Error("تعذر العثور على بيانات الصنف الحالية؛ حدّث القائمة ثم أعد المحاولة.");
-      return [{
-        productId: id,
-        tier: BASE_TIER,
-        oldPrice: row.base,
-        newPrice: value,
-        ruleId: null,
-      }];
+      if (!row)
+        throw new Error("تعذر العثور على بيانات الصنف الحالية؛ حدّث القائمة ثم أعد المحاولة.");
+      return [
+        {
+          productId: id,
+          tier: BASE_TIER,
+          oldPrice: row.base,
+          newPrice: value,
+          ruleId: null,
+        },
+      ];
     });
 
     try {

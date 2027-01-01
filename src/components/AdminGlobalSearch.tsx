@@ -16,11 +16,34 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import {
-  Search, LayoutDashboard, Package, ClipboardList, Users, UserCog,
-  BarChart3, Bell, Shield, HeartPulse, AlertTriangle, Settings,
-  Brain, Wrench, Plug, FileSpreadsheet, Image as ImageIcon, Link2,
-  Boxes, TrendingUp, ShoppingCart, Truck, ListChecks, MessageSquare,
-  Gauge, Upload, Warehouse, Receipt,
+  Search,
+  LayoutDashboard,
+  Package,
+  ClipboardList,
+  Users,
+  UserCog,
+  BarChart3,
+  Bell,
+  Shield,
+  HeartPulse,
+  AlertTriangle,
+  Settings,
+  Brain,
+  Wrench,
+  Plug,
+  FileSpreadsheet,
+  Image as ImageIcon,
+  Link2,
+  Boxes,
+  TrendingUp,
+  ShoppingCart,
+  Truck,
+  ListChecks,
+  MessageSquare,
+  Gauge,
+  Upload,
+  Warehouse,
+  Receipt,
 } from "lucide-react";
 
 /* Normalize Arabic: strip diacritics + unify hamza/alef/yaa/taa marbouta */
@@ -50,7 +73,6 @@ type PageItem = {
 };
 
 /* الصفحات تُشتق حصريًا من السجل المركزي — لا توجد صفحة خارج السجل. */
-
 
 export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" | "bar" } = {}) {
   const [open, setOpen] = useState(false);
@@ -95,7 +117,6 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
       .slice(0, 14);
   }, [nq, accessiblePages]);
 
-
   const enabled = open && debounced.length >= 2;
 
   const { data: results } = useQuery({
@@ -105,47 +126,151 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
       const term = debounced;
       const like = `%${term}%`;
       const out: Record<string, any[]> = {
-        products: [], orders: [], customers: [], users: [],
-        stock: [], movements: [], sales: [], purchases: [],
-        suppliers: [], alerts: [], tasks: [], notifications: [],
+        products: [],
+        orders: [],
+        customers: [],
+        users: [],
+        stock: [],
+        movements: [],
+        sales: [],
+        purchases: [],
+        suppliers: [],
+        alerts: [],
+        tasks: [],
+        notifications: [],
       };
       const tasks: Promise<any>[] = [];
       const run = <T,>(p: PromiseLike<T>, fn: (r: T) => void) =>
         tasks.push(Promise.resolve(p).then(fn));
 
       run(
-        supabase.from("products").select("id,name,sku,barcode").or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`).limit(6),
-        (r: any) => { out.products = r.data ?? []; }
+        supabase
+          .from("products")
+          .select("id,name,sku,barcode")
+          .or(`name.ilike.${like},sku.ilike.${like},barcode.ilike.${like}`)
+          .limit(6),
+        (r: any) => {
+          out.products = r.data ?? [];
+        },
       );
       const asNum = Number(term.replace(/\D/g, ""));
       const orderOr = `order_code.ilike.${like}${Number.isFinite(asNum) && asNum > 0 ? `,order_number.eq.${asNum}` : ""}`;
       run(
-        supabase.from("orders").select("id,order_code,order_number,status,total").or(orderOr).limit(6),
-        (r: any) => { out.orders = r.data ?? []; }
+        supabase
+          .from("orders")
+          .select("id,order_code,order_number,status,total")
+          .or(orderOr)
+          .limit(6),
+        (r: any) => {
+          out.orders = r.data ?? [];
+        },
       );
       if (isStaff) {
         run(
-          supabase.from("profiles").select("id,full_name,shop_name,phone").or(`full_name.ilike.${like},shop_name.ilike.${like},phone.ilike.${like}`).limit(6),
-          (r: any) => { out.customers = r.data ?? []; }
+          supabase
+            .from("profiles")
+            .select("id,full_name,shop_name,phone")
+            .or(`full_name.ilike.${like},shop_name.ilike.${like},phone.ilike.${like}`)
+            .limit(6),
+          (r: any) => {
+            out.customers = r.data ?? [];
+          },
         );
       }
       if (isAdmin) {
-        run(supabase.from("ai_products_snapshot").select("sku,name").or(`sku.ilike.${like},name.ilike.${like}`).limit(5), (r: any) => { out.products.push(...(r.data ?? []).map((x: any) => ({ ...x, _ai: true }))); });
-        run(supabase.from("ai_stock_snapshot").select("sku,warehouse,quantity").ilike("sku", like).limit(5), (r: any) => { out.stock = r.data ?? []; });
-        run(supabase.from("ai_stock_movements_snapshot").select("sku,movement_date,movement_type,reference").or(`sku.ilike.${like},reference.ilike.${like}`).limit(5), (r: any) => { out.movements = r.data ?? []; });
-        run(supabase.from("ai_sales_snapshot").select("sku,sale_date,quantity,customer_code").or(`sku.ilike.${like},customer_code.ilike.${like}`).limit(5), (r: any) => { out.sales = r.data ?? []; });
-        run(supabase.from("ai_purchases_snapshot").select("sku,purchase_date,quantity,supplier_code").or(`sku.ilike.${like},supplier_code.ilike.${like}`).limit(5), (r: any) => { out.purchases = r.data ?? []; });
-        run(supabase.from("ai_supplier_obligations_snapshot").select("supplier_code,supplier_name,invoice_ref,amount,due_date").or(`supplier_code.ilike.${like},supplier_name.ilike.${like},invoice_ref.ilike.${like}`).limit(5), (r: any) => { out.suppliers = r.data ?? []; });
-        run(supabase.from("ai_alerts").select("id,title,severity").ilike("title", like).limit(5), (r: any) => { out.alerts = r.data ?? []; });
-        run(supabase.from("ai_tasks").select("id,title,status,priority").ilike("title", like).limit(5), (r: any) => { out.tasks = r.data ?? []; });
-        run(supabase.from("notifications").select("id,title,order_id").ilike("title", like).limit(5), (r: any) => { out.notifications = r.data ?? []; });
+        run(
+          supabase
+            .from("ai_products_snapshot")
+            .select("sku,name")
+            .or(`sku.ilike.${like},name.ilike.${like}`)
+            .limit(5),
+          (r: any) => {
+            out.products.push(...(r.data ?? []).map((x: any) => ({ ...x, _ai: true })));
+          },
+        );
+        run(
+          supabase
+            .from("ai_stock_snapshot")
+            .select("sku,warehouse,quantity")
+            .ilike("sku", like)
+            .limit(5),
+          (r: any) => {
+            out.stock = r.data ?? [];
+          },
+        );
+        run(
+          supabase
+            .from("ai_stock_movements_snapshot")
+            .select("sku,movement_date,movement_type,reference")
+            .or(`sku.ilike.${like},reference.ilike.${like}`)
+            .limit(5),
+          (r: any) => {
+            out.movements = r.data ?? [];
+          },
+        );
+        run(
+          supabase
+            .from("ai_sales_snapshot")
+            .select("sku,sale_date,quantity,customer_code")
+            .or(`sku.ilike.${like},customer_code.ilike.${like}`)
+            .limit(5),
+          (r: any) => {
+            out.sales = r.data ?? [];
+          },
+        );
+        run(
+          supabase
+            .from("ai_purchases_snapshot")
+            .select("sku,purchase_date,quantity,supplier_code")
+            .or(`sku.ilike.${like},supplier_code.ilike.${like}`)
+            .limit(5),
+          (r: any) => {
+            out.purchases = r.data ?? [];
+          },
+        );
+        run(
+          supabase
+            .from("ai_supplier_obligations_snapshot")
+            .select("supplier_code,supplier_name,invoice_ref,amount,due_date")
+            .or(`supplier_code.ilike.${like},supplier_name.ilike.${like},invoice_ref.ilike.${like}`)
+            .limit(5),
+          (r: any) => {
+            out.suppliers = r.data ?? [];
+          },
+        );
+        run(
+          supabase.from("ai_alerts").select("id,title,severity").ilike("title", like).limit(5),
+          (r: any) => {
+            out.alerts = r.data ?? [];
+          },
+        );
+        run(
+          supabase
+            .from("ai_tasks")
+            .select("id,title,status,priority")
+            .ilike("title", like)
+            .limit(5),
+          (r: any) => {
+            out.tasks = r.data ?? [];
+          },
+        );
+        run(
+          supabase.from("notifications").select("id,title,order_id").ilike("title", like).limit(5),
+          (r: any) => {
+            out.notifications = r.data ?? [];
+          },
+        );
       }
       await Promise.allSettled(tasks);
       return out;
     },
   });
 
-  const go = (to: string) => { setOpen(false); setQ(""); nav({ to: to as any }); };
+  const go = (to: string) => {
+    setOpen(false);
+    setQ("");
+    nav({ to: to as any });
+  };
 
   return (
     <>
@@ -158,7 +283,9 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
         >
           <Search className="w-4 h-4 shrink-0 text-primary" />
           <span className="truncate text-muted-foreground">ابحث في الأقسام والبيانات…</span>
-          <kbd className="ms-auto hidden sm:inline text-[10px] rounded px-1 bg-brand-100 text-brand-700">Ctrl K</kbd>
+          <kbd className="ms-auto hidden sm:inline text-[10px] rounded px-1 bg-brand-100 text-brand-700">
+            Ctrl K
+          </kbd>
         </button>
       ) : (
         <>
@@ -201,9 +328,13 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <p.icon className="w-4 h-4 opacity-70" />
                   <span className="font-semibold">{p.label}</span>
                   {p.group && (
-                    <span className="text-[10px] rounded-full px-2 py-0.5 header-gradient">{p.group}</span>
+                    <span className="text-[10px] rounded-full px-2 py-0.5 header-gradient">
+                      {p.group}
+                    </span>
                   )}
-                  <span className="ms-auto text-[10px] text-muted-foreground font-mono">{p.to}</span>
+                  <span className="ms-auto text-[10px] text-muted-foreground font-mono">
+                    {p.to}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -216,10 +347,19 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="المنتجات">
                     {results.products.map((p: any, i: number) => (
-                      <CommandItem key={`p-${p.id ?? p.sku}-${i}`} value={`prod:${p.sku}:${p.name}:${i}`} onSelect={() => go(p.id ? `/admin/catalog?focus=${p.id}` : "/admin/catalog")}>
+                      <CommandItem
+                        key={`p-${p.id ?? p.sku}-${i}`}
+                        value={`prod:${p.sku}:${p.name}:${i}`}
+                        onSelect={() =>
+                          go(p.id ? `/admin/catalog?focus=${p.id}` : "/admin/catalog")
+                        }
+                      >
                         <Package className="w-4 h-4 opacity-70" />
                         <span>{p.name || p.sku}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground font-mono">{p.sku || p.barcode || ""}{p._ai ? " · AI" : ""}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground font-mono">
+                          {p.sku || p.barcode || ""}
+                          {p._ai ? " · AI" : ""}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -231,10 +371,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="الطلبات">
                     {results.orders.map((o: any) => (
-                      <CommandItem key={`o-${o.id}`} value={`order:${o.order_code}:${o.id}`} onSelect={() => go(`/admin/order/${o.id}`)}>
+                      <CommandItem
+                        key={`o-${o.id}`}
+                        value={`order:${o.order_code}:${o.id}`}
+                        onSelect={() => go(`/admin/order/${o.id}`)}
+                      >
                         <ClipboardList className="w-4 h-4 opacity-70" />
                         <span>{o.order_code || `#${o.order_number}`}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{o.status}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {o.status}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -246,10 +392,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="العملاء">
                     {results.customers.map((c: any) => (
-                      <CommandItem key={`c-${c.id}`} value={`cust:${c.id}:${c.full_name}`} onSelect={() => go(`/admin/customers`)}>
+                      <CommandItem
+                        key={`c-${c.id}`}
+                        value={`cust:${c.id}:${c.full_name}`}
+                        onSelect={() => go(`/admin/customers`)}
+                      >
                         <Users className="w-4 h-4 opacity-70" />
                         <span>{c.full_name}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{c.shop_name || c.phone}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {c.shop_name || c.phone}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -261,10 +413,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="المخزون">
                     {results.stock.map((s: any, i: number) => (
-                      <CommandItem key={`st-${i}`} value={`st:${s.sku}:${i}`} onSelect={() => go("/admin/ai/executive")}>
+                      <CommandItem
+                        key={`st-${i}`}
+                        value={`st:${s.sku}:${i}`}
+                        onSelect={() => go("/admin/ai/executive")}
+                      >
                         <Boxes className="w-4 h-4 opacity-70" />
                         <span>{s.sku}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{s.warehouse || ""} · {s.quantity}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {s.warehouse || ""} · {s.quantity}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -276,10 +434,18 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="حركة المخزون">
                     {results.movements.map((m: any, i: number) => (
-                      <CommandItem key={`mv-${i}`} value={`mv:${m.sku}:${i}`} onSelect={() => go("/admin/ai/reports")}>
+                      <CommandItem
+                        key={`mv-${i}`}
+                        value={`mv:${m.sku}:${i}`}
+                        onSelect={() => go("/admin/ai/reports")}
+                      >
                         <Warehouse className="w-4 h-4 opacity-70" />
-                        <span>{m.sku} · {m.movement_type}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{m.reference || m.movement_date}</span>
+                        <span>
+                          {m.sku} · {m.movement_type}
+                        </span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {m.reference || m.movement_date}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -291,10 +457,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="المبيعات">
                     {results.sales.map((s: any, i: number) => (
-                      <CommandItem key={`sl-${i}`} value={`sl:${s.sku}:${i}`} onSelect={() => go("/admin/ai/reports")}>
+                      <CommandItem
+                        key={`sl-${i}`}
+                        value={`sl:${s.sku}:${i}`}
+                        onSelect={() => go("/admin/ai/reports")}
+                      >
                         <TrendingUp className="w-4 h-4 opacity-70" />
                         <span>{s.sku}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{s.sale_date} · {s.quantity}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {s.sale_date} · {s.quantity}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -306,10 +478,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="المشتريات">
                     {results.purchases.map((p: any, i: number) => (
-                      <CommandItem key={`pu-${i}`} value={`pu:${p.sku}:${i}`} onSelect={() => go("/admin/ai/reports")}>
+                      <CommandItem
+                        key={`pu-${i}`}
+                        value={`pu:${p.sku}:${i}`}
+                        onSelect={() => go("/admin/ai/reports")}
+                      >
                         <ShoppingCart className="w-4 h-4 opacity-70" />
                         <span>{p.sku}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{p.supplier_code || ""} · {p.quantity}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {p.supplier_code || ""} · {p.quantity}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -321,10 +499,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="الموردون">
                     {results.suppliers.map((s: any, i: number) => (
-                      <CommandItem key={`sp-${i}`} value={`sp:${s.supplier_code}:${i}`} onSelect={() => go("/admin/ai/executive")}>
+                      <CommandItem
+                        key={`sp-${i}`}
+                        value={`sp:${s.supplier_code}:${i}`}
+                        onSelect={() => go("/admin/ai/executive")}
+                      >
                         <Truck className="w-4 h-4 opacity-70" />
                         <span>{s.supplier_name || s.supplier_code}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{s.invoice_ref || ""} · {s.amount}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {s.invoice_ref || ""} · {s.amount}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -336,10 +520,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="التنبيهات">
                     {results.alerts.map((a: any) => (
-                      <CommandItem key={`al-${a.id}`} value={`al:${a.id}:${a.title}`} onSelect={() => go("/admin/ai/alerts")}>
+                      <CommandItem
+                        key={`al-${a.id}`}
+                        value={`al:${a.id}:${a.title}`}
+                        onSelect={() => go("/admin/ai/alerts")}
+                      >
                         <Bell className="w-4 h-4 opacity-70" />
                         <span>{a.title}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{a.severity}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {a.severity}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -351,10 +541,16 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="المهام">
                     {results.tasks.map((t: any) => (
-                      <CommandItem key={`tk-${t.id}`} value={`tk:${t.id}:${t.title}`} onSelect={() => go("/admin/ai/tasks")}>
+                      <CommandItem
+                        key={`tk-${t.id}`}
+                        value={`tk:${t.id}:${t.title}`}
+                        onSelect={() => go("/admin/ai/tasks")}
+                      >
                         <ListChecks className="w-4 h-4 opacity-70" />
                         <span>{t.title}</span>
-                        <span className="ms-auto text-[10px] text-muted-foreground">{t.status} · {t.priority}</span>
+                        <span className="ms-auto text-[10px] text-muted-foreground">
+                          {t.status} · {t.priority}
+                        </span>
                       </CommandItem>
                     ))}
                   </CommandGroup>
@@ -366,7 +562,13 @@ export function AdminGlobalSearch({ variant = "header" }: { variant?: "header" |
                   <CommandSeparator />
                   <CommandGroup heading="الإشعارات">
                     {results.notifications.map((n: any) => (
-                      <CommandItem key={`nt-${n.id}`} value={`nt:${n.id}:${n.title}`} onSelect={() => go(n.order_id ? `/admin/order/${n.order_id}` : "/admin/notifications")}>
+                      <CommandItem
+                        key={`nt-${n.id}`}
+                        value={`nt:${n.id}:${n.title}`}
+                        onSelect={() =>
+                          go(n.order_id ? `/admin/order/${n.order_id}` : "/admin/notifications")
+                        }
+                      >
                         <Receipt className="w-4 h-4 opacity-70" />
                         <span>{n.title}</span>
                       </CommandItem>

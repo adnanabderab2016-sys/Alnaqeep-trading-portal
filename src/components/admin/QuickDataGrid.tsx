@@ -38,7 +38,11 @@ export interface QuickDataGridProps<T> {
 }
 
 export function QuickDataGrid<T>({
-  rows, columns, rowId, searchText, onSave,
+  rows,
+  columns,
+  rowId,
+  searchText,
+  onSave,
   placeholder = "ابحث… (اضغط / للتركيز)",
   emptyLabel = "لا توجد بيانات",
   maxRows = 60,
@@ -59,7 +63,9 @@ export function QuickDataGrid<T>({
     return list.slice(0, maxRows);
   }, [rows, q, searchText, maxRows]);
 
-  useEffect(() => { setActive(0); }, [q]);
+  useEffect(() => {
+    setActive(0);
+  }, [q]);
 
   const pendingCount = useMemo(
     () => Object.values(draft).reduce((s, cols) => s + Object.keys(cols).length, 0),
@@ -80,7 +86,6 @@ export function QuickDataGrid<T>({
     }
   }, [draft, pendingCount, onSave, saving]);
 
-
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = containerRef.current;
@@ -97,9 +102,17 @@ export function QuickDataGrid<T>({
         void save();
         return;
       }
-      if (e.key === "ArrowDown") { e.preventDefault(); setActive((i) => Math.min(i + 1, filtered.length - 1)); }
-      if (e.key === "ArrowUp") { e.preventDefault(); setActive((i) => Math.max(i - 1, 0)); }
-      if (e.key === "Escape") { setDraft({}); }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setActive((i) => Math.min(i + 1, filtered.length - 1));
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setActive((i) => Math.max(i - 1, 0));
+      }
+      if (e.key === "Escape") {
+        setDraft({});
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -143,24 +156,33 @@ export function QuickDataGrid<T>({
           disabled={!pendingCount || saving || disabled}
           className="h-9 px-4 rounded-lg bg-primary text-primary-foreground text-xs font-bold inline-flex items-center gap-1 disabled:opacity-50"
         >
-          {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
+          {saving ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Save className="w-3.5 h-3.5" />
+          )}
           حفظ {pendingCount ? `(${pendingCount})` : ""}
         </button>
         {saved && (
-          <span className="text-[11px] font-bold text-emerald-600 inline-flex items-center gap-1" role="status">
+          <span
+            className="text-[11px] font-bold text-emerald-600 inline-flex items-center gap-1"
+            role="status"
+          >
             <Check className="w-3.5 h-3.5" /> {saved}
           </span>
         )}
       </div>
 
-
       <div>
         <table className="w-full text-sm table-fixed">
-
           <thead className="bg-muted/40 text-xs">
             <tr>
               {columns.map((c) => (
-                <th key={c.key} className={`px-2 py-2 font-bold ${c.align === "center" ? "text-center" : c.align === "end" ? "text-end" : "text-start"}`} style={{ width: c.width }}>
+                <th
+                  key={c.key}
+                  className={`px-2 py-2 font-bold ${c.align === "center" ? "text-center" : c.align === "end" ? "text-end" : "text-start"}`}
+                  style={{ width: c.width }}
+                >
                   {c.label}
                 </th>
               ))}
@@ -178,7 +200,15 @@ export function QuickDataGrid<T>({
                   {columns.map((c) => {
                     const pending = draft[id]?.[c.key];
                     if (!c.editable) {
-                      return <td key={c.key} className="px-2 py-2 truncate" title={String(c.value(row) ?? "")}>{c.value(row)}</td>;
+                      return (
+                        <td
+                          key={c.key}
+                          className="px-2 py-2 truncate"
+                          title={String(c.value(row) ?? "")}
+                        >
+                          {c.value(row)}
+                        </td>
+                      );
                     }
                     return (
                       <td key={c.key} className="px-1.5 py-1.5">
@@ -196,25 +226,34 @@ export function QuickDataGrid<T>({
                             }
                           }}
                           className={`w-full min-w-0 h-8 rounded-lg border bg-background px-1 text-[13px] text-center focus:outline-none focus:ring-2 focus:ring-ring ${
-                            pending !== undefined ? "border-gold ring-1 ring-gold/40" : "border-input"
+                            pending !== undefined
+                              ? "border-gold ring-1 ring-gold/40"
+                              : "border-input"
                           }`}
                         />
                       </td>
-
                     );
                   })}
                 </tr>
               );
             })}
             {!filtered.length && (
-              <tr><td colSpan={columns.length} className="px-3 py-10 text-center text-muted-foreground text-sm">{emptyLabel}</td></tr>
+              <tr>
+                <td
+                  colSpan={columns.length}
+                  className="px-3 py-10 text-center text-muted-foreground text-sm"
+                >
+                  {emptyLabel}
+                </td>
+              </tr>
             )}
           </tbody>
         </table>
       </div>
 
       <div className="px-3 py-2 border-t bg-muted/20 text-[11px] text-muted-foreground">
-        اختصارات: <b>/</b> بحث · <b>↑↓</b> تنقل · <b>Enter</b> الصف التالي · <b>Ctrl/⌘+S</b> حفظ · <b>Esc</b> إلغاء
+        اختصارات: <b>/</b> بحث · <b>↑↓</b> تنقل · <b>Enter</b> الصف التالي · <b>Ctrl/⌘+S</b> حفظ ·{" "}
+        <b>Esc</b> إلغاء
       </div>
     </div>
   );

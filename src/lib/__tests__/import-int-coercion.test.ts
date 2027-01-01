@@ -1,18 +1,35 @@
-import { describe, it, expect } from "vitest";
+import { describe, expect, it } from "vitest";
 import { normalizeRow } from "../import-upsert";
 
-describe("تقريب الأعمدة الصحيحة قبل الكتابة", () => {
-  it("الكميات العشرية تُقرَّب بدل إسقاط الدفعة", () => {
-    const r = normalizeRow("products", { sku: " 10101010 ", stock: "34.25" } as any) as any;
-    expect(r.stock).toBe(34);
-    expect(r.sku).toBe("10101010");
+describe("تطبيع الأعمدة العددية قبل الكتابة", () => {
+  it("يحافظ على دقة المخزون وخط الأساس الكسريين دون تقريب", () => {
+    const row = normalizeRow("products", {
+      sku: " 10101010 ",
+      stock: 34.25,
+      stock_baseline: "143.875",
+    });
+
+    expect(row.stock).toBe(34.25);
+    expect(row.stock_baseline).toBe("143.875");
+    expect(row.sku).toBe("10101010");
   });
 
-  it("القيم غير الرقمية تصبح NULL فتُحفظ القيمة السابقة", () => {
-    expect((normalizeRow("products", { sku: "1", stock: "غير محدد" } as any) as any).stock).toBeNull();
+  it("يواصل تطبيع عتبة المخزون الصحيحة ويرفض النص غير الرقمي", () => {
+    const validRow = normalizeRow("products", {
+      sku: "1",
+      low_stock_threshold: "4.5",
+    });
+    const invalidRow = normalizeRow("products", {
+      sku: "2",
+      low_stock_threshold: "غير محدد",
+    });
+
+    expect(validRow.low_stock_threshold).toBe(5);
+    expect(invalidRow.low_stock_threshold).toBeNull();
   });
 
   it("الخلية الفارغة لا تصفّر المخزون", () => {
-    expect((normalizeRow("products", { sku: "1", stock: "" } as any) as any).stock).toBeNull();
+    const row = normalizeRow("products", { sku: "1", stock: "" });
+    expect(row.stock).toBeNull();
   });
 });

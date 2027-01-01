@@ -66,7 +66,6 @@ export function stageIndexOf(status: string, history?: OrderHistoryEntry[] | nul
   return received ? 0 : -1;
 }
 
-
 export function OrderProgress({
   status,
   history,

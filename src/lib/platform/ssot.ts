@@ -44,10 +44,14 @@ export const SSOT_TABLES: Readonly<Record<string, SsotTableDef>> = Object.freeze
   ai_stock_movements_snapshot: { lane: "analytical", entity: "item", businessKey: "sku" },
   ai_customers_snapshot: { lane: "analytical", entity: "customer", businessKey: "code" },
   ai_customer_receivables_snapshot: {
-    lane: "analytical", entity: "customer", businessKey: "customer_code",
+    lane: "analytical",
+    entity: "customer",
+    businessKey: "customer_code",
   },
   ai_supplier_obligations_snapshot: {
-    lane: "analytical", entity: "supplier", businessKey: "supplier_code",
+    lane: "analytical",
+    entity: "supplier",
+    businessKey: "supplier_code",
   },
   ai_cashiers_snapshot: { lane: "analytical", entity: "cashier", businessKey: "cashier_code" },
 });
@@ -81,12 +85,7 @@ export const isAnalyticalTable = (table: string) => laneOf(table) === "analytica
 export const isOperationalTable = (table: string) => laneOf(table) === "operational";
 
 /** مصادر البيانات المسموح لها بالكتابة في المسار التحليلي فقط. */
-export const ANALYTICAL_ONLY_SOURCES = Object.freeze([
-  "onyx",
-  "onyx_pro",
-  "onyx_ingest",
-  "ai",
-]);
+export const ANALYTICAL_ONLY_SOURCES = Object.freeze(["onyx", "onyx_pro", "onyx_ingest", "ai"]);
 
 /**
  * البوابة الإلزامية قبل أي كتابة: تمنع خلط البيانات التشغيلية بالتحليلية.
@@ -251,7 +250,9 @@ export function shouldDeleteMissing(
   requested: boolean | undefined,
 ): boolean {
   if (!requested) return false;
-  const declared = profile?.fullDataset ?? (profile?.targetTable ? SSOT_TABLES[profile.targetTable]?.fullDataset : false);
+  const declared =
+    profile?.fullDataset ??
+    (profile?.targetTable ? SSOT_TABLES[profile.targetTable]?.fullDataset : false);
   return !!declared;
 }
 

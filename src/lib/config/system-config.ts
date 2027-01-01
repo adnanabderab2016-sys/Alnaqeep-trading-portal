@@ -160,7 +160,20 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
     centralizedOnly: true,
     security: {
       maxFileSizeMb: 25,
-      allowedExtensions: ["xlsx", "xls", "xlsm", "csv", "tsv", "txt", "json", "pdf", "png", "jpg", "jpeg", "webp"],
+      allowedExtensions: [
+        "xlsx",
+        "xls",
+        "xlsm",
+        "csv",
+        "tsv",
+        "txt",
+        "json",
+        "pdf",
+        "png",
+        "jpg",
+        "jpeg",
+        "webp",
+      ],
       allowedMimeTypes: [
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         "application/vnd.ms-excel",
@@ -207,14 +220,34 @@ export const DEFAULT_SYSTEM_CONFIG: SystemConfig = {
     forecastHorizonDays: 30,
     auditEnabled: true,
     prompts: [
-      { id: "stock-risk", title: "أصناف على وشك النفاد", scope: "assistant", enabled: true,
-        prompt: "اعرض الأصناف التي ستنفد خلال أيام التغطية المستهدفة مع الكمية المقترحة للشراء." },
-      { id: "frozen-capital", title: "رأس المال المجمّد", scope: "executive", enabled: true,
-        prompt: "حلّل الأصناف بطيئة الحركة وقيمة رأس المال المجمّد فيها واقترح خطة تصريف." },
-      { id: "top-customers", title: "أفضل العملاء", scope: "reports", enabled: true,
-        prompt: "اعرض أعلى 20 عميلًا بالمبيعات خلال آخر 3 أشهر مع نسبة المساهمة." },
-      { id: "liquidity-week", title: "قرار السيولة الأسبوعي", scope: "executive", enabled: true,
-        prompt: "قارن الالتزامات المستحقة خلال 7 أيام بالسيولة المتاحة واقترح أولويات الدفع." },
+      {
+        id: "stock-risk",
+        title: "أصناف على وشك النفاد",
+        scope: "assistant",
+        enabled: true,
+        prompt: "اعرض الأصناف التي ستنفد خلال أيام التغطية المستهدفة مع الكمية المقترحة للشراء.",
+      },
+      {
+        id: "frozen-capital",
+        title: "رأس المال المجمّد",
+        scope: "executive",
+        enabled: true,
+        prompt: "حلّل الأصناف بطيئة الحركة وقيمة رأس المال المجمّد فيها واقترح خطة تصريف.",
+      },
+      {
+        id: "top-customers",
+        title: "أفضل العملاء",
+        scope: "reports",
+        enabled: true,
+        prompt: "اعرض أعلى 20 عميلًا بالمبيعات خلال آخر 3 أشهر مع نسبة المساهمة.",
+      },
+      {
+        id: "liquidity-week",
+        title: "قرار السيولة الأسبوعي",
+        scope: "executive",
+        enabled: true,
+        prompt: "قارن الالتزامات المستحقة خلال 7 أيام بالسيولة المتاحة واقترح أولويات الدفع.",
+      },
     ],
   },
   ux: {
@@ -238,7 +271,14 @@ export function deepMerge<T>(base: T, patch: unknown): T {
   const out: Plain = { ...(base as unknown as Plain) };
   for (const [k, v] of Object.entries(patch as Plain)) {
     const cur = out[k];
-    if (cur && typeof cur === "object" && !Array.isArray(cur) && v && typeof v === "object" && !Array.isArray(v)) {
+    if (
+      cur &&
+      typeof cur === "object" &&
+      !Array.isArray(cur) &&
+      v &&
+      typeof v === "object" &&
+      !Array.isArray(v)
+    ) {
       out[k] = deepMerge(cur, v);
     } else if (v !== undefined) {
       out[k] = v;

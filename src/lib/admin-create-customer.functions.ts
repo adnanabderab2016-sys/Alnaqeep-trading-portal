@@ -6,12 +6,24 @@ import { phoneToEmail } from "@/lib/tiers";
 type Tier = "wholesale_wholesale" | "wholesale" | "retail";
 
 function normalizePhone(input: string): string {
-  return (input || "").replace(/\D/g, "").replace(/^00967/, "").replace(/^967/, "");
+  return (input || "")
+    .replace(/\D/g, "")
+    .replace(/^00967/, "")
+    .replace(/^967/, "");
 }
 
 export const adminCreateCustomer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: { full_name: string; phone: string; password: string; shop_name?: string | null; tier: Tier; approve?: boolean }) => d)
+  .inputValidator(
+    (d: {
+      full_name: string;
+      phone: string;
+      password: string;
+      shop_name?: string | null;
+      tier: Tier;
+      approve?: boolean;
+    }) => d,
+  )
   .handler(async ({ data, context }) => {
     await requirePermission(context as any, "customers.create", "adminCreateCustomer");
 
@@ -19,7 +31,8 @@ export const adminCreateCustomer = createServerFn({ method: "POST" })
     if (!phone) throw new Error("phone_invalid");
     // REQ-SEC-PASS-002 — يُمنع اشتقاق كلمة المرور من الهاتف/الاسم أو استخدام كلمات شائعة.
     {
-      const { rejectWeakPassword, PASSWORD_RULE_MESSAGES } = await import("@/lib/security/temp-password");
+      const { rejectWeakPassword, PASSWORD_RULE_MESSAGES } =
+        await import("@/lib/security/temp-password");
       const reason = rejectWeakPassword(data.password ?? "", phone, data.full_name);
       if (reason) throw new Error(PASSWORD_RULE_MESSAGES[reason] ?? reason);
     }
@@ -42,12 +55,20 @@ export const adminCreateCustomer = createServerFn({ method: "POST" })
         email,
         password: data.password,
         email_confirm: true,
-        user_metadata: { full_name: data.full_name, phone, shop_name: data.shop_name ?? null, tier: data.tier },
+        user_metadata: {
+          full_name: data.full_name,
+          phone,
+          shop_name: data.shop_name ?? null,
+          tier: data.tier,
+        },
       });
       if (error) throw new Error(error.message);
       userId = created.user!.id;
     } else {
-      await supabaseAdmin.auth.admin.updateUserById(userId, { password: data.password, email_confirm: true });
+      await supabaseAdmin.auth.admin.updateUserById(userId, {
+        password: data.password,
+        email_confirm: true,
+      });
     }
 
     // Single-row identity write for the newly-created customer. Not a bulk import.
@@ -67,7 +88,9 @@ export const adminCreateCustomer = createServerFn({ method: "POST" })
 
     // Single-row role assignment for the new customer — not a bulk import.
     // eslint-disable-next-line no-restricted-syntax
-    await supabaseAdmin.from("user_roles").upsert({ user_id: userId!, role: "customer" as any }, { onConflict: "user_id,role" });
+    await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: userId!, role: "customer" as any }, { onConflict: "user_id,role" });
 
     return { ok: true, userId };
   });

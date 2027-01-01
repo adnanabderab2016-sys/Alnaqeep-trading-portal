@@ -38,7 +38,11 @@ export function inferKind(fields: Set<string>, sheetName: string): OnyxRowKind {
   if (/(مخزون|رصيد|جرد|stock|inventory)/i.test(sheetName)) return "stock";
   if (fields.has("customer_name") || fields.has("customer_code")) return "sales";
   if (fields.has("supplier_name") || fields.has("supplier_code")) return "purchases";
-  if ((fields.has("price") || fields.has("price_retail") || fields.has("cost")) && fields.has("name")) return "products";
+  if (
+    (fields.has("price") || fields.has("price_retail") || fields.has("cost")) &&
+    fields.has("name")
+  )
+    return "products";
   if (fields.has("stock") || fields.has("quantity")) return "stock";
   return "products";
 }
@@ -50,7 +54,10 @@ export interface ParsedOnyxFile {
 }
 
 /** تحليل ملف Excel/CSV بالكامل (كل الأوراق) إلى صفوف معزولة. */
-export async function parseOnyxFile(file: File, kindChoice: OnyxKindChoice = "auto"): Promise<ParsedOnyxFile> {
+export async function parseOnyxFile(
+  file: File,
+  kindChoice: OnyxKindChoice = "auto",
+): Promise<ParsedOnyxFile> {
   const names = await readSheetNames(file);
   const out: OnyxRow[] = [];
   const sheets: ParsedOnyxFile["sheets"] = [];
@@ -77,13 +84,21 @@ export async function parseOnyxFile(file: File, kindChoice: OnyxKindChoice = "au
       const sku = txt(pick("sku", r) ?? pick("barcode", r));
       const name = txt(pick("name", r));
       const quantity =
-        num(pick("quantity", r)) ?? num(pick("stock", r)) ?? num(pick("qty_out", r)) ?? num(pick("qty_in", r));
-      const price = num(pick("price", r)) ?? num(pick("price_retail", r)) ?? num(pick("price_wholesale", r));
+        num(pick("quantity", r)) ??
+        num(pick("stock", r)) ??
+        num(pick("qty_out", r)) ??
+        num(pick("qty_in", r));
+      const price =
+        num(pick("price", r)) ?? num(pick("price_retail", r)) ?? num(pick("price_wholesale", r));
       const cost = num(pick("cost", r));
       const amount = num(pick("amount", r)) ?? num(pick("balance", r));
-      const customer = txt(pick("customer_name", r) ?? pick("customer_code", r) ?? pick("full_name", r));
+      const customer = txt(
+        pick("customer_name", r) ?? pick("customer_code", r) ?? pick("full_name", r),
+      );
       const supplier = txt(pick("supplier_name", r) ?? pick("supplier_code", r));
-      const doc_date = toDate(pick("movement_date", r) ?? pick("snapshot_date", r) ?? pick("last_deal_date", r));
+      const doc_date = toDate(
+        pick("movement_date", r) ?? pick("snapshot_date", r) ?? pick("last_deal_date", r),
+      );
 
       if (!sku && !name && !customer && !supplier && quantity == null && amount == null) continue;
       out.push({

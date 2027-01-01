@@ -80,7 +80,12 @@ export interface StockAdviceRequest {
 
 export interface StockAdviceResponse {
   contract: typeof CONTRACT_VERSION;
-  items: { sku: string; suggested_order_qty: number; days_of_cover: number | null; status: "ok" | "low" | "excess" }[];
+  items: {
+    sku: string;
+    suggested_order_qty: number;
+    days_of_cover: number | null;
+    status: "ok" | "low" | "excess";
+  }[];
 }
 
 /* ─────────── سجل العقود (يُستخدم في التوثيق والاختبارات) ─────────── */

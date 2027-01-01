@@ -8,9 +8,24 @@ import { productsRepo, categoriesRepo, describeError } from "@/lib/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Plus, Trash2, X, Upload, Image as ImageIcon, AlertTriangle,
-  Download, Save, Search, RefreshCw, Filter, CheckSquare, Square,
-  Package, DollarSign, Tags, Megaphone, Pencil,
+  Plus,
+  Trash2,
+  X,
+  Upload,
+  Image as ImageIcon,
+  AlertTriangle,
+  Download,
+  Save,
+  Search,
+  RefreshCw,
+  Filter,
+  CheckSquare,
+  Square,
+  Package,
+  DollarSign,
+  Tags,
+  Megaphone,
+  Pencil,
 } from "lucide-react";
 import { readSheetRecords, writeSheetFile } from "@/lib/platform/sheets";
 import { ALL_TIERS, TIER_LABEL } from "@/lib/tiers";
@@ -19,13 +34,28 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
-import { assertImportJobFullyWritten, resolveEffectiveTierPrices, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
+import {
+  assertImportJobFullyWritten,
+  resolveEffectiveTierPrices,
+  verifyProductPricesPersisted,
+} from "@/lib/platform/product-prices";
 /* ============================ PRODUCTS TAB ============================ */
 
 export interface ProductRow {
-  id: string; name: string; description: string | null; image_url: string | null; stock: number;
-  stock_known: boolean; is_active: boolean; is_customer_visible: boolean; is_featured: boolean; category_id: string | null;
-  unit: string | null; sku: string | null; barcode: string | null; low_stock_threshold: number | null;
+  id: string;
+  name: string;
+  description: string | null;
+  image_url: string | null;
+  stock: number;
+  stock_known: boolean;
+  is_active: boolean;
+  is_customer_visible: boolean;
+  is_featured: boolean;
+  category_id: string | null;
+  unit: string | null;
+  sku: string | null;
+  barcode: string | null;
+  low_stock_threshold: number | null;
   product_prices: { tier: Tier; price: number }[];
   categories?: { name: string } | null;
 }
@@ -35,17 +65,26 @@ export function ProductsTab() {
   const [editing, setEditing] = useState<Partial<ProductRow> | null>(null);
   const [q, setQ] = useState("");
   const [catFilter, setCatFilter] = useState<string>("");
-  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "low" | "out">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "active" | "inactive" | "low" | "out">(
+    "all",
+  );
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [page, setPage] = useState(1);
   const pageSize = 25;
 
-  const { data: products, isFetching, refetch } = useQuery({
+  const {
+    data: products,
+    isFetching,
+    refetch,
+  } = useQuery({
     queryKey: ["admin-products"],
-    queryFn: async () => (await supabase
-      .from("products")
-      .select("*,product_prices(tier,price),categories(name)")
-      .order("sku", { ascending: true, nullsFirst: false })).data as any[] ?? [],
+    queryFn: async () =>
+      ((
+        await supabase
+          .from("products")
+          .select("*,product_prices(tier,price),categories(name)")
+          .order("sku", { ascending: true, nullsFirst: false })
+      ).data as any[]) ?? [],
   });
   const { data: cats } = useQuery({
     queryKey: ["categories"],
@@ -55,7 +94,8 @@ export function ProductsTab() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     return (products ?? []).filter((p: any) => {
-      if (s && !(`${p.name} ${p.sku ?? ""} ${p.barcode ?? ""}`.toLowerCase().includes(s))) return false;
+      if (s && !`${p.name} ${p.sku ?? ""} ${p.barcode ?? ""}`.toLowerCase().includes(s))
+        return false;
       if (catFilter && p.category_id !== catFilter) return false;
       const thr = p.low_stock_threshold ?? 5;
       if (statusFilter === "active" && !p.is_active) return false;
@@ -68,7 +108,9 @@ export function ProductsTab() {
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const paged = filtered.slice((page - 1) * pageSize, page * pageSize);
-  useEffect(() => { if (page > totalPages) setPage(1); }, [totalPages, page]);
+  useEffect(() => {
+    if (page > totalPages) setPage(1);
+  }, [totalPages, page]);
 
   const allPagedSelected = paged.length > 0 && paged.every((p: any) => selected.has(p.id));
   const toggleSelectAllPaged = () => {
@@ -79,14 +121,19 @@ export function ProductsTab() {
   };
   const toggleOne = (id: string) => {
     const next = new Set(selected);
-    if (next.has(id)) next.delete(id); else next.add(id);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
     setSelected(next);
   };
   const clearSelection = () => setSelected(new Set());
 
   const del = async (id: string) => {
     if (!confirm("حذف المنتج؟")) return;
-    try { await productsRepo.remove(id); } catch (e) { return toast.error(describeError(e)); }
+    try {
+      await productsRepo.remove(id);
+    } catch (e) {
+      return toast.error(describeError(e));
+    }
     await logAudit("delete", "product", id);
     toast.success("تم الحذف");
     qc.invalidateQueries({ queryKey: ["admin-products"] });
@@ -100,10 +147,11 @@ export function ProductsTab() {
     const incomplete = (data ?? []).filter((product) => {
       const effective = resolveEffectiveTierPrices(product.product_prices ?? []);
       const hasBasePrice = effective.prices.wholesale_wholesale > 0;
-      const hasInvalidOverride = ALL_TIERS.some((tier) =>
-        tier !== "wholesale_wholesale" &&
-        effective.explicitPrices[tier] &&
-        effective.prices[tier] <= 0,
+      const hasInvalidOverride = ALL_TIERS.some(
+        (tier) =>
+          tier !== "wholesale_wholesale" &&
+          effective.explicitPrices[tier] &&
+          effective.prices[tier] <= 0,
       );
       return !product.stock_known || !hasBasePrice || hasInvalidOverride;
     });
@@ -132,7 +180,9 @@ export function ProductsTab() {
     }
   };
 
-  const bulkAction = async (kind: "activate" | "deactivate" | "delete" | "feature" | "unfeature" | "show" | "hide") => {
+  const bulkAction = async (
+    kind: "activate" | "deactivate" | "delete" | "feature" | "unfeature" | "show" | "hide",
+  ) => {
     const ids = Array.from(selected);
     if (!ids.length) return;
     if (kind === "delete" && !confirm(`حذف ${ids.length} منتج؟ لا يمكن التراجع.`)) return;
@@ -141,15 +191,13 @@ export function ProductsTab() {
       else if (kind === "activate") {
         await assertPublishable(ids);
         await productsRepo.updateMany(ids, { is_active: true });
-      }
-      else if (kind === "deactivate") await productsRepo.updateMany(ids, { is_active: false });
+      } else if (kind === "deactivate") await productsRepo.updateMany(ids, { is_active: false });
       else if (kind === "feature") await productsRepo.updateMany(ids, { is_featured: true });
       else if (kind === "unfeature") await productsRepo.updateMany(ids, { is_featured: false });
       else if (kind === "show") {
         await assertPublishable(ids);
         await productsRepo.updateMany(ids, { is_customer_visible: true });
-      }
-      else await productsRepo.updateMany(ids, { is_customer_visible: false });
+      } else await productsRepo.updateMany(ids, { is_customer_visible: false });
     } catch (e) {
       return toast.error(describeError(e));
     }
@@ -160,18 +208,47 @@ export function ProductsTab() {
   };
 
   const exportExcel = async () => {
-    const aoa: any[][] = [["ID", "الاسم", "الوصف", "التصنيف", "رقم الصنف", "الباركود", "الوحدة", "المخزون", "حد التنبيه", "نشط", "مميز", TIER_LABEL.wholesale_wholesale, TIER_LABEL.wholesale, TIER_LABEL.retail]];
+    const aoa: any[][] = [
+      [
+        "ID",
+        "الاسم",
+        "الوصف",
+        "التصنيف",
+        "رقم الصنف",
+        "الباركود",
+        "الوحدة",
+        "المخزون",
+        "حد التنبيه",
+        "نشط",
+        "مميز",
+        TIER_LABEL.wholesale_wholesale,
+        TIER_LABEL.wholesale,
+        TIER_LABEL.retail,
+      ],
+    ];
     for (const p of (products ?? []) as any[]) {
       const effective = resolveEffectiveTierPrices(p.product_prices ?? []);
       aoa.push([
-        p.id, p.name, p.description ?? "", p.categories?.name ?? "", p.sku ?? "", p.barcode ?? "",
-        p.unit ?? "", p.stock, p.low_stock_threshold ?? 5, p.is_active ? 1 : 0, p.is_featured ? 1 : 0,
+        p.id,
+        p.name,
+        p.description ?? "",
+        p.categories?.name ?? "",
+        p.sku ?? "",
+        p.barcode ?? "",
+        p.unit ?? "",
+        p.stock,
+        p.low_stock_threshold ?? 5,
+        p.is_active ? 1 : 0,
+        p.is_featured ? 1 : 0,
         effective.prices.wholesale_wholesale,
         effective.explicitPrices.wholesale ? effective.prices.wholesale : "",
         effective.explicitPrices.retail ? effective.prices.retail : "",
       ]);
     }
-    await writeSheetFile([{ name: "المنتجات", aoa }], `products-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    await writeSheetFile(
+      [{ name: "المنتجات", aoa }],
+      `products-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
   };
 
   const fileRef = useRef<HTMLInputElement>(null);
@@ -197,17 +274,24 @@ export function ProductsTab() {
         for (const tier of ALL_TIERS) {
           const rawPrice =
             r[TIER_LABEL[tier]] ??
-            (tier === "wholesale_wholesale" ? r["السعر"] ?? r["price"] : undefined);
+            (tier === "wholesale_wholesale" ? (r["السعر"] ?? r["price"]) : undefined);
           if (rawPrice === undefined || rawPrice === null || rawPrice === "") continue;
           const price = Number(rawPrice);
           if (!Number.isFinite(price) || price <= 0) {
-            throw new Error("قيمة " + TIER_LABEL[tier] + " للصنف " + name + " غير صالحة؛ يجب أن تكون أكبر من صفر.");
+            throw new Error(
+              "قيمة " +
+                TIER_LABEL[tier] +
+                " للصنف " +
+                name +
+                " غير صالحة؛ يجب أن تكون أكبر من صفر.",
+            );
           }
           tierPrices[tier] = price;
         }
         const existingBase = id
-          ? ((products ?? []).find((product: any) => product.id === id)?.product_prices ?? [])
-              .find((price: any) => price.tier === "wholesale_wholesale")?.price
+          ? ((products ?? []).find((product: any) => product.id === id)?.product_prices ?? []).find(
+              (price: any) => price.tier === "wholesale_wholesale",
+            )?.price
           : undefined;
         const basePrice = tierPrices.wholesale_wholesale ?? Number(existingBase ?? 0);
         const commerciallyReady = hasExplicitStock && Number.isFinite(basePrice) && basePrice > 0;
@@ -239,7 +323,8 @@ export function ProductsTab() {
         }
         if (id && r["ظاهر للعميل"] != null) {
           payload.is_customer_visible =
-            commerciallyReady && ["1", "true", "نعم"].includes(String(r["ظاهر للعميل"]).toLowerCase());
+            commerciallyReady &&
+            ["1", "true", "نعم"].includes(String(r["ظاهر للعميل"]).toLowerCase());
         }
         let productId = id;
         if (id) {
@@ -249,13 +334,13 @@ export function ProductsTab() {
           productId = created?.id;
         }
         if (productId) {
-          const priceRows = ALL_TIERS
-            .filter((tier) => tierPrices[tier] !== undefined)
-            .map((tier) => ({
+          const priceRows = ALL_TIERS.filter((tier) => tierPrices[tier] !== undefined).map(
+            (tier) => ({
               product_id: productId,
               tier,
               price: tierPrices[tier]!,
-            }));
+            }),
+          );
           if (priceRows.length) {
             const result = await runImportJob({
               client: supabase,
@@ -286,101 +371,287 @@ export function ProductsTab() {
       <div className="flex flex-wrap gap-2 items-center">
         <div className="relative flex-1 min-w-48">
           <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم / SKU / الباركود..." className="w-full h-10 rounded-lg border bg-background pr-9 pl-3" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="بحث بالاسم / SKU / الباركود..."
+            className="w-full h-10 rounded-lg border bg-background pr-9 pl-3"
+          />
         </div>
-        <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} className="h-10 rounded-lg border bg-background px-3 text-sm">
+        <select
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          className="h-10 rounded-lg border bg-background px-3 text-sm"
+        >
           <option value="">كل التصنيفات</option>
-          {(cats ?? []).map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {(cats ?? []).map((c: any) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
         </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as any)} className="h-10 rounded-lg border bg-background px-3 text-sm">
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value as any)}
+          className="h-10 rounded-lg border bg-background px-3 text-sm"
+        >
           <option value="all">كل الحالات</option>
           <option value="active">نشط</option>
           <option value="inactive">موقوف</option>
           <option value="low">مخزون منخفض</option>
           <option value="out">نافذ</option>
         </select>
-        <button onClick={() => refetch()} className="h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث</button>
-        <button onClick={() => void exportExcel()} className="h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><Download className="w-4 h-4" /> تصدير</button>
+        <button
+          onClick={() => refetch()}
+          className="h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"
+        >
+          <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث
+        </button>
+        <button
+          onClick={() => void exportExcel()}
+          className="h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"
+        >
+          <Download className="w-4 h-4" /> تصدير
+        </button>
         <label className="h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted cursor-pointer">
           <Upload className="w-4 h-4" /> استيراد
-          <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importExcel(f); }} />
+          <input
+            ref={fileRef}
+            type="file"
+            accept=".xlsx,.xls"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void importExcel(f);
+            }}
+          />
         </label>
-        <button onClick={() => setEditing({})} className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center gap-1"><Plus className="w-4 h-4" /> منتج جديد</button>
+        <button
+          onClick={() => setEditing({})}
+          className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center gap-1"
+        >
+          <Plus className="w-4 h-4" /> منتج جديد
+        </button>
       </div>
 
       {selected.size > 0 && (
         <div className="bg-primary/10 border border-primary/30 rounded-xl p-3 flex flex-wrap gap-2 items-center">
           <span className="font-semibold text-sm">تم تحديد {selected.size} منتج</span>
           <div className="flex flex-wrap gap-2 mr-auto">
-            <button onClick={() => bulkAction("activate")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">تفعيل</button>
-            <button onClick={() => bulkAction("deactivate")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">إيقاف</button>
-            <button onClick={() => bulkAction("feature")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">تمييز</button>
-            <button onClick={() => bulkAction("unfeature")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">إلغاء التمييز</button>
-            <button onClick={() => bulkAction("show")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">عرض للعميل</button>
-            <button onClick={() => bulkAction("hide")} className="h-8 px-3 rounded border bg-card text-sm font-semibold">إخفاء عن العميل</button>
-            <button onClick={() => bulkAction("delete")} className="h-8 px-3 rounded bg-destructive text-destructive-foreground text-sm font-semibold">حذف</button>
-            <button onClick={clearSelection} className="h-8 px-3 rounded text-sm">إلغاء التحديد</button>
+            <button
+              onClick={() => bulkAction("activate")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              تفعيل
+            </button>
+            <button
+              onClick={() => bulkAction("deactivate")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              إيقاف
+            </button>
+            <button
+              onClick={() => bulkAction("feature")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              تمييز
+            </button>
+            <button
+              onClick={() => bulkAction("unfeature")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              إلغاء التمييز
+            </button>
+            <button
+              onClick={() => bulkAction("show")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              عرض للعميل
+            </button>
+            <button
+              onClick={() => bulkAction("hide")}
+              className="h-8 px-3 rounded border bg-card text-sm font-semibold"
+            >
+              إخفاء عن العميل
+            </button>
+            <button
+              onClick={() => bulkAction("delete")}
+              className="h-8 px-3 rounded bg-destructive text-destructive-foreground text-sm font-semibold"
+            >
+              حذف
+            </button>
+            <button onClick={clearSelection} className="h-8 px-3 rounded text-sm">
+              إلغاء التحديد
+            </button>
           </div>
         </div>
       )}
 
       <div className="bg-card border rounded-2xl overflow-hidden">
         <div className="p-2 border-b flex items-center gap-2 text-xs bg-muted/40">
-          <button onClick={toggleSelectAllPaged} className="flex items-center gap-1 font-semibold px-2 py-1 hover:bg-muted rounded">
-            {allPagedSelected ? <CheckSquare className="w-4 h-4" /> : <Square className="w-4 h-4" />} تحديد الكل في الصفحة
+          <button
+            onClick={toggleSelectAllPaged}
+            className="flex items-center gap-1 font-semibold px-2 py-1 hover:bg-muted rounded"
+          >
+            {allPagedSelected ? (
+              <CheckSquare className="w-4 h-4" />
+            ) : (
+              <Square className="w-4 h-4" />
+            )}{" "}
+            تحديد الكل في الصفحة
           </button>
           <span className="text-muted-foreground">— {filtered.length} منتج</span>
         </div>
         <div className="divide-y">
           {paged.map((p: any) => (
             <div key={p.id} className="p-3 flex items-center gap-3">
-              <input type="checkbox" checked={selected.has(p.id)} onChange={() => toggleOne(p.id)} className="w-4 h-4" />
+              <input
+                type="checkbox"
+                checked={selected.has(p.id)}
+                onChange={() => toggleOne(p.id)}
+                className="w-4 h-4"
+              />
               <div className="w-14 h-14 bg-muted rounded-lg overflow-hidden shrink-0">
-                {p.image_url ? <img src={p.image_url} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><ImageIcon className="w-5 h-5 text-muted-foreground" /></div>}
+                {p.image_url ? (
+                  <img src={p.image_url} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <ImageIcon className="w-5 h-5 text-muted-foreground" />
+                  </div>
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <div className="font-semibold truncate flex items-center gap-1">
                   {p.name}
-                  {p.is_featured && <span className="text-[10px] bg-gold text-white px-1.5 py-0.5 rounded">مميز</span>}
-                  {!p.is_active && <span className="text-[10px] bg-muted-foreground/20 px-1.5 py-0.5 rounded">موقوف</span>}
-                  {p.is_customer_visible === false && <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">مخفي للعميل</span>}
-                  {!p.stock_known && <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">المخزون غير محدد</span>}
-                  {p.stock_known && p.stock <= 0 && <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded">نافذ</span>}
-                  {p.stock_known && p.stock > 0 && p.stock <= (p.low_stock_threshold ?? 5) && <span className="text-[10px] bg-gold/30 text-gold px-1.5 py-0.5 rounded flex items-center gap-0.5"><AlertTriangle className="w-2.5 h-2.5" /> منخفض</span>}
+                  {p.is_featured && (
+                    <span className="text-[10px] bg-gold text-white px-1.5 py-0.5 rounded">
+                      مميز
+                    </span>
+                  )}
+                  {!p.is_active && (
+                    <span className="text-[10px] bg-muted-foreground/20 px-1.5 py-0.5 rounded">
+                      موقوف
+                    </span>
+                  )}
+                  {p.is_customer_visible === false && (
+                    <span className="text-[10px] bg-slate-200 text-slate-700 px-1.5 py-0.5 rounded">
+                      مخفي للعميل
+                    </span>
+                  )}
+                  {!p.stock_known && (
+                    <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.5 rounded">
+                      المخزون غير محدد
+                    </span>
+                  )}
+                  {p.stock_known && p.stock <= 0 && (
+                    <span className="text-[10px] bg-destructive text-destructive-foreground px-1.5 py-0.5 rounded">
+                      نافذ
+                    </span>
+                  )}
+                  {p.stock_known && p.stock > 0 && p.stock <= (p.low_stock_threshold ?? 5) && (
+                    <span className="text-[10px] bg-gold/30 text-gold px-1.5 py-0.5 rounded flex items-center gap-0.5">
+                      <AlertTriangle className="w-2.5 h-2.5" /> منخفض
+                    </span>
+                  )}
                 </div>
-                <div className="text-xs text-muted-foreground">{p.categories?.name || "بدون تصنيف"} · {p.stock_known ? `مخزون: ${p.stock}` : "المخزون غير محدد"}</div>
+                <div className="text-xs text-muted-foreground">
+                  {p.categories?.name || "بدون تصنيف"} ·{" "}
+                  {p.stock_known ? `مخزون: ${p.stock}` : "المخزون غير محدد"}
+                </div>
                 <div className="text-xs mt-1 flex flex-wrap gap-2">
                   {ALL_TIERS.map((t) => {
                     const pr = p.product_prices?.find((x: any) => x.tier === t);
-                    return <span key={t} className="bg-muted px-2 py-0.5 rounded">{TIER_LABEL[t]}: {pr?.price ?? "-"}</span>;
+                    return (
+                      <span key={t} className="bg-muted px-2 py-0.5 rounded">
+                        {TIER_LABEL[t]}: {pr?.price ?? "-"}
+                      </span>
+                    );
                   })}
                 </div>
               </div>
               <div className="flex flex-col gap-1 shrink-0">
-                <button onClick={() => setEditing(p)} className="text-xs px-2 py-1 rounded border hover:bg-muted flex items-center gap-1"><Pencil className="w-3 h-3" /> تعديل</button>
-                <button onClick={() => toggleActive(p.id, p.is_active)} className="text-xs px-2 py-1 rounded border hover:bg-muted">{p.is_active ? "إيقاف" : "تفعيل"}</button>
-                <button onClick={() => toggleVisible(p.id, p.is_customer_visible ?? true)} className="text-xs px-2 py-1 rounded border hover:bg-muted">{p.is_customer_visible === false ? "إظهار للعميل" : "إخفاء عن العميل"}</button>
-                <button onClick={() => del(p.id)} className="text-xs px-2 py-1 rounded text-destructive hover:bg-destructive/10"><Trash2 className="w-3 h-3 inline" /></button>
+                <button
+                  onClick={() => setEditing(p)}
+                  className="text-xs px-2 py-1 rounded border hover:bg-muted flex items-center gap-1"
+                >
+                  <Pencil className="w-3 h-3" /> تعديل
+                </button>
+                <button
+                  onClick={() => toggleActive(p.id, p.is_active)}
+                  className="text-xs px-2 py-1 rounded border hover:bg-muted"
+                >
+                  {p.is_active ? "إيقاف" : "تفعيل"}
+                </button>
+                <button
+                  onClick={() => toggleVisible(p.id, p.is_customer_visible ?? true)}
+                  className="text-xs px-2 py-1 rounded border hover:bg-muted"
+                >
+                  {p.is_customer_visible === false ? "إظهار للعميل" : "إخفاء عن العميل"}
+                </button>
+                <button
+                  onClick={() => del(p.id)}
+                  className="text-xs px-2 py-1 rounded text-destructive hover:bg-destructive/10"
+                >
+                  <Trash2 className="w-3 h-3 inline" />
+                </button>
               </div>
             </div>
           ))}
-          {!paged.length && <div className="p-8 text-center text-muted-foreground text-sm">لا توجد منتجات مطابقة</div>}
+          {!paged.length && (
+            <div className="p-8 text-center text-muted-foreground text-sm">
+              لا توجد منتجات مطابقة
+            </div>
+          )}
         </div>
         {totalPages > 1 && (
           <div className="p-3 border-t flex items-center justify-center gap-2 text-sm">
-            <button disabled={page === 1} onClick={() => setPage(page - 1)} className="px-3 h-8 rounded border disabled:opacity-40">السابق</button>
-            <span>صفحة {page} من {totalPages}</span>
-            <button disabled={page === totalPages} onClick={() => setPage(page + 1)} className="px-3 h-8 rounded border disabled:opacity-40">التالي</button>
+            <button
+              disabled={page === 1}
+              onClick={() => setPage(page - 1)}
+              className="px-3 h-8 rounded border disabled:opacity-40"
+            >
+              السابق
+            </button>
+            <span>
+              صفحة {page} من {totalPages}
+            </span>
+            <button
+              disabled={page === totalPages}
+              onClick={() => setPage(page + 1)}
+              className="px-3 h-8 rounded border disabled:opacity-40"
+            >
+              التالي
+            </button>
           </div>
         )}
       </div>
 
-      {editing && <ProductForm product={editing} cats={cats ?? []} onClose={() => setEditing(null)} onSaved={() => { qc.invalidateQueries({ queryKey: ["admin-products"] }); setEditing(null); }} />}
+      {editing && (
+        <ProductForm
+          product={editing}
+          cats={cats ?? []}
+          onClose={() => setEditing(null)}
+          onSaved={() => {
+            qc.invalidateQueries({ queryKey: ["admin-products"] });
+            setEditing(null);
+          }}
+        />
+      )}
     </div>
   );
 }
 
-function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<ProductRow>; cats: any[]; onClose: () => void; onSaved: () => void }) {
+function ProductForm({
+  product,
+  cats,
+  onClose,
+  onSaved,
+}: {
+  product: Partial<ProductRow>;
+  cats: any[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
   const [savedProductId, setSavedProductId] = useState<string | null>(product.id ?? null);
   const [name, setName] = useState(product.name ?? "");
   const [description, setDescription] = useState(product.description ?? "");
@@ -404,15 +675,28 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
   const upload = async (file: File) => {
     setUploading(true);
     try {
-      const { file: opt } = await optimizeImage(file, { maxWidth: 1400, maxHeight: 1400, quality: 0.82 });
+      const { file: opt } = await optimizeImage(file, {
+        maxWidth: 1400,
+        maxHeight: 1400,
+        quality: 0.82,
+      });
       const path = `${crypto.randomUUID()}.${opt.name.split(".").pop()}`;
-      const { error } = await supabase.storage.from("product-images").upload(path, opt, { contentType: opt.type, cacheControl: "31536000" });
-      if (error) { setUploading(false); return toast.error(error.message); }
-      const { data } = await supabase.storage.from("product-images").createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
+      const { error } = await supabase.storage
+        .from("product-images")
+        .upload(path, opt, { contentType: opt.type, cacheControl: "31536000" });
+      if (error) {
+        setUploading(false);
+        return toast.error(error.message);
+      }
+      const { data } = await supabase.storage
+        .from("product-images")
+        .createSignedUrl(path, 60 * 60 * 24 * 365 * 5);
       setImage(data?.signedUrl ?? null);
     } catch (e: any) {
       toast.error(e?.message || "فشل تحسين الصورة");
-    } finally { setUploading(false); }
+    } finally {
+      setUploading(false);
+    }
   };
 
   const save = async () => {
@@ -422,19 +706,25 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
       let id = savedProductId;
       const basePriceValid =
         Number.isFinite(Number(prices.wholesale_wholesale)) && prices.wholesale_wholesale > 0;
-      const invalidOverride = ALL_TIERS.some((tier) =>
-        tier !== "wholesale_wholesale" && explicitPrices[tier] && prices[tier] <= 0,
+      const invalidOverride = ALL_TIERS.some(
+        (tier) => tier !== "wholesale_wholesale" && explicitPrices[tier] && prices[tier] <= 0,
       );
       const publishable = stockKnown && basePriceValid && !invalidOverride;
       const payload = {
-        name: name.trim(), description: description || null, image_url: image, stock: Number(stock),
-        unit: unit || "قطعة", category_id: categoryId, is_featured: isFeatured,
+        name: name.trim(),
+        description: description || null,
+        image_url: image,
+        stock: Number(stock),
+        unit: unit || "قطعة",
+        category_id: categoryId,
+        is_featured: isFeatured,
         stock_known: stockKnown,
         // Newly created products stay hidden until the price transaction is complete
         // and an explicit publish action re-checks stock and every customer tier.
         is_active: publishable ? (product.is_active ?? false) : false,
         is_customer_visible: publishable ? (product.is_customer_visible ?? false) : false,
-        sku: sku.trim() || null, barcode: barcode.trim() || null,
+        sku: sku.trim() || null,
+        barcode: barcode.trim() || null,
         low_stock_threshold: Number(lowStock) || 5,
       };
       if (id) {
@@ -444,13 +734,11 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
         id = created.id;
         setSavedProductId(id);
       }
-      const rows = ALL_TIERS
-        .filter((tier) =>
-          tier === "wholesale_wholesale"
-            ? basePriceValid
-            : explicitPrices[tier] && Number.isFinite(prices[tier]) && prices[tier] > 0,
-        )
-        .map((tier) => ({ product_id: id!, tier, price: Number(prices[tier]) }));
+      const rows = ALL_TIERS.filter((tier) =>
+        tier === "wholesale_wholesale"
+          ? basePriceValid
+          : explicitPrices[tier] && Number.isFinite(prices[tier]) && prices[tier] > 0,
+      ).map((tier) => ({ product_id: id!, tier, price: Number(prices[tier]) }));
       if (rows.length) {
         const result = await runImportJob({
           client: supabase,
@@ -471,59 +759,116 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
       onSaved();
     } catch (e: any) {
       toast.error(e.message);
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4"
+      onClick={onClose}
+    >
+      <div
+        className="bg-card rounded-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="sticky top-0 bg-card p-4 border-b flex items-center justify-between">
           <h3 className="font-bold">{product.id ? "تعديل منتج" : "منتج جديد"}</h3>
-          <button onClick={onClose}><X className="w-5 h-5" /></button>
+          <button onClick={onClose}>
+            <X className="w-5 h-5" />
+          </button>
         </div>
         <div className="p-4 space-y-3">
           <div>
             <label className="text-sm font-medium">الصورة</label>
             <div className="mt-1 flex items-center gap-3">
               <div className="w-20 h-20 bg-muted rounded-lg overflow-hidden">
-                {image ? <img src={image} alt="" className="w-full h-full object-cover" /> : <div className="w-full h-full flex items-center justify-center"><ImageIcon className="w-6 h-6 text-muted-foreground" /></div>}
+                {image ? (
+                  <img src={image} alt="" className="w-full h-full object-cover" />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center">
+                    <ImageIcon className="w-6 h-6 text-muted-foreground" />
+                  </div>
+                )}
               </div>
               <label className="cursor-pointer h-10 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted">
-                <Upload className="w-4 h-4" /> {uploading ? "..." : image ? "استبدال الصورة" : "رفع صورة"}
-                <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) upload(f); }} />
+                <Upload className="w-4 h-4" />{" "}
+                {uploading ? "..." : image ? "استبدال الصورة" : "رفع صورة"}
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) upload(f);
+                  }}
+                />
               </label>
               {image && (
                 <button
                   type="button"
-                  onClick={() => { setImage(null); toast.message("سيتم حذف الصورة عند الحفظ"); }}
+                  onClick={() => {
+                    setImage(null);
+                    toast.message("سيتم حذف الصورة عند الحفظ");
+                  }}
                   className="h-10 px-3 rounded-lg border border-destructive/40 text-destructive font-semibold text-sm flex items-center gap-1 hover:bg-destructive/10"
                 >
                   <Trash2 className="w-4 h-4" /> حذف الصورة
                 </button>
               )}
             </div>
-
           </div>
           <TextInput label="الاسم" value={name} onChange={setName} />
           <div>
             <label className="text-sm font-medium">الوصف</label>
-            <textarea value={description} onChange={(e) => setDescription(e.target.value)} className="mt-1 w-full min-h-16 rounded-lg border bg-background p-2" />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              className="mt-1 w-full min-h-16 rounded-lg border bg-background p-2"
+            />
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <TextInput label="المخزون" value={String(stock)} onChange={(v) => { setStock(Number(v)); setStockKnown(true); }} type="number" />
-            {!stockKnown && <p className="text-xs text-amber-700">رصيد المخزون غير محدد؛ إدخال قيمة صريحة سيعتمدها كرصيد معلوم.</p>}
+            <TextInput
+              label="المخزون"
+              value={String(stock)}
+              onChange={(v) => {
+                setStock(Number(v));
+                setStockKnown(true);
+              }}
+              type="number"
+              step="any"
+            />
+            {!stockKnown && (
+              <p className="text-xs text-amber-700">
+                رصيد المخزون غير محدد؛ إدخال قيمة صريحة سيعتمدها كرصيد معلوم.
+              </p>
+            )}
             <TextInput label="الوحدة" value={unit} onChange={setUnit} />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <TextInput label="رقم الصنف" value={sku} onChange={setSku} />
             <TextInput label="الباركود" value={barcode} onChange={setBarcode} />
           </div>
-          <TextInput label="حد التنبيه للمخزون" value={String(lowStock)} onChange={(v) => setLowStock(Number(v))} type="number" />
+          <TextInput
+            label="حد التنبيه للمخزون"
+            value={String(lowStock)}
+            onChange={(v) => setLowStock(Number(v))}
+            type="number"
+          />
           <div>
             <label className="text-sm font-medium">التصنيف</label>
-            <select value={categoryId ?? ""} onChange={(e) => setCategoryId(e.target.value || null)} className="mt-1 w-full h-11 rounded-lg border bg-background px-3">
+            <select
+              value={categoryId ?? ""}
+              onChange={(e) => setCategoryId(e.target.value || null)}
+              className="mt-1 w-full h-11 rounded-lg border bg-background px-3"
+            >
               <option value="">— بدون —</option>
-              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              {cats.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
             </select>
           </div>
           <div className="border rounded-lg p-3 space-y-2">
@@ -549,20 +894,32 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
               className="w-full h-10 rounded border bg-background px-3"
             />
             <p className="text-xs text-muted-foreground">
-              الجملة: {prices.wholesale} {explicitPrices.wholesale ? "— سعر مستقل محفوظ" : "— من الأساسي"}.
-              {" "}التجزئة: {prices.retail} {explicitPrices.retail ? "— سعر مستقل محفوظ" : "— من الأساسي"}.
+              الجملة: {prices.wholesale}{" "}
+              {explicitPrices.wholesale ? "— سعر مستقل محفوظ" : "— من الأساسي"}. التجزئة:{" "}
+              {prices.retail} {explicitPrices.retail ? "— سعر مستقل محفوظ" : "— من الأساسي"}.
             </p>
             <p className="text-[11px] text-muted-foreground">
               لتغيير أسعار الجملة والتجزئة أو تطبيق نسب على المجموعات، استخدم محرك التسعير.
             </p>
           </div>
           <label className="flex items-center gap-2 text-sm">
-            <input type="checkbox" checked={isFeatured} onChange={(e) => setIsFeatured(e.target.checked)} /> منتج مميز
+            <input
+              type="checkbox"
+              checked={isFeatured}
+              onChange={(e) => setIsFeatured(e.target.checked)}
+            />{" "}
+            منتج مميز
           </label>
         </div>
         <div className="sticky bottom-0 bg-card p-4 border-t flex gap-2">
-          <button onClick={onClose} className="flex-1 h-11 rounded-lg border font-semibold">إلغاء</button>
-          <button disabled={busy} onClick={save} className="flex-1 h-11 rounded-lg bg-primary text-primary-foreground font-semibold disabled:opacity-60 flex items-center justify-center gap-1">
+          <button onClick={onClose} className="flex-1 h-11 rounded-lg border font-semibold">
+            إلغاء
+          </button>
+          <button
+            disabled={busy}
+            onClick={save}
+            className="flex-1 h-11 rounded-lg bg-primary text-primary-foreground font-semibold disabled:opacity-60 flex items-center justify-center gap-1"
+          >
             <Save className="w-4 h-4" /> {busy ? "..." : "حفظ"}
           </button>
         </div>
@@ -571,15 +928,30 @@ function ProductForm({ product, cats, onClose, onSaved }: { product: Partial<Pro
   );
 }
 
-function TextInput({ label, value, onChange, type = "text" }: { label: string; value: string; onChange: (v: string) => void; type?: string }) {
+function TextInput({
+  label,
+  value,
+  onChange,
+  type = "text",
+  step,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  step?: number | "any";
+}) {
   return (
     <div>
       <label className="text-sm font-medium">{label}</label>
       <input
         type={type}
+        step={step}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        onFocus={(e) => { if (type === "number") e.target.select(); }}
+        onFocus={(e) => {
+          if (type === "number") e.target.select();
+        }}
         className="mt-1 w-full h-11 rounded-lg border bg-background px-3 focus:outline-none focus:ring-2 focus:ring-ring"
       />
     </div>

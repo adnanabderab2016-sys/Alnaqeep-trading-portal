@@ -7,11 +7,26 @@ import { describe, it, expect } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
 import {
-  ONYX_DATASETS, ONYX_TARGET_TABLE, isOnyxDataset, normalizeOnyxRows, ONYX_LIMITS,
+  ONYX_DATASETS,
+  ONYX_TARGET_TABLE,
+  isOnyxDataset,
+  normalizeOnyxRows,
+  ONYX_LIMITS,
 } from "@/lib/integrations/onyx/normalize";
 import { evaluateOnyxHealth, reconcileStock } from "@/lib/integrations/onyx/onyx.service";
-import { sanitizeConversation, sanitizeMessage, READ_ONLY_DIRECTIVE, MAX_MESSAGES } from "@/lib/ai/guardrails";
-import { AI_THRESHOLDS, daysOfCover, freshnessOf, reorderPriority, velocityClass } from "@/lib/ai/thresholds";
+import {
+  sanitizeConversation,
+  sanitizeMessage,
+  READ_ONLY_DIRECTIVE,
+  MAX_MESSAGES,
+} from "@/lib/ai/guardrails";
+import {
+  AI_THRESHOLDS,
+  daysOfCover,
+  freshnessOf,
+  reorderPriority,
+  velocityClass,
+} from "@/lib/ai/thresholds";
 import { ALL_PERMISSIONS, ROLE_PERMISSIONS } from "@/lib/registry/permissions";
 import { PAGES } from "@/lib/registry/pages";
 
@@ -24,9 +39,16 @@ describe("عزل بيانات الذكاء الاصطناعي عن جداول ا
 
   it("نقطة الاستقبال العامة لا تكتب في أي جدول أساسي", () => {
     const src = fs.readFileSync(
-      path.resolve(process.cwd(), "src/routes/api/public/onyx.ingest.ts"), "utf8",
+      path.resolve(process.cwd(), "src/routes/api/public/onyx.ingest.ts"),
+      "utf8",
     );
-    for (const core of ["\"products\"", "\"orders\"", "\"profiles\"", "\"categories\"", "\"product_prices\""]) {
+    for (const core of [
+      '"products"',
+      '"orders"',
+      '"profiles"',
+      '"categories"',
+      '"product_prices"',
+    ]) {
       expect(src.includes(core), `ingest must not touch ${core}`).toBe(false);
     }
   });
@@ -71,9 +93,13 @@ describe("المساعد الذكي للقراءة فقط", () => {
   });
 
   it("دالة المساعد لا تحتوي أي عملية كتابة على جداول البوابة", () => {
-    const src = fs.readFileSync(path.resolve(process.cwd(), "src/lib/ai-assistant.functions.ts"), "utf8");
+    const src = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/ai-assistant.functions.ts"),
+      "utf8",
+    );
     expect(src.includes("supabaseAdmin")).toBe(false);
-    const writes = src.match(/\.from\("(\w+)"\)[\s\S]{0,40}\.(insert|update|delete|upsert)\(/g) ?? [];
+    const writes =
+      src.match(/\.from\("(\w+)"\)[\s\S]{0,40}\.(insert|update|delete|upsert)\(/g) ?? [];
     for (const w of writes) expect(w).toContain("ai_assistant_messages");
   });
 });
@@ -107,21 +133,42 @@ describe("توحيد معادلات وعتبات الذكاء", () => {
 
 describe("صحة تكامل Onyx وتقرير المطابقة", () => {
   const fresh = ONYX_DATASETS.map((d) => ({
-    dataset: d, table: ONYX_TARGET_TABLE[d],
-    last_sync_at: new Date().toISOString(), freshness: "fresh" as const, rows_last_batch: 10,
+    dataset: d,
+    table: ONYX_TARGET_TABLE[d],
+    last_sync_at: new Date().toISOString(),
+    freshness: "fresh" as const,
+    rows_last_batch: 10,
   }));
 
   it("يميّز الحالات الأربع", () => {
-    expect(evaluateOnyxHealth({ enabled: false, hasKey: true, datasets: fresh, recentFailures: 0 }).state).toBe("disabled");
-    expect(evaluateOnyxHealth({ enabled: true, hasKey: false, datasets: fresh, recentFailures: 0 }).state).toBe("unconfigured");
-    expect(evaluateOnyxHealth({ enabled: true, hasKey: true, datasets: fresh, recentFailures: 2 }).state).toBe("degraded");
-    expect(evaluateOnyxHealth({ enabled: true, hasKey: true, datasets: fresh, recentFailures: 0 }).state).toBe("healthy");
+    expect(
+      evaluateOnyxHealth({ enabled: false, hasKey: true, datasets: fresh, recentFailures: 0 })
+        .state,
+    ).toBe("disabled");
+    expect(
+      evaluateOnyxHealth({ enabled: true, hasKey: false, datasets: fresh, recentFailures: 0 })
+        .state,
+    ).toBe("unconfigured");
+    expect(
+      evaluateOnyxHealth({ enabled: true, hasKey: true, datasets: fresh, recentFailures: 2 }).state,
+    ).toBe("degraded");
+    expect(
+      evaluateOnyxHealth({ enabled: true, hasKey: true, datasets: fresh, recentFailures: 0 }).state,
+    ).toBe("healthy");
   });
 
   it("المطابقة تقرير فقط وتصنّف الفروقات بدقة", () => {
     const r = reconcileStock(
-      [{ sku: "A", quantity: 5 }, { sku: "B", quantity: 7 }, { sku: "C", quantity: 1 }],
-      [{ sku: "A", barcode: null, stock: 5 }, { sku: "B", barcode: null, stock: 9 }, { sku: "D", barcode: null, stock: 2 }],
+      [
+        { sku: "A", quantity: 5 },
+        { sku: "B", quantity: 7 },
+        { sku: "C", quantity: 1 },
+      ],
+      [
+        { sku: "A", barcode: null, stock: 5 },
+        { sku: "B", barcode: null, stock: 9 },
+        { sku: "D", barcode: null, stock: 2 },
+      ],
     );
     expect(r.matched).toBe(1);
     expect(r.different).toBe(1);
@@ -146,7 +193,10 @@ describe("صحة تكامل Onyx وتقرير المطابقة", () => {
   });
 
   it("المطابقة تعتمد SKU ثم الباركود", () => {
-    const r = reconcileStock([{ sku: "X9", quantity: 3 }], [{ sku: null, barcode: "X9", stock: 3 }]);
+    const r = reconcileStock(
+      [{ sku: "X9", quantity: 3 }],
+      [{ sku: null, barcode: "X9", stock: 3 }],
+    );
     expect(r.matched).toBe(1);
   });
 });
@@ -154,15 +204,28 @@ describe("صحة تكامل Onyx وتقرير المطابقة", () => {
 describe("سجل الصلاحيات — بنود المرحلة الخامسة", () => {
   it("الصلاحيات الجديدة مسجّلة مركزيًا", () => {
     for (const p of [
-      "ai.executive.view", "ai.quality.view", "ai.sync.preview", "ai.sync.execute",
-      "ai.sync.rollback", "onyx.view", "onyx.health.view", "onyx.logs.view", "onyx.reconcile.view",
+      "ai.executive.view",
+      "ai.quality.view",
+      "ai.sync.preview",
+      "ai.sync.execute",
+      "ai.sync.rollback",
+      "onyx.view",
+      "onyx.health.view",
+      "onyx.logs.view",
+      "onyx.reconcile.view",
     ]) {
       expect(ALL_PERMISSIONS).toContain(p as any);
     }
   });
 
   it("لا يملك أي دور تشغيلي صلاحيات Onyx أو Developer AI", () => {
-    for (const role of ["manager", "warehouse", "accountant", "customer_manager", "customer"] as const) {
+    for (const role of [
+      "manager",
+      "warehouse",
+      "accountant",
+      "customer_manager",
+      "customer",
+    ] as const) {
       for (const p of ROLE_PERMISSIONS[role]) {
         expect(p.startsWith("onyx."), `${role}:${p}`).toBe(false);
         expect(p.startsWith("devai."), `${role}:${p}`).toBe(false);

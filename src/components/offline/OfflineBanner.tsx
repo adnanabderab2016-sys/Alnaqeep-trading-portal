@@ -2,7 +2,15 @@
  * شريط حالة الاتصال والمزامنة — يظهر في كل شاشات التطبيق.
  */
 import { useState } from "react";
-import { CloudOff, RefreshCw, Check, Clock, AlertTriangle, ChevronDown, Upload } from "lucide-react";
+import {
+  CloudOff,
+  RefreshCw,
+  Check,
+  Clock,
+  AlertTriangle,
+  ChevronDown,
+  Upload,
+} from "lucide-react";
 import { useOfflineSync } from "@/hooks/use-offline";
 import { retryOp, type SyncOp } from "@/lib/offline/sync-queue";
 import { OFFLINE_MESSAGE } from "@/lib/offline/guards";
@@ -59,7 +67,9 @@ export default function OfflineBanner() {
               className="flex items-center gap-1 rounded-md px-2 py-1 font-semibold hover:bg-background/60"
             >
               سجل المزامنة
-              <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+              <ChevronDown
+                className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`}
+              />
             </button>
           )}
           {online && active && (
@@ -90,7 +100,8 @@ export default function OfflineBanner() {
               </div>
             ))}
             <p className="pt-1 text-[10px] text-muted-foreground">
-              «محفوظ على الجهاز» يعني أن العملية لم تُؤكَّد بعد على الخادم؛ «تم» يعني أنها تمت مزامنتها فعليًا.
+              «محفوظ على الجهاز» يعني أن العملية لم تُؤكَّد بعد على الخادم؛ «تم» يعني أنها تمت
+              مزامنتها فعليًا.
             </p>
           </div>
         )}

@@ -1,7 +1,15 @@
 /**
  * مستودع العملاء (profiles) والأجهزة — Data Access Layer (المرحلة الرابعة).
  */
-import { db, unwrap, unwrapList, unwrapMaybe, paginate, type PageRequest, type PageResult } from "./core";
+import {
+  db,
+  unwrap,
+  unwrapList,
+  unwrapMaybe,
+  paginate,
+  type PageRequest,
+  type PageResult,
+} from "./core";
 
 export const customersRepo = {
   async list(select = "*"): Promise<any[]> {
@@ -23,23 +31,40 @@ export const customersRepo = {
   },
 
   async getById(id: string): Promise<any | null> {
-    return unwrapMaybe((await db().from("profiles").select("*").eq("id", id).maybeSingle()) as any, "customers.getById");
+    return unwrapMaybe(
+      (await db().from("profiles").select("*").eq("id", id).maybeSingle()) as any,
+      "customers.getById",
+    );
   },
 
   /** جلب عدة ملفات تعريف دفعة واحدة (لتفادي استعلامات N+1). */
   async byIds(ids: string[], select = "id,full_name,shop_name,phone"): Promise<any[]> {
     if (!ids.length) return [];
-    return unwrapList((await db().from("profiles").select(select).in("id", ids)) as any, "customers.byIds");
+    return unwrapList(
+      (await db().from("profiles").select(select).in("id", ids)) as any,
+      "customers.byIds",
+    );
   },
 
-
   async update(id: string, patch: Record<string, unknown>): Promise<void> {
-    unwrap((await db().from("profiles").update(patch as any).eq("id", id)) as any, "customers.update");
+    unwrap(
+      (await db()
+        .from("profiles")
+        .update(patch as any)
+        .eq("id", id)) as any,
+      "customers.update",
+    );
   },
 
   async updateMany(ids: string[], patch: Record<string, unknown>): Promise<void> {
     if (!ids.length) return;
-    unwrap((await db().from("profiles").update(patch as any).in("id", ids)) as any, "customers.updateMany");
+    unwrap(
+      (await db()
+        .from("profiles")
+        .update(patch as any)
+        .in("id", ids)) as any,
+      "customers.updateMany",
+    );
   },
 
   /**
@@ -54,7 +79,10 @@ export const customersRepo = {
 
   /** الأرشفة عبر RPC الذرية الموجودة — لا حذف فعلي للسجلات. */
   async archive(userId: string, reason?: string): Promise<void> {
-    unwrap((await db().rpc("archive_user", { _user_id: userId, _reason: reason ?? undefined })) as any, "customers.archive");
+    unwrap(
+      (await db().rpc("archive_user", { _user_id: userId, _reason: reason ?? undefined })) as any,
+      "customers.archive",
+    );
   },
 
   async restore(userId: string): Promise<void> {
@@ -83,7 +111,11 @@ export const devicesRepo = {
   },
   async bound(limit = 500): Promise<any[]> {
     return unwrapList(
-      (await db().from("user_devices" as any).select("*").order("last_seen_at", { ascending: false }).limit(limit)) as any,
+      (await db()
+        .from("user_devices" as any)
+        .select("*")
+        .order("last_seen_at", { ascending: false })
+        .limit(limit)) as any,
       "devices.bound",
     );
   },
@@ -108,6 +140,9 @@ export const devicesRepo = {
     );
   },
   async unbind(userId: string): Promise<void> {
-    unwrap((await db().rpc("unbind_user_device" as any, { _user_id: userId })) as any, "devices.unbind");
+    unwrap(
+      (await db().rpc("unbind_user_device" as any, { _user_id: userId })) as any,
+      "devices.unbind",
+    );
   },
 };

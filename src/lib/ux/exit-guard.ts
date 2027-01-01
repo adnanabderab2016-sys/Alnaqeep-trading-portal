@@ -60,7 +60,9 @@ export function useDirtyReasons(): string[] {
     const l = () => setReasons(dirtyReasons());
     listeners.add(l);
     l();
-    return () => { listeners.delete(l); };
+    return () => {
+      listeners.delete(l);
+    };
   }, []);
   return reasons;
 }
@@ -89,7 +91,10 @@ export interface ConfirmExitState {
   description: string;
   reasons: string[];
   confirmLabel: string;
-  request: (action: () => void | Promise<void>, opts?: { title?: string; description?: string; confirmLabel?: string }) => void;
+  request: (
+    action: () => void | Promise<void>,
+    opts?: { title?: string; description?: string; confirmLabel?: string },
+  ) => void;
   confirm: () => Promise<void>;
   cancel: () => void;
   busy: boolean;

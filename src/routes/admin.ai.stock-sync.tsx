@@ -2,10 +2,22 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { buildCsvFromRecords, downloadCsv } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
-import { applyStockSync, previewStockSync, rollbackStockSync } from "@/lib/platform/stock-reconcile";
 import {
-  Loader2, PackageSearch, CheckCircle2, AlertTriangle, PlayCircle, RefreshCw,
-  Download, Undo2, History, ShieldAlert,
+  applyStockSync,
+  previewStockSync,
+  rollbackStockSync,
+} from "@/lib/platform/stock-reconcile";
+import {
+  Loader2,
+  PackageSearch,
+  CheckCircle2,
+  AlertTriangle,
+  PlayCircle,
+  RefreshCw,
+  Download,
+  Undo2,
+  History,
+  ShieldAlert,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/ai/stock-sync")({
@@ -13,7 +25,10 @@ export const Route = createFileRoute("/admin/ai/stock-sync")({
   head: () => ({
     meta: [
       { title: "مزامنة مخزون الأصناف (تجريبي) | بوابة النقيب" },
-      { name: "description", content: "تحديث تجريبي لكمية المخزون في بوابة النقيب من بيانات الذكاء الاصطناعي فقط." },
+      {
+        name: "description",
+        content: "تحديث تجريبي لكمية المخزون في بوابة النقيب من بيانات الذكاء الاصطناعي فقط.",
+      },
     ],
   }),
 });
@@ -27,7 +42,11 @@ type Preview = {
   unchanged: number;
   unmatched: number;
   ambiguous: number;
-  sample_unmatched: Array<{ sku: string; qty: number | null; reason?: "quantity_missing" | "product_not_found" }>;
+  sample_unmatched: Array<{
+    sku: string;
+    qty: number | null;
+    reason?: "quantity_missing" | "product_not_found";
+  }>;
   sample_ambiguous: Array<{ sku: string; qty: number; products: number }>;
   sample_changes: Array<{ sku: string; name: string; old: number; new: number }>;
 };
@@ -74,56 +93,97 @@ function StockSyncPage() {
       .limit(20);
     setSnapshots((data as any) ?? []);
   };
-  useEffect(() => { loadSnapshots(); }, []);
+  useEffect(() => {
+    loadSnapshots();
+  }, []);
 
   const runPreview = async () => {
-    setLoading(true); setError(null); setResult(null);
+    setLoading(true);
+    setError(null);
+    setResult(null);
     try {
       setPreview((await previewStockSync()) as any);
     } catch (e: any) {
       setError(e?.message ?? "فشل تحميل المعاينة");
-    } finally { setLoading(false); }
+    } finally {
+      setLoading(false);
+    }
   };
 
   const runApply = async () => {
     if (!confirm) return;
-    setApplying(true); setError(null);
+    setApplying(true);
+    setError(null);
     try {
       const r = (await applyStockSync()) as any;
       setResult(r);
       await Promise.all([runPreview(), loadSnapshots()]);
     } catch (e: any) {
       setError(e?.message ?? "فشل تنفيذ المزامنة");
-    } finally { setApplying(false); setConfirm(false); }
+    } finally {
+      setApplying(false);
+      setConfirm(false);
+    }
   };
 
   const runRollback = async (snapId: string) => {
     if (!window.confirm("سيتم استرجاع قيم المخزون السابقة لهذه العملية. هل تريد المتابعة؟")) return;
-    setRollingBackId(snapId); setError(null);
+    setRollingBackId(snapId);
+    setError(null);
     try {
       await rollbackStockSync(snapId);
       await loadSnapshots();
     } catch (e: any) {
       setError(e?.message ?? "فشل الاسترجاع");
-    } finally { setRollingBackId(null); }
+    } finally {
+      setRollingBackId(null);
+    }
   };
 
   const downloadPreviewReport = () => {
     if (!preview) return;
     const rows = [
-      ...preview.sample_changes.map((r) => ({ نوع: "سيتم تحديثه", SKU: r.sku, الاسم: r.name, الحالي: r.old, الجديد: r.new, "عدد المطابقات": 1, السبب: "كمية موثوقة" })),
-      ...preview.sample_unmatched.map((r) => ({ نوع: "غير قابل للمزامنة", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty == null ? "غير محدد" : r.qty, "عدد المطابقات": 0, السبب: r.reason === "quantity_missing" ? "كمية مفقودة من لقطة مستودع" : "لا يوجد صنف مطابق" })),
-      ...preview.sample_ambiguous.map((r) => ({ نوع: "غير فريد (مُتخطى)", SKU: r.sku, الاسم: "", الحالي: "", الجديد: r.qty, "عدد المطابقات": r.products, السبب: "أكثر من منتج مطابق" })),
+      ...preview.sample_changes.map((r) => ({
+        نوع: "سيتم تحديثه",
+        SKU: r.sku,
+        الاسم: r.name,
+        الحالي: r.old,
+        الجديد: r.new,
+        "عدد المطابقات": 1,
+        السبب: "كمية موثوقة",
+      })),
+      ...preview.sample_unmatched.map((r) => ({
+        نوع: "غير قابل للمزامنة",
+        SKU: r.sku,
+        الاسم: "",
+        الحالي: "",
+        الجديد: r.qty == null ? "غير محدد" : r.qty,
+        "عدد المطابقات": 0,
+        السبب: r.reason === "quantity_missing" ? "كمية مفقودة من لقطة مستودع" : "لا يوجد صنف مطابق",
+      })),
+      ...preview.sample_ambiguous.map((r) => ({
+        نوع: "غير فريد (مُتخطى)",
+        SKU: r.sku,
+        الاسم: "",
+        الحالي: "",
+        الجديد: r.qty,
+        "عدد المطابقات": r.products,
+        السبب: "أكثر من منتج مطابق",
+      })),
     ];
-    downloadCsv(`stock-sync-preview-${Date.now()}.csv`,
-      toCsv(rows, ["نوع", "رقم الصنف", "الاسم", "الحالي", "الجديد", "عدد المطابقات", "السبب"]));
+    downloadCsv(
+      `stock-sync-preview-${Date.now()}.csv`,
+      toCsv(rows, ["نوع", "رقم الصنف", "الاسم", "الحالي", "الجديد", "عدد المطابقات", "السبب"]),
+    );
   };
 
   const downloadResultReport = () => {
     if (!result) return;
-    const rows = result.changes.map((c) => ({ SKU: c.sku, الاسم: c.name, "قبل": c.old, "بعد": c.new }));
-    downloadCsv(`stock-sync-applied-${result.snapshot_id}.csv`,
-      toCsv(rows, ["رقم الصنف", "الاسم", "قبل", "بعد"]));
+    const rows = result.changes.map((c) => ({ SKU: c.sku, الاسم: c.name, قبل: c.old, بعد: c.new }));
+    downloadCsv(
+      `stock-sync-applied-${result.snapshot_id}.csv`,
+      toCsv(rows, ["رقم الصنف", "الاسم", "قبل", "بعد"]),
+    );
   };
 
   return (
@@ -134,40 +194,66 @@ function StockSyncPage() {
           مزامنة مخزون الأصناف (تجريبي)
         </div>
         <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
-          يُحدَّث <b>كمية المخزون فقط</b> للأصناف الموجودة في بوابة النقيب بمطابقة <b>رقم الصنف</b> أو <b>Barcode</b> مع
-          <code className="mx-1 text-xs">ai_stock_snapshot</code>. لا يتم إنشاء/حذف أصناف ولا تعديل أي حقل آخر.
-          الميزة تعمل بوضع <b>Dry Run</b> افتراضياً: يجب مراجعة المعاينة أولاً ثم تأكيد التنفيذ.
-          الأصناف <b>غير الفريدة</b> (أكثر من منتج بنفس SKU/Barcode) تُتخطى تلقائياً وتُدرج ضمن التقرير.
+          يُحدَّث <b>كمية المخزون فقط</b> للأصناف الموجودة في بوابة النقيب بمطابقة <b>رقم الصنف</b>{" "}
+          أو <b>Barcode</b> مع
+          <code className="mx-1 text-xs">ai_stock_snapshot</code>. لا يتم إنشاء/حذف أصناف ولا تعديل
+          أي حقل آخر. الميزة تعمل بوضع <b>Dry Run</b> افتراضياً: يجب مراجعة المعاينة أولاً ثم تأكيد
+          التنفيذ. الأصناف <b>غير الفريدة</b> (أكثر من منتج بنفس SKU/Barcode) تُتخطى تلقائياً وتُدرج
+          ضمن التقرير.
         </p>
       </div>
 
       <div className="flex gap-2 flex-wrap">
-        <button onClick={runPreview} disabled={loading}
-          className="h-10 px-4 rounded-lg bg-white border font-bold text-sm flex items-center gap-2 hover:bg-muted disabled:opacity-50">
-          {loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <RefreshCw className="w-4 h-4" />}
+        <button
+          onClick={runPreview}
+          disabled={loading}
+          className="h-10 px-4 rounded-lg bg-white border font-bold text-sm flex items-center gap-2 hover:bg-muted disabled:opacity-50"
+        >
+          {loading ? (
+            <Loader2 className="w-4 h-4 animate-spin" />
+          ) : (
+            <RefreshCw className="w-4 h-4" />
+          )}
           حساب المعاينة (Dry Run)
         </button>
         {preview && (
-          <button onClick={downloadPreviewReport}
-            className="h-10 px-4 rounded-lg bg-white border font-bold text-sm flex items-center gap-2 hover:bg-muted">
+          <button
+            onClick={downloadPreviewReport}
+            className="h-10 px-4 rounded-lg bg-white border font-bold text-sm flex items-center gap-2 hover:bg-muted"
+          >
             <Download className="w-4 h-4" /> تنزيل تقرير المعاينة CSV
           </button>
         )}
         {preview && preview.will_update > 0 && !confirm && (
-          <button onClick={() => setConfirm(true)}
-            className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-2">
-            <PlayCircle className="w-4 h-4" /> بدء المزامنة ({nfInt.format(preview.will_update)} صنف)
+          <button
+            onClick={() => setConfirm(true)}
+            className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-2"
+          >
+            <PlayCircle className="w-4 h-4" /> بدء المزامنة ({nfInt.format(preview.will_update)}{" "}
+            صنف)
           </button>
         )}
         {confirm && (
           <>
-            <button onClick={runApply} disabled={applying}
-              className="h-10 px-4 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center gap-2 disabled:opacity-50">
-              {applying ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            <button
+              onClick={runApply}
+              disabled={applying}
+              className="h-10 px-4 rounded-lg bg-emerald-600 text-white font-bold text-sm flex items-center gap-2 disabled:opacity-50"
+            >
+              {applying ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
               تأكيد التنفيذ الآن
             </button>
-            <button onClick={() => setConfirm(false)} disabled={applying}
-              className="h-10 px-4 rounded-lg border text-sm">إلغاء</button>
+            <button
+              onClick={() => setConfirm(false)}
+              disabled={applying}
+              className="h-10 px-4 rounded-lg border text-sm"
+            >
+              إلغاء
+            </button>
           </>
         )}
       </div>
@@ -194,30 +280,48 @@ function StockSyncPage() {
             <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-900 flex items-start gap-2">
               <ShieldAlert className="w-4 h-4 mt-0.5" />
               <div>
-                يوجد {nfInt.format(preview.ambiguous)} SKU مرتبط بأكثر من منتج في بوابة النقيب.
-                لن تتم أي كتابة لهذه الأصناف حماية من التحديث الخاطئ. راجع القائمة أدناه ووحّد SKU/Barcode يدوياً.
+                يوجد {nfInt.format(preview.ambiguous)} SKU مرتبط بأكثر من منتج في بوابة النقيب. لن
+                تتم أي كتابة لهذه الأصناف حماية من التحديث الخاطئ. راجع القائمة أدناه ووحّد
+                SKU/Barcode يدوياً.
               </div>
             </div>
           )}
 
-          <SampleTable title={`عيّنة من التغييرات (${preview.sample_changes.length})`}
+          <SampleTable
+            title={`عيّنة من التغييرات (${preview.sample_changes.length})`}
             headers={["رقم الصنف", "الاسم", "المخزون الحالي", "المخزون الجديد"]}
-            rows={preview.sample_changes.map((r) => [r.sku, r.name, nfInt.format(r.old), nfInt.format(r.new)])} />
+            rows={preview.sample_changes.map((r) => [
+              r.sku,
+              r.name,
+              nfInt.format(r.old),
+              nfInt.format(r.new),
+            ])}
+          />
 
           {preview.sample_ambiguous?.length > 0 && (
-            <SampleTable title={`الأصناف غير الفريدة (${preview.sample_ambiguous.length})`}
+            <SampleTable
+              title={`الأصناف غير الفريدة (${preview.sample_ambiguous.length})`}
               headers={["رقم الصنف", "الكمية", "عدد المنتجات المتطابقة"]}
-              rows={preview.sample_ambiguous.map((r) => [r.sku, nfInt.format(r.qty), nfInt.format(r.products)])} />
+              rows={preview.sample_ambiguous.map((r) => [
+                r.sku,
+                nfInt.format(r.qty),
+                nfInt.format(r.products),
+              ])}
+            />
           )}
 
           {preview.sample_unmatched?.length > 0 && (
-            <SampleTable title={`الأصناف غير المطابقة أو ذات الكمية الناقصة (${preview.sample_unmatched.length})`}
+            <SampleTable
+              title={`الأصناف غير المطابقة أو ذات الكمية الناقصة (${preview.sample_unmatched.length})`}
               headers={["رقم الصنف", "الكمية", "السبب"]}
               rows={preview.sample_unmatched.map((r) => [
                 r.sku,
                 r.qty == null ? "غير محدد" : nfInt.format(r.qty),
-                r.reason === "quantity_missing" ? "كمية مفقودة من لقطة مستودع" : "لا يوجد صنف مطابق",
-              ])} />
+                r.reason === "quantity_missing"
+                  ? "كمية مفقودة من لقطة مستودع"
+                  : "لا يوجد صنف مطابق",
+              ])}
+            />
           )}
         </div>
       )}
@@ -235,13 +339,16 @@ function StockSyncPage() {
             <Stat label="غير فريدة (مُتخطاة)" value={result.ambiguous} tone="red" />
           </div>
           <div className="flex gap-2 flex-wrap">
-            <button onClick={downloadResultReport}
-              className="h-9 px-3 rounded-lg bg-white border text-xs font-bold flex items-center gap-1">
+            <button
+              onClick={downloadResultReport}
+              className="h-9 px-3 rounded-lg bg-white border text-xs font-bold flex items-center gap-1"
+            >
               <Download className="w-4 h-4" /> تنزيل تقرير التنفيذ CSV
             </button>
           </div>
           <p className="text-[11px] text-emerald-800">
-            رقم اللقطة: <code dir="ltr">{result.snapshot_id}</code> — يمكنك الاسترجاع من قسم "السجل" أدناه.
+            رقم اللقطة: <code dir="ltr">{result.snapshot_id}</code> — يمكنك الاسترجاع من قسم "السجل"
+            أدناه.
           </p>
         </div>
       )}
@@ -251,10 +358,14 @@ function StockSyncPage() {
           <div className="font-bold text-sm flex items-center gap-2">
             <History className="w-4 h-4" /> سجل عمليات المزامنة (آخر 20)
           </div>
-          <button onClick={loadSnapshots} className="text-xs px-2 h-8 rounded-md border">تحديث</button>
+          <button onClick={loadSnapshots} className="text-xs px-2 h-8 rounded-md border">
+            تحديث
+          </button>
         </div>
         {snapshots.length === 0 ? (
-          <div className="text-xs text-muted-foreground py-4 text-center">لا توجد عمليات مسجّلة بعد.</div>
+          <div className="text-xs text-muted-foreground py-4 text-center">
+            لا توجد عمليات مسجّلة بعد.
+          </div>
         ) : (
           <table className="w-full text-xs">
             <thead className="bg-muted/50">
@@ -270,27 +381,50 @@ function StockSyncPage() {
             <tbody>
               {snapshots.map((s) => (
                 <tr key={s.id} className="border-t">
-                  <td className="p-2 tabular-nums">{new Date(s.created_at).toLocaleString("ar-EG")}</td>
+                  <td className="p-2 tabular-nums">
+                    {new Date(s.created_at).toLocaleString("ar-EG")}
+                  </td>
                   <td className="p-2 tabular-nums">{nfInt.format(s.summary?.updated ?? 0)}</td>
                   <td className="p-2 tabular-nums">{nfInt.format(s.summary?.unmatched ?? 0)}</td>
                   <td className="p-2 tabular-nums">{nfInt.format(s.summary?.ambiguous ?? 0)}</td>
                   <td className="p-2">
-                    {s.rolled_back_at
-                      ? <span className="text-slate-500">مُسترجعة</span>
-                      : <span className="text-emerald-700 font-bold">نشطة</span>}
+                    {s.rolled_back_at ? (
+                      <span className="text-slate-500">مُسترجعة</span>
+                    ) : (
+                      <span className="text-emerald-700 font-bold">نشطة</span>
+                    )}
                   </td>
                   <td className="p-2 flex gap-1">
                     <button
-                      onClick={() => downloadCsv(`stock-sync-${s.id}.csv`,
-                        toCsv((s.changes ?? []).map((c) => ({ SKU: c.sku, الاسم: c.name, "قبل": c.old, "بعد": c.new })),
-                          ["رقم الصنف", "الاسم", "قبل", "بعد"]))}
-                      className="h-7 px-2 rounded border text-[11px] flex items-center gap-1">
+                      onClick={() =>
+                        downloadCsv(
+                          `stock-sync-${s.id}.csv`,
+                          toCsv(
+                            (s.changes ?? []).map((c) => ({
+                              SKU: c.sku,
+                              الاسم: c.name,
+                              قبل: c.old,
+                              بعد: c.new,
+                            })),
+                            ["رقم الصنف", "الاسم", "قبل", "بعد"],
+                          ),
+                        )
+                      }
+                      className="h-7 px-2 rounded border text-[11px] flex items-center gap-1"
+                    >
                       <Download className="w-3 h-3" /> CSV
                     </button>
                     {!s.rolled_back_at && (s.summary?.updated ?? 0) > 0 && (
-                      <button onClick={() => runRollback(s.id)} disabled={rollingBackId === s.id}
-                        className="h-7 px-2 rounded bg-red-600 text-white text-[11px] flex items-center gap-1 disabled:opacity-50">
-                        {rollingBackId === s.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Undo2 className="w-3 h-3" />}
+                      <button
+                        onClick={() => runRollback(s.id)}
+                        disabled={rollingBackId === s.id}
+                        className="h-7 px-2 rounded bg-red-600 text-white text-[11px] flex items-center gap-1 disabled:opacity-50"
+                      >
+                        {rollingBackId === s.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Undo2 className="w-3 h-3" />
+                        )}
                         استرجاع
                       </button>
                     )}
@@ -305,7 +439,15 @@ function StockSyncPage() {
   );
 }
 
-function SampleTable({ title, headers, rows }: { title: string; headers: string[]; rows: (string | number)[][] }) {
+function SampleTable({
+  title,
+  headers,
+  rows,
+}: {
+  title: string;
+  headers: string[];
+  rows: (string | number)[][];
+}) {
   if (!rows.length) return null;
   return (
     <details className="border rounded-lg">
@@ -313,12 +455,22 @@ function SampleTable({ title, headers, rows }: { title: string; headers: string[
       <div className="overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-muted/50">
-            <tr>{headers.map((h) => <th key={h} className="p-2 text-right">{h}</th>)}</tr>
+            <tr>
+              {headers.map((h) => (
+                <th key={h} className="p-2 text-right">
+                  {h}
+                </th>
+              ))}
+            </tr>
           </thead>
           <tbody>
             {rows.map((r, i) => (
               <tr key={i} className="border-t">
-                {r.map((c, j) => <td key={j} className="p-2 tabular-nums" dir={j === 0 ? "ltr" : undefined}>{c}</td>)}
+                {r.map((c, j) => (
+                  <td key={j} className="p-2 tabular-nums" dir={j === 0 ? "ltr" : undefined}>
+                    {c}
+                  </td>
+                ))}
               </tr>
             ))}
           </tbody>
@@ -328,7 +480,15 @@ function SampleTable({ title, headers, rows }: { title: string; headers: string[
   );
 }
 
-function Stat({ label, value, tone }: { label: string; value: number; tone: "slate" | "indigo" | "emerald" | "amber" | "red" }) {
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: number;
+  tone: "slate" | "indigo" | "emerald" | "amber" | "red";
+}) {
   const cls = {
     slate: "bg-slate-50 text-slate-800 border-slate-200",
     indigo: "bg-indigo-50 text-indigo-800 border-indigo-200",

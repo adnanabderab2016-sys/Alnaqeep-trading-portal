@@ -76,7 +76,9 @@ export function installSessionTimeout(onExpire: () => void): () => void {
   };
 
   check();
-  const onVisible = () => { if (document.visibilityState === "visible") check(); };
+  const onVisible = () => {
+    if (document.visibilityState === "visible") check();
+  };
   document.addEventListener("visibilitychange", onVisible);
   window.addEventListener("focus", check);
   const timer = window.setInterval(check, 60_000);

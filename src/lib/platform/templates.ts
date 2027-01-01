@@ -130,7 +130,7 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
   },
   {
     key: "products.master",
-    version: 1,
+    version: 2,
     name: "قالب الأصناف والأسعار",
     description: "استيراد الأصناف مع التصنيفات وأسعار الفئات الثلاث.",
     erpSource: "generic",
@@ -144,17 +144,77 @@ export const BUILTIN_TEMPLATES: TemplateDef[] = [
       col("name", "اسم الصنف", ["name", "اسمالصنف", "الصنف"], { required: true }),
       col("description", "الوصف", ["description", "الوصف"]),
       col("unit", "الوحدة", ["unit", "الوحده", "العبوه", "العبوة", "وحدة رئيسية"]),
-      col("stock", "الرصيد", ["stock", "الرصيد", "الكميه", "quantity"], { kind: "number" }),
+      col(
+        "stock",
+        "الرصيد",
+        [
+          "stock",
+          "الرصيد",
+          "الكميه",
+          "quantity",
+          "الكميهالمتاحه",
+          "كمية المخزون",
+          "رصيد المخزون",
+          "الرصيد الحالي",
+          "الرصيد المتوفر",
+          "الكمية المتوفرة",
+          "الكمية\nالمتوفرة",
+          "الكمية المتاحة",
+          "المخزون",
+          "المتوفر",
+          "المتاح",
+        ],
+        { kind: "number" },
+      ),
       col("barcode", "الباركود", ["barcode", "الباركود", "رقم الباركود"]),
       col("category", "التصنيف", ["category", "التصنيف", "المجموعه"]),
       col(
         "price_wholesale_wholesale",
         "السعر الأساسي",
-        ["pricewholesalewholesale", "price_wholesale_of_wholesale", "base_price", "جملهالجمله"],
+        [
+          "السعر",
+          "سعر البيع",
+          "السعر الأساسي",
+          "السعر الاساسي",
+          "سعر الأساس",
+          "price",
+          "selling price",
+          "sale price",
+          "unit price",
+          "pricewholesalewholesale",
+          "price_wholesale_of_wholesale",
+          "base_price",
+          "جملهالجمله",
+        ],
         { kind: "number" },
       ),
-      col("price_wholesale", "سعر الجملة", ["pricewholesale", "الجمله"], { kind: "number" }),
-      col("price_retail", "سعر التجزئة", ["priceretail", "التجزئه", "قطاعي"], { kind: "number" }),
+      col(
+        "price_wholesale",
+        "سعر الجملة",
+        [
+          "سعر الجملة",
+          "سعر الموزع",
+          "wholesale price",
+          "distributor price",
+          "pricewholesale",
+          "الجمله",
+        ],
+        { kind: "number" },
+      ),
+      col(
+        "price_retail",
+        "سعر التجزئة",
+        [
+          "سعر التجزئة",
+          "سعر المستهلك",
+          "retail price",
+          "consumer price",
+          "priceretail",
+          "التجزئه",
+          "قطاعي",
+        ],
+        { kind: "number" },
+      ),
     ],
   },
   {
@@ -586,12 +646,52 @@ function isSemanticallyCompatibleImportTemplate(
   return true;
 }
 
+const COMPOSITE_PRODUCT_REQUIRED_FIELDS = ["sku", "name", "unit", "stock"] as const;
+
+/**
+ * A mixed catalog/stock workbook must use the catalog import path so category
+ * inference and the post-write price verification/publish guards remain active.
+ * Stock-only workbooks keep the stricter existing-products-only template.
+ */
+function detectCompositeProductTemplate(
+  templates: readonly TemplateDef[],
+  headers: readonly string[],
+  learned?: Readonly<Record<string, string>>,
+): { template: TemplateDef; score: number } | null {
+  const template = templates.find(
+    (candidate) =>
+      candidate.key === "products.master" &&
+      candidate.status === "active" &&
+      candidate.kind === "import",
+  );
+  if (!template) return null;
+
+  const { map, missingRequired } = mapHeaders(template, headers, learned);
+  const fields = new Set(Object.values(map));
+  const hasSalePrice = Array.from(fields).some((field) => field.startsWith("price_"));
+  if (
+    missingRequired.length > 0 ||
+    !COMPOSITE_PRODUCT_REQUIRED_FIELDS.every((field) => fields.has(field)) ||
+    !hasSalePrice
+  ) {
+    return null;
+  }
+
+  return {
+    template,
+    score: Object.keys(map).length / Math.max(template.columns.length, 1),
+  };
+}
+
 /** اختيار أفضل قالب مطابق لعناوين الملف. */
 export function detectTemplate(
   templates: readonly TemplateDef[],
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): { template: TemplateDef; score: number } | null {
+  const compositeProductTemplate = detectCompositeProductTemplate(templates, headers, learned);
+  if (compositeProductTemplate) return compositeProductTemplate;
+
   const stockTemplate = templates.find(
     (template) =>
       template.key === "onyx.stock" && template.status === "active" && template.kind === "import",
@@ -648,6 +748,24 @@ export function buildAutoTemplate(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): TemplateDef | null {
+  const compositeProductTemplate = detectCompositeProductTemplate(templates, headers, learned);
+  if (compositeProductTemplate) {
+    const template = compositeProductTemplate.template;
+    const { map } = mapHeaders(template, headers, learned);
+    const used = new Set(Object.values(map));
+    const requiredFields = new Set<string>(COMPOSITE_PRODUCT_REQUIRED_FIELDS);
+    return {
+      ...template,
+      key: "products.master.auto",
+      name: "كشف تلقائي — الأصناف والمخزون والأسعار",
+      builtIn: false,
+      columns: template.columns.map((column) => ({
+        ...column,
+        required: requiredFields.has(column.field) || (!!column.required && used.has(column.field)),
+      })),
+    };
+  }
+
   const stockTemplate = templates.find(
     (template) =>
       template.key === "onyx.stock" && template.status !== "archived" && template.kind === "import",

@@ -16,10 +16,7 @@ import {
  * Minimal in-memory Supabase-shaped fake that records every RPC + write so the
  * test can assert idempotency independently of the real database.
  */
-function makeFakeClient(
-  organizationId = "test-org",
-  sharedTables?: Map<string, Map<string, any>>,
-) {
+function makeFakeClient(organizationId = "test-org", sharedTables?: Map<string, Map<string, any>>) {
   const state = {
     // Simulated tables keyed by their unique key.
     tables: sharedTables ?? new Map<string, Map<string, any>>(),
@@ -221,7 +218,10 @@ describe("Unified Import Engine — idempotent re-import (products / prices / st
   });
 
   it("product_prices: repeated imports keep the same 4 rows (product_id,tier)", async () => {
-    const { first, second, sizeAfterFirst, sizeAfterSecond } = await runTwice("product_prices", PRICES);
+    const { first, second, sizeAfterFirst, sizeAfterSecond } = await runTwice(
+      "product_prices",
+      PRICES,
+    );
     expect(first.inserted).toBe(4);
     expect(sizeAfterFirst).toBe(4);
     expect(sizeAfterSecond).toBe(4);
@@ -230,7 +230,10 @@ describe("Unified Import Engine — idempotent re-import (products / prices / st
   });
 
   it("ai_stock_snapshot: nullable warehouse still yields stable unique keys", async () => {
-    const { first, second, sizeAfterFirst, sizeAfterSecond } = await runTwice("ai_stock_snapshot", STOCK);
+    const { first, second, sizeAfterFirst, sizeAfterSecond } = await runTwice(
+      "ai_stock_snapshot",
+      STOCK,
+    );
     expect(sizeAfterFirst).toBe(3);
     expect(second.inserted).toBe(0);
     expect(sizeAfterSecond).toBe(3);

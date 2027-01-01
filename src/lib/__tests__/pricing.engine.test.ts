@@ -1,23 +1,47 @@
 import { describe, it, expect } from "vitest";
 import {
-  canonicalBasePrice, computePrice, previewPricing, previewPricingCascade, resolveRule, roundTo, summarizePreview,
-  type PricingRule, type PricingTarget,
+  canonicalBasePrice,
+  computePrice,
+  previewPricing,
+  previewPricingCascade,
+  resolveRule,
+  roundTo,
+  summarizePreview,
+  type PricingRule,
+  type PricingTarget,
 } from "@/lib/pricing/engine";
-import { EMPLOYEE_ROLES, ROLES, ROLE_PERMISSIONS, employeePermissionMatrix } from "@/lib/registry/permissions";
+import {
+  EMPLOYEE_ROLES,
+  ROLES,
+  ROLE_PERMISSIONS,
+  employeePermissionMatrix,
+} from "@/lib/registry/permissions";
 import { PAGES } from "@/lib/registry/pages";
 
 const target: PricingTarget = {
-  productId: "p1", name: "سكر", sku: "S1", categoryId: "c1", unit: "كرتون",
-  base: 100, cost: 80,
+  productId: "p1",
+  name: "سكر",
+  sku: "S1",
+  categoryId: "c1",
+  unit: "كرتون",
+  base: 100,
+  cost: 80,
   current: { wholesale_wholesale: 90, wholesale: 95, retail: 100 },
   locked: { retail: true },
 };
 
 const rule = (o: Partial<PricingRule>): PricingRule => ({
-  id: o.id ?? "r", scope: o.scope ?? "default", product_id: o.product_id ?? null,
-  category_id: o.category_id ?? null, unit: o.unit ?? null, tier: o.tier ?? "wholesale",
-  basis: o.basis ?? "base", mode: o.mode ?? "markup_percent", value: o.value ?? 0,
-  rounding: o.rounding ?? 0, is_active: o.is_active ?? true,
+  id: o.id ?? "r",
+  scope: o.scope ?? "default",
+  product_id: o.product_id ?? null,
+  category_id: o.category_id ?? null,
+  unit: o.unit ?? null,
+  tier: o.tier ?? "wholesale",
+  basis: o.basis ?? "base",
+  mode: o.mode ?? "markup_percent",
+  value: o.value ?? 0,
+  rounding: o.rounding ?? 0,
+  is_active: o.is_active ?? true,
 });
 
 describe("محرك التسعير — أولوية القواعد", () => {
@@ -35,21 +59,30 @@ describe("محرك التسعير — أولوية القواعد", () => {
   });
 
   it("يتجاهل القواعد الموقوفة وقواعد مستوى آخر", () => {
-    const rules = [rule({ id: "off", is_active: false, value: 10 }), rule({ id: "other", tier: "retail", value: 10 })];
+    const rules = [
+      rule({ id: "off", is_active: false, value: 10 }),
+      rule({ id: "other", tier: "retail", value: 10 }),
+    ];
     expect(resolveRule(rules, target, "wholesale")).toBeNull();
   });
 });
 
 describe("محرك التسعير — الاحتساب", () => {
   it("نسبة إضافة على الأساس", () => {
-    expect(computePrice(rule({ mode: "markup_percent", basis: "base", value: 20 }), target)).toBe(120);
+    expect(computePrice(rule({ mode: "markup_percent", basis: "base", value: 20 }), target)).toBe(
+      120,
+    );
   });
   it("هامش ربح من سعر البيع", () => {
-    expect(computePrice(rule({ mode: "margin_percent", basis: "cost", value: 20 }), target)).toBe(100);
+    expect(computePrice(rule({ mode: "margin_percent", basis: "cost", value: 20 }), target)).toBe(
+      100,
+    );
   });
   it("سعر ثابت وإضافة مبلغ", () => {
     expect(computePrice(rule({ mode: "fixed", value: 77 }), target)).toBe(77);
-    expect(computePrice(rule({ mode: "delta", basis: "current", tier: "wholesale", value: -5 }), target)).toBe(90);
+    expect(
+      computePrice(rule({ mode: "delta", basis: "current", tier: "wholesale", value: -5 }), target),
+    ).toBe(90);
   });
   it("التقريب", () => {
     expect(roundTo(103.4, 5)).toBe(105);
@@ -126,12 +159,9 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
   });
 
   it("uses the imported base price as the fallback for wholesale and retail", () => {
-    const lines = previewPricing(
-      [],
-      [baseOnlyTarget],
-      ["wholesale", "retail"],
-      { fallbackToBase: true },
-    );
+    const lines = previewPricing([], [baseOnlyTarget], ["wholesale", "retail"], {
+      fallbackToBase: true,
+    });
     expect(lines.map((line) => [line.tier, line.nextPrice, line.willApply])).toEqual([
       ["wholesale", 11400, true],
       ["retail", 11400, true],
@@ -158,12 +188,9 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
       rule({ id: "wholesale-10", tier: "wholesale", basis: "base", value: 10 }),
       rule({ id: "retail-20", tier: "retail", basis: "base", value: 20 }),
     ];
-    const lines = previewPricing(
-      rules,
-      [baseOnlyTarget],
-      ["wholesale", "retail"],
-      { fallbackToBase: true },
-    );
+    const lines = previewPricing(rules, [baseOnlyTarget], ["wholesale", "retail"], {
+      fallbackToBase: true,
+    });
     expect(lines.map((line) => [line.tier, line.nextPrice, line.ruleId])).toEqual([
       ["wholesale", 12540, "wholesale-10"],
       ["retail", 13680, "retail-20"],
@@ -172,8 +199,10 @@ describe("محرك التسعير — السعر الأساسي للفئات", (
 });
 
 describe("محرك التسعير — المعاينة والقفل", () => {
-  const rules = [rule({ id: "d", scope: "default", tier: "wholesale", value: 10 }),
-                 rule({ id: "dr", scope: "default", tier: "retail", value: 50 })];
+  const rules = [
+    rule({ id: "d", scope: "default", tier: "wholesale", value: 10 }),
+    rule({ id: "dr", scope: "default", tier: "retail", value: 50 }),
+  ];
   const lines = previewPricing(rules, [target], ["wholesale", "retail", "wholesale_wholesale"]);
 
   it("لا يطبّق أي تغيير على مستوى مقفول", () => {
@@ -201,7 +230,13 @@ describe("محرك التسعير — المعاينة والقفل", () => {
 
 describe("مصفوفة صلاحيات الموظفين", () => {
   it("تضم الأدوار الوظيفية الخمسة فقط", () => {
-    expect([...EMPLOYEE_ROLES]).toEqual(["system_admin", "accountant", "sales", "warehouse", "developer"]);
+    expect([...EMPLOYEE_ROLES]).toEqual([
+      "system_admin",
+      "accountant",
+      "sales",
+      "warehouse",
+      "developer",
+    ]);
     expect(employeePermissionMatrix().roles.map((r) => r.role)).toEqual([...EMPLOYEE_ROLES]);
   });
 

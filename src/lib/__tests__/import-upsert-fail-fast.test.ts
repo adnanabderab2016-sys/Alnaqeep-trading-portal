@@ -11,8 +11,13 @@ describe("import row-error isolation", () => {
     ).toBe(false);
   });
 
-  it("isolates row-level constraint failures", () => {
-    expect(isRowIsolationError({ code: "23502", message: "not_null_violation" })).toBe(true);
+  it("fails fast for NOT NULL schema-contract failures instead of splitting every row", () => {
+    expect(
+      isRowIsolationError({ code: "23502", message: 'null value in column "is_active"' }),
+    ).toBe(false);
+  });
+
+  it("isolates row-specific foreign-key and check constraints", () => {
     expect(isRowIsolationError({ code: "23503", message: "foreign_key_violation" })).toBe(true);
     expect(isRowIsolationError({ code: "23514", message: "check_violation" })).toBe(true);
   });

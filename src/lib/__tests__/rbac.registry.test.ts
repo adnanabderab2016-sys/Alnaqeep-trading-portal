@@ -5,8 +5,13 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  PERMISSIONS, ALL_PERMISSIONS, ROLES, ROLE_PERMISSIONS,
-  PERMISSION_ENFORCEMENT, permissionsForRoles, type PermissionKey,
+  PERMISSIONS,
+  ALL_PERMISSIONS,
+  ROLES,
+  ROLE_PERMISSIONS,
+  PERMISSION_ENFORCEMENT,
+  permissionsForRoles,
+  type PermissionKey,
 } from "@/lib/registry/permissions";
 import { PAGES } from "@/lib/registry/pages";
 
@@ -39,19 +44,40 @@ describe("سجل الصلاحيات المركزي", () => {
   });
 
   it("الأدوار محفوظة دون حذف أو دمج (مع دورَي المبيعات والمبرمج)", () => {
-    expect(Object.keys(ROLES).sort()).toEqual(
-      ["accountant", "admin", "customer", "customer_manager", "developer", "manager", "sales", "system_admin", "warehouse"],
-    );
+    expect(Object.keys(ROLES).sort()).toEqual([
+      "accountant",
+      "admin",
+      "customer",
+      "customer_manager",
+      "developer",
+      "manager",
+      "sales",
+      "system_admin",
+      "warehouse",
+    ]);
   });
-
 
   it("لا دور غير إداري يملك صلاحيات حساسة (المطور/الإعدادات/الأدوار)", () => {
     const sensitive: PermissionKey[] = [
-      "devai.view", "devai.approve", "devai.settings.manage",
-      "settings.manage", "appearance.manage", "users.roles.manage",
-      "onyx.manage", "onyx.rotate", "import.run", "audit.view", "errors.view",
+      "devai.view",
+      "devai.approve",
+      "devai.settings.manage",
+      "settings.manage",
+      "appearance.manage",
+      "users.roles.manage",
+      "onyx.manage",
+      "onyx.rotate",
+      "import.run",
+      "audit.view",
+      "errors.view",
     ];
-    for (const role of ["manager", "warehouse", "accountant", "customer_manager", "customer"] as const) {
+    for (const role of [
+      "manager",
+      "warehouse",
+      "accountant",
+      "customer_manager",
+      "customer",
+    ] as const) {
       for (const p of sensitive) {
         expect(ROLE_PERMISSIONS[role].includes(p), `${role} must not have ${p}`).toBe(false);
       }
@@ -66,9 +92,16 @@ describe("سجل الصلاحيات المركزي", () => {
 
   it("العمليات الحساسة الأساسية موثقة بآلية تنفيذ خادمية", () => {
     const mustBeEnforced: PermissionKey[] = [
-      "products.edit", "prices.edit", "stock.edit", "orders.manage",
-      "users.manage", "import.run", "settings.manage", "customers.manage",
-      "devai.approve", "onyx.rotate",
+      "products.edit",
+      "prices.edit",
+      "stock.edit",
+      "orders.manage",
+      "users.manage",
+      "import.run",
+      "settings.manage",
+      "customers.manage",
+      "devai.approve",
+      "onyx.rotate",
     ];
     for (const p of mustBeEnforced) expect(PERMISSION_ENFORCEMENT[p], p).toBeTruthy();
   });

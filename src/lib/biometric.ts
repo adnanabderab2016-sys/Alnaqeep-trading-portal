@@ -19,7 +19,8 @@ function b64(buf: ArrayBuffer): string {
 
 function xor(text: string, key: string): string {
   let out = "";
-  for (let i = 0; i < text.length; i++) out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
+  for (let i = 0; i < text.length; i++)
+    out += String.fromCharCode(text.charCodeAt(i) ^ key.charCodeAt(i % key.length));
   return out;
 }
 
@@ -73,8 +74,14 @@ export async function enableBiometric(phone: string, password: string): Promise<
         challenge,
         rp: { name: "بوابة النقيب" },
         user: { id: enc(phone), name: phone, displayName: phone },
-        pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: "platform", userVerification: "required" },
+        pubKeyCredParams: [
+          { type: "public-key", alg: -7 },
+          { type: "public-key", alg: -257 },
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: "platform",
+          userVerification: "required",
+        },
         timeout: 60000,
       },
     })) as PublicKeyCredential | null;

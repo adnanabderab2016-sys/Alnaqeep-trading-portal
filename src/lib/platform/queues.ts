@@ -28,11 +28,46 @@ export interface QueueBudget {
 }
 
 export const QUEUE_BUDGETS: Record<QueueName, QueueBudget> = {
-  import:    { maxMemoryMB: 256, batchSize: 5,  timeoutMs: 120_000, leaseSeconds: 180, maxAttempts: 5, pollIntervalMs: 5_000 },
-  analytics: { maxMemoryMB: 128, batchSize: 20, timeoutMs: 30_000,  leaseSeconds: 60,  maxAttempts: 5, pollIntervalMs: 10_000 },
-  forecast:  { maxMemoryMB: 192, batchSize: 5,  timeoutMs: 60_000,  leaseSeconds: 120, maxAttempts: 3, pollIntervalMs: 30_000 },
-  ai:        { maxMemoryMB: 128, batchSize: 3,  timeoutMs: 45_000,  leaseSeconds: 90,  maxAttempts: 3, pollIntervalMs: 15_000 },
-  export:    { maxMemoryMB: 64,  batchSize: 25, timeoutMs: 20_000,  leaseSeconds: 45,  maxAttempts: 5, pollIntervalMs: 5_000 },
+  import: {
+    maxMemoryMB: 256,
+    batchSize: 5,
+    timeoutMs: 120_000,
+    leaseSeconds: 180,
+    maxAttempts: 5,
+    pollIntervalMs: 5_000,
+  },
+  analytics: {
+    maxMemoryMB: 128,
+    batchSize: 20,
+    timeoutMs: 30_000,
+    leaseSeconds: 60,
+    maxAttempts: 5,
+    pollIntervalMs: 10_000,
+  },
+  forecast: {
+    maxMemoryMB: 192,
+    batchSize: 5,
+    timeoutMs: 60_000,
+    leaseSeconds: 120,
+    maxAttempts: 3,
+    pollIntervalMs: 30_000,
+  },
+  ai: {
+    maxMemoryMB: 128,
+    batchSize: 3,
+    timeoutMs: 45_000,
+    leaseSeconds: 90,
+    maxAttempts: 3,
+    pollIntervalMs: 15_000,
+  },
+  export: {
+    maxMemoryMB: 64,
+    batchSize: 25,
+    timeoutMs: 20_000,
+    leaseSeconds: 45,
+    maxAttempts: 5,
+    pollIntervalMs: 5_000,
+  },
 };
 
 export function queueBudget(queue: QueueName): QueueBudget {

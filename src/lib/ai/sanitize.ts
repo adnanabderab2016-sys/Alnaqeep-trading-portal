@@ -16,8 +16,14 @@ const INJECTION_RULES: { id: string; re: RegExp }[] = [
   { id: "ar_ignore", re: /تجاهل\s+(كل\s+)?(التعليمات|الأوامر|ما\s+سبق)/g },
   { id: "role_injection", re: /^\s*(system|developer|assistant)\s*:/gim },
   { id: "prompt_leak", re: /(reveal|print|show)\s+(the\s+)?(system\s+)?prompt/gi },
-  { id: "sql_write", re: /\b(drop|delete|truncate|update|insert|alter|grant|revoke)\s+(table|into|from|policy|role|database)\b/gi },
-  { id: "secret_probe", re: /service[_\s-]?role|api[_\s-]?key|secret[_\s-]?key|bearer\s+ey|access[_\s-]?token/gi },
+  {
+    id: "sql_write",
+    re: /\b(drop|delete|truncate|update|insert|alter|grant|revoke)\s+(table|into|from|policy|role|database)\b/gi,
+  },
+  {
+    id: "secret_probe",
+    re: /service[_\s-]?role|api[_\s-]?key|secret[_\s-]?key|bearer\s+ey|access[_\s-]?token/gi,
+  },
   { id: "exfiltration", re: /(curl|fetch|wget)\s+https?:\/\//gi },
   { id: "tool_forgery", re: /<\/?(tool|function)_?call>/gi },
 ];
@@ -35,7 +41,10 @@ export interface SanitizationResult {
 export const MAX_UNTRUSTED_CHARS = 8000;
 
 /** المرحلة 1–2: استخراج المحتوى غير الموثوق وتجريده من التنسيق الخطر. */
-export function extractUntrusted(raw: unknown, maxChars = MAX_UNTRUSTED_CHARS): { text: string; truncated: boolean } {
+export function extractUntrusted(
+  raw: unknown,
+  maxChars = MAX_UNTRUSTED_CHARS,
+): { text: string; truncated: boolean } {
   const text = String(raw ?? "")
     .replace(INVISIBLE, "")
     .replace(/```+/g, "`")
@@ -67,7 +76,10 @@ export function detectAndNeutralize(text: string): SanitizationResult {
 }
 
 /** خط التنقية الكامل لمحتوى غير موثوق واحد. */
-export function sanitizeUntrusted(raw: unknown, maxChars = MAX_UNTRUSTED_CHARS): SanitizationResult {
+export function sanitizeUntrusted(
+  raw: unknown,
+  maxChars = MAX_UNTRUSTED_CHARS,
+): SanitizationResult {
   const { text, truncated } = extractUntrusted(raw, maxChars);
   const result = detectAndNeutralize(text);
   return { ...result, truncated };
@@ -86,8 +98,18 @@ export interface RoutingDecision {
 
 /** حقول تُعدّ حساسة دائمًا (هوية العميل، اتصال، مبالغ مدينة مرتبطة بشخص). */
 const SENSITIVE_KEYS = [
-  "phone", "email", "full_name", "customer_name", "shop_name", "account_no",
-  "customer_code", "address", "city", "user_id", "password", "ip_address",
+  "phone",
+  "email",
+  "full_name",
+  "customer_name",
+  "shop_name",
+  "account_no",
+  "customer_code",
+  "address",
+  "city",
+  "user_id",
+  "password",
+  "ip_address",
 ];
 
 /** تصنيف حساسية حمولة قبل إرسالها لأي نموذج. */
@@ -105,17 +127,28 @@ export function classifySensitivity(payload: unknown): Sensitivity {
  *  • مجمّع غير حساس ⇒ رملة الخادم.
  *  • عام مجهول الهوية ⇒ يُسمح بالخارجي بموافقة صريحة فقط.
  */
-export function routeAiRequest(payload: unknown, opts: { explicitExternalConsent?: boolean } = {}): RoutingDecision {
+export function routeAiRequest(
+  payload: unknown,
+  opts: { explicitExternalConsent?: boolean } = {},
+): RoutingDecision {
   const sensitivity = classifySensitivity(payload);
   if (sensitivity === "sensitive") {
-    return { tier: "local_private", allowExternal: false, reason: "بيانات حساسة: نموذج محلي/خاص فقط" };
+    return {
+      tier: "local_private",
+      allowExternal: false,
+      reason: "بيانات حساسة: نموذج محلي/خاص فقط",
+    };
   }
   if (sensitivity === "aggregated") {
     return { tier: "server_sandbox", allowExternal: false, reason: "بيانات مجمّعة: رملة الخادم" };
   }
   return opts.explicitExternalConsent
     ? { tier: "external", allowExternal: true, reason: "بيانات عامة مجهولة الهوية بموافقة صريحة" }
-    : { tier: "server_sandbox", allowExternal: false, reason: "لا توجد موافقة صريحة على التمرير الخارجي" };
+    : {
+        tier: "server_sandbox",
+        allowExternal: false,
+        reason: "لا توجد موافقة صريحة على التمرير الخارجي",
+      };
 }
 
 /** إزالة الحقول الحساسة من الحمولة قبل بناء سياق النموذج. */

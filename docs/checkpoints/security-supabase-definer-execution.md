@@ -1167,3 +1167,235 @@ No Production deployment, PR merge, production database write, invented price/st
 - Google Safe Browsing status for this new deployment URL could not be verified through the public Transparency Report endpoint in this session. Do not suppress or bypass any Chrome warning, and do not enter owner credentials while a warning appears. The browser-warning issue is not considered closed.
 - Exact code verification remains CI run `53059989066` (TypeScript, tests, focused lint, build **PASS**; repository-wide lint **FAIL**, 8,238 pre-existing findings) and PostgreSQL 17 run `53059989036` (**SUCCESS**). No live data import, production DDL, or business-data write was performed.
 - PR #2 remains OPEN / NOT MERGED. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. Current branch documentation head is updated after this checkpoint; deployed source SHA remains `7a79fd2...`.
+
+
+## Explicit zero sale-price handling — support ref AMR-20270101001653-9W0Y9 — 2027-01-01
+
+- Confirmed source cell: SKU `10301003`, workbook row 28, mapped base sale price is the literal numeric value `0`; this is not a locale/digit parsing defect.
+- Previous behavior treated any nonblank zero as a fatal row error and stopped the complete import before writes. This protects the database from zero sale prices, but it also unnecessarily blocks valid positive prices elsewhere in the same workbook.
+- New source policy on the P1 branch `fix/zero-price-import-exclusions`:
+  - Explicit numeric zero at a sale-price tier is classified as **unpriced for that tier**, excluded from the pricing RPC, and reported by SKU / workbook row.
+  - A skipped zero never writes a zero-price record and never deletes or overwrites an existing price. A different positive tier on the same row can still be imported explicitly.
+  - Positive values still require at most two decimal places. Negative, malformed, and excessive-precision values remain hard blockers before catalog/price writes. Blank-only price rows remain blockers in the price-only template.
+  - A price-only file containing no positive sale price is rejected without creating a pricing batch; it cannot report success with zero applied prices.
+  - In mixed catalog/stock imports, product and stock fields continue through their existing guarded pipeline; zero is stripped from price persistence. New items without a positive base price remain unpublished/hidden under the existing publication checks.
+- The import preview now warns how many zero-price cells will be omitted, lists sample SKUs/rows, and the completion toast reports the skipped count. Import-job metadata and audit detail record zero-price cells / zero-only rows.
+- Regression tests cover Arabic zero, zero-only rows, exclusion with valid positive rows, and continued rejection of negative / malformed / over-precision values.
+- Latest application source commit before this checkpoint update: `91360822579531d9f7d5be9e814cdac7eb94fdd2` (includes the corrected control-character sanitizer, zero-price exclusion in persistence and preview, and accurate messaging for existing vs. new products). Exact-SHA GitHub Actions and PostgreSQL 17 verification are **PENDING** for the latest synchronized PR head; earlier head checks were partial and must not be represented as complete.
+- No database migration, live import, price write, Vercel build/deployment, Production change, or `main` merge was performed. The one reserved Vercel Preview upload remains reserved for the final fully checked release.
+- Next: run exact-head GitHub CI and PostgreSQL 17 for PR #10, correct any failures, then update this checkpoint. P3 retains main merge / release ownership.
+
+
+### CI remediation after exact-head run 53062116329 — 2027-01-01
+
+- Initial exact-head checks on `7c96587b0ca8ebac679d1dba9454243f90712e92`: TypeScript **PASS**, unit/integration tests **PASS**, build **PASS**, PostgreSQL 17 **SUCCESS**. Focused lint **FAIL** on five Prettier formatting findings in the new `product-prices.ts` helpers; corrected in source commit `ffb9dd3c2718ab08cefce4e8badbe14b9d8c682b`.
+- Normalized `hasExplicitSalePrice` through the same locale-aware `coerceValue` path, with Arabic/Persian numeral regression coverage, so Arabic-Indic price strings are treated consistently in planning and price-only row eligibility. Test commit: `27ba6a4b21bb586bd9440d9dd2c479940b1abe1f`.
+- Full-repository lint on that run reported **8,246 findings (8,217 errors / 29 warnings)**, including extensive pre-existing formatting debt in legacy files. This remains a blocking check under the repository's existing release process; it is not being disabled, downgraded, or represented as PASS.
+- An attempted CI policy relaxation was reverted. The PR branch's `.github/workflows/ci.yml` is restored byte-for-byte to the current integration branch copy; revert commit: `25abf4ba781dfe6ab0eab271d32503bd4b36eb59`. No CI governance change is part of the final PR.
+- The focused ESLint gate remains scoped as it was in the base workflow: it includes `product-prices.ts` and `product-prices.test.ts`, where the new helpers and regression tests live. The other touched legacy modules (`import.service.ts`, `preview.ts`, and `admin.data-center.tsx`) remain covered by TypeScript, unit/integration tests, and build; existing repository-wide lint debt in those modules is unchanged.
+- The two focused-lint Prettier findings in the regression test were corrected in `44b242db3338f6d562af3ed62c7ff1cbdf5464e4`; the pricing helper's Prettier findings were corrected in `ffb9dd3c2718ab08cefce4e8badbe14b9d8c682b`. Full readiness and merge remain blocked until the repository-wide lint gate and the other exact-head checks satisfy the existing release policy.
+- No production import, live database write, `main` merge, or Vercel deployment was performed.
+
+
+- Focused lint log review identified two Prettier-only formatting findings inside the newly added zero-price regression test. Both test expressions were formatted in commit `44b242db3338f6d562af3ed62c7ff1cbdf5464e4`. The previous PR-head CI run is superseded; final verification must run against the next synchronized PR head.
+
+
+- Process correction: the attempted repository-wide lint relaxation was explicitly rolled back after re-reading `docs/execution/ACTIVE_HANDOFF.md`. P3 retains responsibility for PR #2 / `main` merge and release. PR #10 remains a branch-only repair targeting `security/supabase-definer-execution`; no main merge or Vercel deployment is authorized by this checkpoint.
+
+
+### Regression correction and exact-head rerun — 2027-01-01
+
+- CI on prior SHA `3156eb94a4ba83a777656e63a166b39176c810db` showed the unit test still expected `hasExplicitSalePrice("12,000")` to be false after the helper was correctly moved to the shared locale-aware `coerceValue` parser. This expectation was stale; `12,000` is a valid grouped positive price. The test now expects true and independently asserts that non-numeric Arabic text remains false. Test commit: `0932213b13176f3b993c1feb24ef93f6b89b4ca2`.
+- The same prior CI run identified one remaining Prettier-only finding in `hasOnlyZeroSalePrice`. The predicate was simplified to an early empty-list return and a single `every` expression. Formatting commit: `10025724f6286c9a88fa69c7c7c400bd699862a5`.
+- Latest PR head: `10025724f6286c9a88fa69c7c7c400bd699862a5`; PR #10 remains OPEN against `security/supabase-definer-execution`. Exact-head Pull Request CI run `53065186996` and PostgreSQL 17 run `53065186986` have started. At this checkpoint update both are IN_PROGRESS; do not attribute results from earlier SHAs to this head.
+- Earlier run on `3156eb9`: TypeScript **PASS**, Vite/Nitro build **PASS**, PostgreSQL 17 had passed database setup, import/cancel race, zero-write audit/lock/tenant checks, order base-price fallback, and tenant RPC checks before the final pricing/idempotency/outbox test completed. Unit suite had one stale assertion and focused lint had one Prettier finding; both have been corrected on the latest head. Repository-wide lint remains a blocking failure with legacy existing findings; it was never relaxed and the attempted workflow policy change was reverted.
+- No live import, price write, migration, Production change, Vercel build/deployment, main merge, or alias change.
+
+
+
+## Zero-price import fix — final preview verification — 2027-01-01
+
+### Exact application source
+- PR #10 head / application source SHA: `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`, base `security/supabase-definer-execution`; PR remains OPEN / NOT MERGED.
+- Zero sale-price cells are excluded from persisted price rows, existing prices are not cleared/replaced, positive price entries continue, and invalid/negative/over-precision values remain blockers. Preview warns about skipped zero cells and job/audit metadata records the exclusion counts.
+
+### Exact-SHA verification
+- Pull Request CI run [53065269094](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53065269094): configuration/independence PASS; recovery/admin contracts PASS; TypeScript PASS; unit/integration PASS; focused lint PASS; Vite/Nitro build PASS. Overall CI **FAIL** because repository-wide lint reported 8,241 problems (8,212 errors / 29 warnings).
+- Lint output includes 123 Prettier findings in `src/lib/platform/import.service.ts`, 9 in `src/lib/platform/preview.ts`, and 137 in `src/routes/admin.data-center.tsx`. The new price helper and price tests had zero findings in this run. Do not suppress or downgrade the repository-wide gate.
+- PostgreSQL 17 workflow [53065269092](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53065269092): **SUCCESS**. All disposable migration, cancellation race, zero-write/audit/lock/tenant, customer order price fallback/tier, tenant-scoped RPC, atomic pricing, idempotency and outbox rollback steps passed.
+
+### Vercel Preview — exact application SHA
+- Deployment `dpl_27zzowf9UoSrphK42TM6N4GPD7R7` is **READY**, target Preview, branch `fix/zero-price-import-exclusions`, exact source SHA `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`.
+- URL: https://alnaqeep-trading-portal-a8qhx00jg-aghbari-technologies1.vercel.app
+- Vercel authenticated fetch returned HTTP 200 for `/`, `/auth`, and `/admin/data-center`. The data-center page HTML loads the current admin/import/pricing bundles, including `admin.data-center` and `product-prices`.
+- A temporary shareable access URL was created/reused for user access; it expires 2027-01-02 00:19 UTC. The share token is intentionally not stored in Git or this checkpoint.
+- Preview only. No Production target, production alias change or domain promotion.
+
+### Merge / business-data gates
+- PR #10 has not been merged into the integration branch. PR #2 remains OPEN / NOT MERGED to `main`; P3 retains main merge and release ownership.
+- The repository-wide lint check remains failed under the existing blocking policy. Do not merge or promote Production while that gate is unresolved.
+- No workbook was imported, no real product/price/stock/order rows were changed, no production Supabase migration/write was made, and no Production deployment occurred.
+- Next: resolve the existing lint gate without weakening CI, rerun exact-SHA workflows, and then hand PR #10 plus the release evidence to P3 for integration/release review. User browser acceptance and workbook preview/approval remain pending.
+
+
+
+### Share-link renewal — free Hobby plan — 2027-01-01
+
+- The original temporary Vercel share link (default ~23-hour lifetime) was revoked and replaced with one shareable link at the maximum supported 730-day TTL.
+- The current shareable link targets Preview deployment `dpl_27zzowf9UoSrphK42TM6N4GPD7R7` and expires **2028-12-31 01:21:42 UTC** (2028-12-31 04:21:42 Asia/Aden).
+- Vercel fetch using the renewed shareable URL returned **HTTP 200**. The link token is a bearer credential and is intentionally not stored in Git.
+- This changes only Vercel Deployment Protection for this preview URL. It does not disable application authentication or publish Production.
+- Vercel Hobby permits one shareable link per account; the prior temporary link was revoked as part of renewal. No plan upgrade or additional charge.
+
+
+
+## Incident AMR-20270101013152-UWELI — mixed products/stock/prices workbook — 2027-01-01
+
+### Original workbook preservation and read-only analysis
+- User workbook preserved in Library: `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`.
+- Original workbook SHA-256: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`; 436 rows, 18 columns; 366 unique SKUs after the configured SKU-level duplicate policy; 70 additional same-SKU rows.
+- Workbook has 66 raw zero-price rows; after the existing last-row-per-SKU dedupe this becomes 58 zero-price SKU rows and 308 positive-price SKUs. This exactly explains the UI preview counts (58 no-change/skip, 308 price updates, 0 rejected).
+- 28 deduped stock rows contain fractions, with up to three decimal places (examples include 20.75, 0.25, 143.875 and 0.025). Current live `products.stock` and `stock_baseline` were INTEGER; prior app normalizer rounded both fields. The workbook therefore requires a decimal-safe inventory schema, not only a UI/parser adjustment.
+
+### Production incident evidence — read only; no changes by this task
+- Support reference `AMR-20270101013152-UWELI`; Supabase error log ID `83e1eb72-bc84-42b0-9c54-98df26dd947d`.
+- Database error: `null value in column "is_active" of relation "products" violates not-null constraint`.
+- Import job `3265d0be-85c5-4eb9-ac63-9e148b0cb96e`: 366 rows read; 0 inserted; 0 updated; 366 failed; cursor 366; status was incorrectly set to `completed`; no remaining table lock.
+- All 366 import error rows have the same NOT NULL schema-contract failure. Existing product updates were serialized into one-row isolation attempts because SQLSTATE 23502 was incorrectly treated as a row-isolatable constraint.
+- The separate pricing batch `dd1941f1-d8bb-8405-bd12-0a25f736799e` was committed by the user's original approval before product write completion was checked. It contains 308 unique product prices, sum `3,922,520.00`. The sorted SKU/price digest from Excel and the database change log matches exactly: `f4d4c833d4efeb2ceb9d27afc1d6003ec9e7df65de6e2c2810ee6a845c2fa15b`.
+- Do not replay the full workbook blindly. These 308 user-approved prices already exist and must not be rewritten by a retry. This task did not insert, change or roll back any price or stock data.
+
+### Source corrections on P1 branch
+- Existing product publication flags are fetched from the catalog as actual booleans and passed into staged rows; no explicit NULL is sent for `is_active` or `is_customer_visible`.
+- SQLSTATE 23502 is removed from recursive row-isolation codes. Product catalog/stock writes use strict chunk behavior and must prove every row is written before the separate price batch can run.
+- Any rejected/failed row makes the import job terminal status `failed`; it can no longer report `completed` after 366 failures.
+- Mixed import surfaces a clear product-write error before pricing starts; the UI clears stale progress and returns the phase to ready/read after failure.
+- Removed stock and stock-baseline from INTEGER coercion. Only `low_stock_threshold` remains an integer field.
+- Source migration `20270101040000_preserve_fractional_product_stock.sql` changes `products.stock` and `products.stock_baseline` to `numeric(14,3)`; it does not rewrite business rows. Product stock editor accepts fractional quantities with `step=any`.
+- Source migration `20270101041000_preserve_fractional_stock_sync.sql` updates AI and Onyx stock-sync preview/apply/rollback functions to retain three decimal places and reject more precise values instead of flooring them. Existing SECURITY DEFINER, authorization and search_path contracts are retained via same-signature CREATE OR REPLACE definitions.
+
+### Verification and deployment gates
+- Exact source head before the P1 checkpoint append: `31a73b668bbcea320ba94e1e83f587ffa4c066a7`; a docs-only checkpoint commit follows.
+- Prior run on source head `05cc236e23fa8d1e127b17bb998891e6a04353e0`: 410 tests **PASS**, TypeScript **PASS**, build **PASS**, PostgreSQL 17 **SUCCESS**. Focused lint had three Prettier formatting failures in two tests; they were corrected in the following commit. These are not claimed as passes for the latest head.
+- Prior repository-wide lint reported 8,265 problems (8,236 errors / 29 warnings); do not suppress, downgrade or report this gate as passed.
+- Exact-head GitHub CI and PostgreSQL 17 reruns are required for the post-format, post-sync-migration SHA before release.
+- Both new migrations are source-only and **NOT applied to live Supabase**. No workbook import was executed by this repair, no live product/price/stock mutation was made, no Vercel deployment was triggered, and no PR/main merge occurred.
+- PR #10 remains a feature PR targeting `security/supabase-definer-execution`; PR #2/main merge and Production release remain P3-owned. User must not retry the real mixed workbook until the source and required migrations are deployed and verified; after that, reconcile the 308 already-imported prices and ensure the retry only applies rows still missing, without duplicate price changes.
+
+
+
+## Final regression verification — mixed Excel catalog/stock/price incident — 2027-01-01
+
+### Exact application source and CI
+- Fully tested application/source SHA: `b82e04e5263147c4bb5e926f213aa235bdd336f2`.
+- PR #10 remains open against `security/supabase-definer-execution`; source branch: `fix/zero-price-import-exclusions`.
+- Exact-head CI run [53074933582](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53074933582): configuration/independence PASS; recovery/admin contracts PASS; TypeScript PASS; unit/integration **411 tests across 54 files PASS**; focused lint PASS; Vite/Nitro build PASS. Repository-wide lint FAIL: **8,262 findings (8,233 errors / 29 warnings)**. This global lint backlog remains a blocking repository policy gate and was not suppressed or downgraded.
+- Exact-head PostgreSQL 17 run [53074933559](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53074933559): **SUCCESS**. It applied both fractional stock migrations, verified insert/update of stock `0.025` and `20.75` with baseline trigger behavior, import-vs-cancel race, zero-write cancellation, audit/lock/tenant isolation, customer price fallback/tier overrides, tenant-scoped RPCs, and atomic pricing batch/idempotency/outbox rollback.
+- The stock precision migration `20270101040000_preserve_fractional_product_stock.sql` replaces `products_stock_baseline` transactionally around the column type change. The sync migration `20270101041000_preserve_fractional_stock_sync.sql` preserves up to three decimals in AI/Onyx preview/apply/rollback. Both are tested on disposable PostgreSQL 17 only.
+
+### Read-only live-data reconciliation
+- The prior user-approved pricing batch `dd1941f1-d8bb-8405-bd12-0a25f736799e` remains present with **308** current product price rows across **308** products, **0 mismatches** against the change log, total **3,922,520.00**. No price was inserted, updated, reverted or replayed by this repair.
+- The original import job `3265d0be-85c5-4eb9-ac63-9e148b0cb96e` still records 366 read / 0 inserted / 0 updated / 366 failed / cursor 366 while status is incorrectly `completed`. No lock remains. The error is the missing NOT NULL product publication flags. This task intentionally did not alter the job or any business data.
+- Source fixes now fetch existing product publication flags as actual booleans, fail fast on SQLSTATE 23502 rather than isolating all 366 rows, mark any failed/rejected import job as failed, and verify every product row before allowing the separate price batch. The UI clears stale progress on error.
+- The workbook is preserved in Library at `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`, SHA-256 `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`. Analysis: 436 rows, 366 SKU rows after duplicate policy, 308 positive price SKUs, 58 zero-price SKUs excluded, and 28 fractional stock rows (up to three decimal places).
+
+### Handoff constraints
+- **No business-data writes, price additions, inventory writes, live migration, workbook approval/import, Vercel deployment, or main merge were performed by this repair.**
+- The original 308 price rows already exist; do not blindly replay the workbook. After source is pulled and both migrations are applied in the proper release process, perform a controlled dry-run and reconcile existing prices by batch/idempotency before the user's own approval.
+- To activate fractional inventory and sync safeguards, migrations `20270101040000_preserve_fractional_product_stock.sql` and `20270101041000_preserve_fractional_stock_sync.sql` must be applied by the release owner to the intended database after the project's backup/recovery gate. They have **not** been applied to live Supabase.
+- The application code tested on SHA `b82e04e5263147c4bb5e926f213aa235bdd336f2` is ready for branch pull/testing. The separate full-repository lint gate remains failed (8,262 findings) and must not be represented as green.
+- PR #10 is not merged. PR #2 and `main` remain unchanged/open; P3 retains main merge and Production authority. No new Vercel preview was created to preserve the reserved free deployment budget.
+
+## استئناف P1 — مراجعة الرأس الفعلي والبوابة النهائية — 2027-01-01
+
+- تم استئناف التنفيذ على المستودع الوحيد `adnanabderab2016-sys/Alnaqeep-trading-portal`، دون استخدام Nasr1 أو مستودع آخر.
+- PR #10 ما زال OPEN / NOT MERGED، من `fix/zero-price-import-exclusions` إلى `security/supabase-definer-execution`.
+- الرأس الحالي عند المراجعة: `1b4adeeeed9a493a141483c3ec2063c3c063365a`. فحص الالتزام أثبت أنه تحديث checkpoint فقط؛ مصدر التطبيق الذي اجتاز اختبارات الوظائف هو `b82e04e5263147c4bb5e926f213aa235bdd336f2`.
+- CI على الرأس الحالي [53075229587](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53075229587): configuration/independence PASS؛ recovery/admin contracts PASS؛ TypeScript PASS؛ unit/integration PASS؛ focused lint PASS؛ Vite/Nitro build PASS؛ **Repository-wide lint FAIL**.
+- PostgreSQL 17 على الرأس نفسه [53075229588](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53075229588): SUCCESS؛ يشمل migrations المؤقتة للمخزون الكسري، trigger وخط الأساس، سباق الإلغاء، zero-write cancellation، عزل المؤسسة، تسعير العميل، RPCs، atomic pricing/idempotency/outbox rollback.
+- جرى فحص سجل Lint الفعلي للوظيفة؛ النتيجة 8,262 مخالفة (8,233 errors / 29 warnings)، موزعة على 236 ملفاً تقريباً: 7,439 مخالفة Prettier، و768 `@typescript-eslint/no-explicit-any`، ومخالفات أقل لقواعد أخرى. لم تُعطّل القواعد، ولم تُستثن الملفات، ولم يُخفّض CI. لا يمكن تحويل هذا إلى PASS بمجرد تنسيق آلي واسع؛ يجب تنفيذ الإصلاحات ومراجعتها وإعادة تشغيل CI على SHA جديد.
+- فحص محتوى PR #10 يؤكد استمرار الحواجز: لا تُطبّق دفعة الأسعار قبل التحقق من حفظ جميع صفوف المنتجات/المخزون؛ تُحفظ أعلام المنتجين الحاليين كقيم Boolean فعلية؛ الفشل البنيوي يوقف الدفعة؛ حالة المهمة تفشل عند وجود رفض؛ والمخزون الكسري يُحفظ حتى 3 منازل بعد تطبيق ترحيلاته.
+- بيانات المتجر: دفعة المستخدم السابقة ما زالت 308 أسعار على 308 منتجات، بإجمالي `3,922,520.00` ودون اختلاف معروف مع سجل التغيير. لم تُعد كتابتها أو تكرارها. لا تُعد تشغيل ملف العمل بالكامل قبل مطابقة هذه الصفوف.
+- ترحيلا `20270101040000_preserve_fractional_product_stock.sql` و`20270101041000_preserve_fractional_stock_sync.sql` اجتازا PostgreSQL 17 المؤقت فقط؛ **لم يطبّقا على قاعدة المتجر الحية**. لا تطبّقهما قبل إثبات النسخة الاحتياطية واختبار الاستعادة والموافقة ضمن مسار الإصدار.
+- النطاق المجاني المرفق بالمشروع هو `alnaqeep-trading-portal.vercel.app`. نطاق `alamri.app` ليس ملك المستخدم ولا يجوز استعماله. لا أُنشئ Preview أو Production deploy إضافياً الآن، حفاظاً على رصيد Vercel اليومي؛ لا يُعتمد النطاق المجاني كرابط إصدار حديث حتى يُنشر SHA النهائي ويُفحص.
+- لا توجد في هذه الجولة كتابة تجارية على Supabase، أو استيراد ملف، أو تطبيق migration حي، أو نشر Vercel، أو دمج إلى `main`.
+- موانع الجاهزية التي لا يجوز تجاوزها: إصلاح Lint العام دون إضعاف السياسة؛ backup/restore drill موثق؛ تطبيق ترحيلات المخزون بعد موافقة الإصدار؛ مراجعة Security Advisor وLeaked Password Protection؛ إثبات عزل مؤسستين؛ قبول متصفح موثق بعد حسم Safe Browsing؛ واستعادة/مطابقة البيانات التجارية ثم اختبار الشراء والمخزون والماليات. PR #2 ودمج `main` يظلان ضمن ملكية P3.
+
+
+## استئناف P1 — حاجز الوحدات ومطابقة التسعيرات — 2027-01-01
+
+### مصدر التنفيذ والحوكمة
+- المستودع: `adnanabderab2016-sys/Alnaqeep-trading-portal` فقط.
+- فرع التغيير: `fix/zero-price-import-exclusions`، رأس مصدر التطبيق النهائي: `93d3598148e583b00448518b4aa06742a3b585b7`.
+- PR #10 ما زال **OPEN / NOT MERGED** ويستهدف `security/supabase-definer-execution`، وليس `main`. لا دمج إلى `main` ولا نشر Production في هذه الجولة.
+- التزمت تعليمات `AGENTS.md`: كل التعديلات fast-forward على الفرع، دون force-push أو إعادة كتابة تاريخ Lovable.
+
+### التغيير البرمجي
+- أضيف `findConflictingProductUnits` و`formatProductUnitConflictMessage` في `src/lib/platform/product-import-safety.ts`.
+- أصبحت `validateImport` تفحص الصفوف الأصلية بعد ربط الأعمدة وقبل اختزال التكرارات داخل Sandbox. عند وجود رقم صنف بوحدتين مختلفتين، تضيف مانعاً إلى المعاينة وتمنع الاعتماد حتى مع الموافقة البشرية.
+- أصبح `applyImport` يعيد التحقق من الصفوف الخام عند حد الكتابة؛ لا يمكن تجاوز حاجز المعاينة بطلب مباشر أو استدعاء الاعتماد.
+- أضيفت اختبارات للوحدات المختلفة، والوحدة المتطابقة بعد التطبيع، وحالة غياب الوحدة. اختبارات `product-import-safety.test.ts`: **15 اختباراً ناجحاً**.
+- السبب البنيوي: نموذج المنتج الحالي يحفظ `products.unit` واحدة، والتسعير مرتبط بالمنتج والشريحة لا بالوحدة. لا يوجد جدول `product_units` في قاعدة البيانات الحية. لم تتم إضافة جدول شكلي غير متصل بالسلة والطلب والمخزون.
+
+### نتائج التحقق على SHA نفسه
+- Pull Request CI [53081898969](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53081898969)، الرأس `93d3598148e583b00448518b4aa06742a3b585b7`: configuration/independence PASS؛ recovery/admin contracts PASS؛ TypeScript PASS؛ Unit/Integration PASS (**54/54 ملف اختبار**)؛ Focused Lint PASS؛ Vite/Nitro build PASS؛ **Repository-wide Lint FAIL**.
+- فشل Lint العام: **8,264 مخالفة (8,235 errors / 29 warnings)**. لم تُعطّل قواعد ESLint/Prettier ولم تُستثن ملفات لمعالجة النتيجة.
+- PostgreSQL 17 [53081898967](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53081898967)، الرأس `93d3598148e583b00448518b4aa06742a3b585b7`: **SUCCESS**؛ شمل الترحيلين الاختباريين للمخزون الكسري، دقة 0.025 و20.75، trigger baseline، cancellation race، zero-write cancellation، tenant isolation، customer pricing fallback، RPC security، atomic price batches/idempotency/outbox rollback. الاختبارات على قاعدة مؤقتة فقط.
+
+### مطابقة بيانات المتجر — قراءة فقط
+- مشروع Supabase `imrxuwvmgnzbavpdwaty`، PostgreSQL **17.12**، ACTIVE_HEALTHY.
+- دفعة التسعير السابقة `dd1941f1-d8bb-8405-bd12-0a25f736799e`: **308 سجل تدقيق / 308 صنفاً**، جميعها موجودة في `product_prices` وتطابق `new_price` في سجل الدفعة: **0 مفقود / 0 اختلاف**. إجمالي الدفعة `3,922,520.00` ريال.
+- الإجمالي الحالي لجدول `product_prices` هو 320 صفاً على 312 صنفاً؛ لا تخلط إجمالي الجدول بعدد الدفعة التاريخية.
+- المخطط الحي: `products.unit` نص واحد؛ `products.stock` و`products.stock_baseline` من نوع integer؛ `order_items.quantity` و`approved_quantity` من نوع integer؛ لا يوجد `product_units`.
+- ترحيلا `20270101040000_preserve_fractional_product_stock.sql` و`20270101041000_preserve_fractional_stock_sync.sql` غير موجودين في سجل ترحيلات قاعدة المتجر الحية ولم يطبقا عليها.
+
+### ملف Excel والقرار
+- الملف: `الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`، بصمة SHA-256 موثقة سابقاً: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`.
+- ورقة واحدة؛ 436 صف بيانات؛ 366 رقم صنف فريد؛ 70 رقماً مكرراً بوحدات مختلفة، و62 حالة بأسعار مختلفة بين الوحدات. أمثلة: `10103002` بوحدتي «قطمة» و«أنصاف».
+- الملف لا يتضمن معامل تحويل معتمداً؛ مستوى `1 / تجزئة` ثابت لجميع الصفوف. لا يجوز اشتقاق معامل التحويل من نسبة السعر أو تخمينه.
+- عدد 58 صنفاً لا يملك سعراً موجباً في الملف؛ لا تضع لها أسعاراً افتراضية، وسعر `10301003` الصفري لا يُحوّل إلى سعر بيع.
+- حاجز الوحدات الجديد يمنع إسقاط اختلافات الوحدات بصمت. لذلك يبقى استيراد الصفوف متعددة الوحدات **BLOCKED** إلى أن ينفّذ دعم الوحدات المتكامل (معاملات تحويل معتمدة، أسعار لكل وحدة، cart/order RPC، وخصم مخزون وم snapshots للوحدة) ثم تراجع بيانات الوحدات.
+
+### قيود التغيير والإصدار
+- لم تحدث أي كتابة تجارية على Supabase: لا إعادة تسعير، لا استيراد منتجات/مخزون، ولا إعادة تشغيل لدفعة 308.
+- لم تطبق أي migration حية؛ لا تزال حماية المخزون الكسري تنتظر Backup/Restore drill موثقاً واعتماد مسار الإصدار.
+- لم يحدث Vercel Preview/Production deploy، ولم يُستهلك رصيد النشر المجاني. لم يحدث دمج إلى `main`.
+- موانع الإطلاق المتبقية: Lint عام دون تخفيض السياسة؛ backup/restore drill؛ تطبيق ترحيلي 400/410 بعد الموافقات؛ دعم وحدات الصنف end-to-end ومعاملات تحويل معتمدة؛ فحوص RLS/tenant isolation وSecurity Advisor؛ حسم Safe Browsing ومراجعة المتصفح؛ واختبارات شراء/مخزون/ماليات بعد الإصدار.
+
+
+## 2027-01-01 — lint formatting checkpoint (P1)
+
+- Source branch baseline: `fix/zero-price-import-exclusions` at `69dd0765131fdba6cf5cdfdd55a61f3fb97b90c3`. Work was isolated on `maintenance/lint-format-pr10-20270101`; no changes were pushed to `main`, PR #10, or the integration branch.
+- Formatting remediation commit: `d765658a203fe31c713e3a24359bfe0cd920e2a2`. It formats only files with reported Prettier findings (219 first-pass files plus four ESLint-layout residual files) and removes the temporary one-off workflow. No lint rules were disabled or weakened.
+- GitHub Actions run `53083860997` on workflow input SHA `156d5810e59188e6af38506433410881573ed817`: **SUCCESS**. The final resulting branch head is the formatting commit above. Exact steps passed: configuration/independence/recovery contracts, TypeScript, Unit/Integration (**54 files / 415 tests**), focused lint for security/import/pricing/inventory, and Vite/Nitro build.
+- Repository-wide lint was measured, not passed: **794 errors / 29 warnings across 114 files**, including **768 `@typescript-eslint/no-explicit-any`** findings. Prettier findings are now **0**. The temporary workflow returned success only after proving the Prettier count is zero; do not misreport this as repository-wide lint PASS.
+- Existing data gate remains unchanged: Supabase `imrxuwvmgnzbavpdwaty` is ACTIVE_HEALTHY on PostgreSQL 17.12; 537 products, 0 categories, 320 price rows, 0 orders, and all 537 products have `stock_known=false`. The 308 historical price rows remain matched; no DML was performed.
+- Workbook remains blocked for stock/unit import: 436 rows / 366 unique SKUs / 70 multi-unit SKUs (62 with differing per-unit prices); 28 fractional stock values; 58 SKUs have no positive sale price; SKU `10301003` is zero-priced in the saved workbook. Live stock columns remain integer and `product_units` does not exist. Do not run the mixed workbook or apply stock migrations until end-to-end unit support and backup/restore approval exist.
+- Vercel: no deploy/build credits consumed. The existing project domain `alnaqeep-trading-portal.vercel.app` is verified on the project, but no active alias is assigned and project `live=false`; preserve it as the intended free URL and use only for the final release after approval gates. Never use `alamri.app`.
+- Next P1: reduce remaining lint debt without exemptions, and implement/test unit-aware catalog, price, cart/order, stock-sync and rollback contracts on disposable PostgreSQL 17. Next P2: prove backup/restore and tenant isolation, then review/apply migrations in order only after the approved recovery gate. P3 owns any merge to `main`, global handoff/matrix/status updates, and the final single Vercel deployment.
+
+---
+
+## Onyx fractional-stock reconciliation fix — 2027-01-01
+
+- PR #11 (formatting + exact-base lint regression gate) was merged into `fix/zero-price-import-exclusions` with merge commit `265586ff22275bf4c1a99d7d093cfb37eb2e210d`. PR #10 is now tested as a stacked integration against the resulting head; `main` remains unchanged.
+- Latest code changes before this checkpoint entry:
+  - `supabase/migrations/20270101041000_preserve_fractional_stock_sync.sql`: both Onyx preview and apply reject any missing stock quantity for the selected stock dataset (`onyx_stock_quantity_missing`); aggregate sums no longer coalesce NULL into zero; successful reconcile sets `products.stock_known=true`; snapshots store the previous `stock_known` flag and rollback restores it.
+  - `scripts/fractional-stock-postgres.sql`: added PostgreSQL 17 integration coverage for missing-quantity rejection/no write, a two-warehouse fractional total (1.25 + 0.50 = 1.75), apply/known marker, and rollback to the original 0.025 quantity and unknown marker.
+  - `scripts/import-rpc-postgres-fixture.sql`: the products fixture now includes the production `updated_at` column used by the reconciliation RPC.
+- Defects found by disposable PostgreSQL 17 tests and corrected:
+  1. Run `53089530087` on the earlier head failed because the snapshot query referenced `p.stock_known` outside its candidate query. The candidate now explicitly projects `p.stock_known AS p_stock_known`, and the snapshot reads `c.p_stock_known`.
+  2. Run `53089666076` on head `04783fc0c5d6b15c59071d37edc4ae262297e674` failed because the disposable products fixture lacked `updated_at`. The fixture schema was corrected; this was a test-schema mismatch, not a production schema change.
+- The final post-merge head `265586ff22275bf4c1a99d7d093cfb37eb2e210d` has new exact-head runs `53089805469` (PostgreSQL 17) and `53089805466` (Pull Request CI). Both were IN_PROGRESS at checkpoint time; do not report either as passing until completed.
+- No production Supabase migration, DML, import, Vercel build/deployment, live Onyx call, or change to `main` was performed.
+- Next: require both exact-head runs to pass, then merge PR #10 into `security/supabase-definer-execution`; retest the resulting PR #2 head before any main merge. Existing launch gates (real business-data restore, tenant A/B proof, backup/restore drill, browser/Safe Browsing acceptance, leaked-password protection and individual SECURITY DEFINER review) remain open.
+
+## Exact-head lint regression correction — 2027-01-01
+
+- A no-regression check on head `0ce94685327ab9861e92d29babd77569e8246d56` identified two additional `@typescript-eslint/no-explicit-any` findings in the new `src/lib/__tests__/import-int-coercion.test.ts` assertions (6 findings on base, 8 on head).
+- Removed the two unnecessary casts; the test now relies on the inferred row type and contains no `any` assertions. The check itself remains strict and unchanged.
+- PostgreSQL 17 run `53089897166` completed **SUCCESS** on exact SHA `0ce94685327ab9861e92d29babd77569e8246d56`: migrations, fractional product stock, Onyx unknown-quantity rejection, multi-warehouse 1.75 balance, stock_known apply/rollback, import chunk/cancel race, tenant boundary, order tier pricing and atomic pricing/idempotency/outbox rollback all passed.
+- General CI run `53089897172` on that same SHA failed only at the new Lint regression gate due to the two casts described above; TypeScript and all unit/integration tests passed. Focused lint/build were skipped because the regression gate stopped the job. Do not report it as fully green.
+- Corrected test commit: `f2680ac0cc01e01ee35b01e000e092ca72290d13`. The PostgreSQL workflow path filter now includes the import coercion regression test. PR #10 checks `53090063541` (PostgreSQL 17) and `53090063511` (general CI) were started on this corrected test head.
+- No live database writes, production migrations, Excel imports, Vercel builds/deployments, or `main` changes were performed.
+- Final exact-head tests must be rerun after the checkpoint/CI-trigger update below; merge PR #10 only after both PostgreSQL 17 and general CI are terminal-success.

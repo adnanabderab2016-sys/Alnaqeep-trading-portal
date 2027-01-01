@@ -1,19 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { canonicalizeRows } from "@/lib/platform/ssot";
-import {
-  apiError,
-  apiOk,
-  apiMethodNotAllowed,
-  apiPreflight,
-  bearerToken,
-} from "@/lib/api/http";
-import {
-  ONYX_LIMITS,
-  isOnyxDataset,
-  type OnyxDataset,
-} from "@/lib/integrations/onyx/normalize";
-
+import { apiError, apiOk, apiMethodNotAllowed, apiPreflight, bearerToken } from "@/lib/api/http";
+import { ONYX_LIMITS, isOnyxDataset, type OnyxDataset } from "@/lib/integrations/onyx/normalize";
 
 // Isolated Onyx Pro ingest endpoint.
 // Auth: bearer API key whose SHA-256 hash matches public.onyx_config.api_key_hash.
@@ -53,9 +42,7 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
       POST: async ({ request }) => {
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const sourceIp =
-          request.headers.get("cf-connecting-ip") ||
-          request.headers.get("x-forwarded-for") ||
-          null;
+          request.headers.get("cf-connecting-ip") || request.headers.get("x-forwarded-for") || null;
 
         const logAttempt = async (
           dataset: string,
@@ -118,7 +105,12 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
         });
         if (allowed === false) {
           await logAttempt("unknown", "rejected", 0, 0, "rate_limited");
-          return apiError(429, "rate_limited", { limit: RATE_LIMIT_PER_MIN }, { "retry-after": "60" });
+          return apiError(
+            429,
+            "rate_limited",
+            { limit: RATE_LIMIT_PER_MIN },
+            { "retry-after": "60" },
+          );
         }
 
         // 4) حد حجم الحمولة: 5 ميغابايت — يُفحص قبل أي تحليل أو كتابة.
@@ -151,7 +143,13 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
         const dataset = body?.dataset;
         const rows = Array.isArray(body?.rows) ? body.rows : [];
         if (!isOnyxDataset(dataset)) {
-          await logAttempt(String(dataset ?? "unknown"), "failed", rows.length, 0, "invalid_dataset");
+          await logAttempt(
+            String(dataset ?? "unknown"),
+            "failed",
+            rows.length,
+            0,
+            "invalid_dataset",
+          );
           return apiError(400, "invalid_dataset");
         }
         if (rows.length === 0) {
@@ -176,9 +174,13 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
             idempotent_replay: true,
             batch_id: prior.batch_id,
           });
-          return apiOk({ replay: true, batch_id: prior.batch_id, written: prior.rows_written, deduped: 0 });
+          return apiOk({
+            replay: true,
+            batch_id: prior.batch_id,
+            written: prior.rows_written,
+            deduped: 0,
+          });
         }
-
 
         // 7) العزل الكامل: كل ما يصل من أونكس يُخزَّن في البيئة التحليلية
         //    المستقلة (onyx_datasets / onyx_dataset_rows) — ولا يُكتب أبدًا
@@ -195,7 +197,13 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
           .select("id")
           .single();
         if (dsErr || !ds) {
-          await logAttempt(dataset, "failed", rows.length, 0, dsErr?.message ?? "dataset_insert_failed");
+          await logAttempt(
+            dataset,
+            "failed",
+            rows.length,
+            0,
+            dsErr?.message ?? "dataset_insert_failed",
+          );
           return apiError(500, "dataset_insert_failed");
         }
 
@@ -236,7 +244,9 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
           let written = 0;
           for (let i = 0; i < payload.length; i += 1000) {
             const chunk = payload.slice(i, i + 1000);
-            const { error: rowsErr } = await supabaseAdmin.from("onyx_dataset_rows").insert(chunk as any);
+            const { error: rowsErr } = await supabaseAdmin
+              .from("onyx_dataset_rows")
+              .insert(chunk as any);
             if (rowsErr) throw new Error(rowsErr.message);
             written += chunk.length;
           }
@@ -253,7 +263,9 @@ export const Route = createFileRoute("/api/public/onyx/ingest")({
             rows_written: written,
             request_id: requestId,
           });
-          await logAttempt(dataset, "success", rows.length, written, undefined, { dataset_id: ds.id });
+          await logAttempt(dataset, "success", rows.length, written, undefined, {
+            dataset_id: ds.id,
+          });
           return apiOk({ dataset_id: ds.id, written, isolated: true });
         } catch (e: any) {
           await logAttempt(dataset, "failed", rows.length, 0, e?.message ?? "insert_failed", {

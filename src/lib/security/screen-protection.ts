@@ -26,7 +26,11 @@ type NativePlugin = { setEnabled: (o: { enabled: boolean }) => Promise<void> };
 
 function nativePlugin(): NativePlugin | null {
   if (typeof window === "undefined") return null;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
+  const cap = (
+    window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> };
+    }
+  ).Capacitor;
   if (!cap?.isNativePlatform?.()) return null;
   return (cap.Plugins?.["ScreenProtection"] as NativePlugin | undefined) ?? null;
 }

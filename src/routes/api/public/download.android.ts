@@ -64,7 +64,11 @@ async function proxy(request: Request, withBody: boolean): Promise<Response> {
 
   let upstream: Response;
   try {
-    upstream = await fetch(target.url, { method: withBody ? "GET" : "HEAD", headers, redirect: "follow" });
+    upstream = await fetch(target.url, {
+      method: withBody ? "GET" : "HEAD",
+      headers,
+      redirect: "follow",
+    });
   } catch {
     return FALLBACK();
   }

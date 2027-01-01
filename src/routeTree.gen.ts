@@ -9,104 +9,83 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as SetupOwnerRouteImport } from './routes/setup-owner'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as DownloadRouteImport } from './routes/download'
-import { Route as DemoRouteImport } from './routes/demo'
-import { Route as BootstrapAdminRouteImport } from './routes/bootstrap-admin'
-import { Route as AuthRouteImport } from './routes/auth'
-import { Route as AdminRouteImport } from './routes/admin'
-import { Route as ShopRouteImport } from './routes/_shop'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ShopRouteImport } from './routes/_shop'
+import { Route as AdminRouteImport } from './routes/admin'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as BootstrapAdminRouteImport } from './routes/bootstrap-admin'
+import { Route as DemoRouteImport } from './routes/demo'
+import { Route as DownloadRouteImport } from './routes/download'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
+import { Route as SetupOwnerRouteImport } from './routes/setup-owner'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
-import { Route as JoinTierRouteImport } from './routes/join.$tier'
-import { Route as AdminWorkspaceRouteImport } from './routes/admin.workspace'
-import { Route as AdminUsersRouteImport } from './routes/admin.users'
-import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
-import { Route as AdminRestoreRouteImport } from './routes/admin.restore'
-import { Route as AdminReportsRouteImport } from './routes/admin.reports'
-import { Route as AdminQueuesRouteImport } from './routes/admin.queues'
-import { Route as AdminPricingRouteImport } from './routes/admin.pricing'
-import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
-import { Route as AdminOnyxRouteImport } from './routes/admin.onyx'
-import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
-import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
-import { Route as AdminImportLogsRouteImport } from './routes/admin.import-logs'
-import { Route as AdminImportRouteImport } from './routes/admin.import'
-import { Route as AdminImagesRouteImport } from './routes/admin.images'
-import { Route as AdminHealthRouteImport } from './routes/admin.health'
-import { Route as AdminFinanceDataRouteImport } from './routes/admin.finance-data'
-import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
-import { Route as AdminEnginesRouteImport } from './routes/admin.engines'
-import { Route as AdminDevicesRouteImport } from './routes/admin.devices'
-import { Route as AdminDevAiRouteImport } from './routes/admin.dev-ai'
-import { Route as AdminDataCenterRouteImport } from './routes/admin.data-center'
-import { Route as AdminCustomersRouteImport } from './routes/admin.customers'
-import { Route as AdminCatalogRouteImport } from './routes/admin.catalog'
-import { Route as AdminAuditRouteImport } from './routes/admin.audit'
-import { Route as AdminArchitectureRouteImport } from './routes/admin.architecture'
-import { Route as AdminAppearanceRouteImport } from './routes/admin.appearance'
 import { Route as AdminAiRouteImport } from './routes/admin.ai'
-import { Route as AdminDevAiIndexRouteImport } from './routes/admin.dev-ai.index'
-import { Route as AdminAiIndexRouteImport } from './routes/admin.ai.index'
+import { Route as AdminAppearanceRouteImport } from './routes/admin.appearance'
+import { Route as AdminArchitectureRouteImport } from './routes/admin.architecture'
+import { Route as AdminAuditRouteImport } from './routes/admin.audit'
+import { Route as AdminCatalogRouteImport } from './routes/admin.catalog'
+import { Route as AdminCustomersRouteImport } from './routes/admin.customers'
+import { Route as AdminDataCenterRouteImport } from './routes/admin.data-center'
+import { Route as AdminDevAiRouteImport } from './routes/admin.dev-ai'
+import { Route as AdminDevicesRouteImport } from './routes/admin.devices'
+import { Route as AdminEnginesRouteImport } from './routes/admin.engines'
+import { Route as AdminErrorsRouteImport } from './routes/admin.errors'
+import { Route as AdminFinanceDataRouteImport } from './routes/admin.finance-data'
+import { Route as AdminHealthRouteImport } from './routes/admin.health'
+import { Route as AdminImagesRouteImport } from './routes/admin.images'
+import { Route as AdminImportRouteImport } from './routes/admin.import'
+import { Route as AdminImportLogsRouteImport } from './routes/admin.import-logs'
+import { Route as AdminInvitesRouteImport } from './routes/admin.invites'
+import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
+import { Route as AdminOnyxRouteImport } from './routes/admin.onyx'
+import { Route as AdminOrdersRouteImport } from './routes/admin.orders'
+import { Route as AdminPricingRouteImport } from './routes/admin.pricing'
+import { Route as AdminQueuesRouteImport } from './routes/admin.queues'
+import { Route as AdminReportsRouteImport } from './routes/admin.reports'
+import { Route as AdminRestoreRouteImport } from './routes/admin.restore'
+import { Route as AdminSettingsRouteImport } from './routes/admin.settings'
+import { Route as AdminUsersRouteImport } from './routes/admin.users'
+import { Route as AdminWorkspaceRouteImport } from './routes/admin.workspace'
+import { Route as JoinTierRouteImport } from './routes/join.$tier'
 import { Route as ShopShopIndexRouteImport } from './routes/_shop.shop.index'
-import { Route as AdminOrderIdRouteImport } from './routes/admin.order.$id'
-import { Route as AdminDevAiSettingsRouteImport } from './routes/admin.dev-ai.settings'
-import { Route as AdminDevAiPatchesRouteImport } from './routes/admin.dev-ai.patches'
-import { Route as AdminDevAiAuditRouteImport } from './routes/admin.dev-ai.audit'
-import { Route as AdminAiTasksRouteImport } from './routes/admin.ai.tasks'
-import { Route as AdminAiSyncRouteImport } from './routes/admin.ai.sync'
-import { Route as AdminAiStockSyncRouteImport } from './routes/admin.ai.stock-sync'
-import { Route as AdminAiSettingsRouteImport } from './routes/admin.ai.settings'
-import { Route as AdminAiReportsRouteImport } from './routes/admin.ai.reports'
-import { Route as AdminAiPromptsRouteImport } from './routes/admin.ai.prompts'
-import { Route as AdminAiModelsRouteImport } from './routes/admin.ai.models'
-import { Route as AdminAiInsightsRouteImport } from './routes/admin.ai.insights'
-import { Route as AdminAiGovernanceRouteImport } from './routes/admin.ai.governance'
-import { Route as AdminAiExecutiveRouteImport } from './routes/admin.ai.executive'
-import { Route as AdminAiAuditRouteImport } from './routes/admin.ai.audit'
-import { Route as AdminAiAssistantRouteImport } from './routes/admin.ai.assistant'
-import { Route as AdminAiAlertsRouteImport } from './routes/admin.ai.alerts'
-import { Route as ShopShopSearchRouteImport } from './routes/_shop.shop.search'
-import { Route as ShopShopProfileRouteImport } from './routes/_shop.shop.profile'
-import { Route as ShopShopOrdersRouteImport } from './routes/_shop.shop.orders'
-import { Route as ShopShopOffersRouteImport } from './routes/_shop.shop.offers'
-import { Route as ShopShopNotificationsRouteImport } from './routes/_shop.shop.notifications'
 import { Route as ShopShopCartRouteImport } from './routes/_shop.shop.cart'
-import { Route as ApiPublicOnyxIngestRouteImport } from './routes/api/public/onyx.ingest'
-import { Route as ApiPublicDownloadAndroidRouteImport } from './routes/api/public/download.android'
-import { Route as ShopShopProductIdRouteImport } from './routes/_shop.shop.product.$id'
-import { Route as ShopShopOrderIdRouteImport } from './routes/_shop.shop.order.$id'
+import { Route as ShopShopNotificationsRouteImport } from './routes/_shop.shop.notifications'
+import { Route as ShopShopOffersRouteImport } from './routes/_shop.shop.offers'
+import { Route as ShopShopOrdersRouteImport } from './routes/_shop.shop.orders'
+import { Route as ShopShopProfileRouteImport } from './routes/_shop.shop.profile'
+import { Route as ShopShopSearchRouteImport } from './routes/_shop.shop.search'
+import { Route as AdminAiIndexRouteImport } from './routes/admin.ai.index'
+import { Route as AdminAiAlertsRouteImport } from './routes/admin.ai.alerts'
+import { Route as AdminAiAssistantRouteImport } from './routes/admin.ai.assistant'
+import { Route as AdminAiAuditRouteImport } from './routes/admin.ai.audit'
+import { Route as AdminAiExecutiveRouteImport } from './routes/admin.ai.executive'
+import { Route as AdminAiGovernanceRouteImport } from './routes/admin.ai.governance'
+import { Route as AdminAiInsightsRouteImport } from './routes/admin.ai.insights'
+import { Route as AdminAiModelsRouteImport } from './routes/admin.ai.models'
+import { Route as AdminAiPromptsRouteImport } from './routes/admin.ai.prompts'
+import { Route as AdminAiReportsRouteImport } from './routes/admin.ai.reports'
+import { Route as AdminAiSettingsRouteImport } from './routes/admin.ai.settings'
+import { Route as AdminAiStockSyncRouteImport } from './routes/admin.ai.stock-sync'
+import { Route as AdminAiSyncRouteImport } from './routes/admin.ai.sync'
+import { Route as AdminAiTasksRouteImport } from './routes/admin.ai.tasks'
+import { Route as AdminDevAiIndexRouteImport } from './routes/admin.dev-ai.index'
+import { Route as AdminDevAiAuditRouteImport } from './routes/admin.dev-ai.audit'
+import { Route as AdminDevAiPatchesRouteImport } from './routes/admin.dev-ai.patches'
+import { Route as AdminDevAiSettingsRouteImport } from './routes/admin.dev-ai.settings'
+import { Route as AdminOrderIdRouteImport } from './routes/admin.order.$id'
 import { Route as ShopShopCategoryIdRouteImport } from './routes/_shop.shop.category.$id'
+import { Route as ShopShopOrderIdRouteImport } from './routes/_shop.shop.order.$id'
+import { Route as ShopShopProductIdRouteImport } from './routes/_shop.shop.product.$id'
+import { Route as ApiPublicDownloadAndroidRouteImport } from './routes/api/public/download.android'
+import { Route as ApiPublicOnyxIngestRouteImport } from './routes/api/public/onyx.ingest'
 
-const SetupOwnerRoute = SetupOwnerRouteImport.update({
-  id: '/setup-owner',
-  path: '/setup-owner',
+const IndexRoute = IndexRouteImport.update({
+  id: '/',
+  path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
-  id: '/reset-password',
-  path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DownloadRoute = DownloadRouteImport.update({
-  id: '/download',
-  path: '/download',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const DemoRoute = DemoRouteImport.update({
-  id: '/demo',
-  path: '/demo',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const BootstrapAdminRoute = BootstrapAdminRouteImport.update({
-  id: '/bootstrap-admin',
-  path: '/bootstrap-admin',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AuthRoute = AuthRouteImport.update({
-  id: '/auth',
-  path: '/auth',
+const ShopRoute = ShopRouteImport.update({
+  id: '/_shop',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminRoute = AdminRouteImport.update({
@@ -114,13 +93,34 @@ const AdminRoute = AdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ShopRoute = ShopRouteImport.update({
-  id: '/_shop',
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
-const IndexRoute = IndexRouteImport.update({
-  id: '/',
-  path: '/',
+const BootstrapAdminRoute = BootstrapAdminRouteImport.update({
+  id: '/bootstrap-admin',
+  path: '/bootstrap-admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DemoRoute = DemoRouteImport.update({
+  id: '/demo',
+  path: '/demo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DownloadRoute = DownloadRouteImport.update({
+  id: '/download',
+  path: '/download',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SetupOwnerRoute = SetupOwnerRouteImport.update({
+  id: '/setup-owner',
+  path: '/setup-owner',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminIndexRoute = AdminIndexRouteImport.update({
@@ -128,134 +128,9 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
-const JoinTierRoute = JoinTierRouteImport.update({
-  id: '/join/$tier',
-  path: '/join/$tier',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const AdminWorkspaceRoute = AdminWorkspaceRouteImport.update({
-  id: '/workspace',
-  path: '/workspace',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminUsersRoute = AdminUsersRouteImport.update({
-  id: '/users',
-  path: '/users',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminSettingsRoute = AdminSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminRestoreRoute = AdminRestoreRouteImport.update({
-  id: '/restore',
-  path: '/restore',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminReportsRoute = AdminReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminQueuesRoute = AdminQueuesRouteImport.update({
-  id: '/queues',
-  path: '/queues',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminPricingRoute = AdminPricingRouteImport.update({
-  id: '/pricing',
-  path: '/pricing',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOrdersRoute = AdminOrdersRouteImport.update({
-  id: '/orders',
-  path: '/orders',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminOnyxRoute = AdminOnyxRouteImport.update({
-  id: '/onyx',
-  path: '/onyx',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
-  id: '/notifications',
-  path: '/notifications',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminInvitesRoute = AdminInvitesRouteImport.update({
-  id: '/invites',
-  path: '/invites',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminImportLogsRoute = AdminImportLogsRouteImport.update({
-  id: '/import-logs',
-  path: '/import-logs',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminImportRoute = AdminImportRouteImport.update({
-  id: '/import',
-  path: '/import',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminImagesRoute = AdminImagesRouteImport.update({
-  id: '/images',
-  path: '/images',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminHealthRoute = AdminHealthRouteImport.update({
-  id: '/health',
-  path: '/health',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminFinanceDataRoute = AdminFinanceDataRouteImport.update({
-  id: '/finance-data',
-  path: '/finance-data',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminErrorsRoute = AdminErrorsRouteImport.update({
-  id: '/errors',
-  path: '/errors',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminEnginesRoute = AdminEnginesRouteImport.update({
-  id: '/engines',
-  path: '/engines',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDevicesRoute = AdminDevicesRouteImport.update({
-  id: '/devices',
-  path: '/devices',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDevAiRoute = AdminDevAiRouteImport.update({
-  id: '/dev-ai',
-  path: '/dev-ai',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDataCenterRoute = AdminDataCenterRouteImport.update({
-  id: '/data-center',
-  path: '/data-center',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminCustomersRoute = AdminCustomersRouteImport.update({
-  id: '/customers',
-  path: '/customers',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminCatalogRoute = AdminCatalogRouteImport.update({
-  id: '/catalog',
-  path: '/catalog',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminAuditRoute = AdminAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminArchitectureRoute = AdminArchitectureRouteImport.update({
-  id: '/architecture',
-  path: '/architecture',
+const AdminAiRoute = AdminAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminAppearanceRoute = AdminAppearanceRouteImport.update({
@@ -263,134 +138,139 @@ const AdminAppearanceRoute = AdminAppearanceRouteImport.update({
   path: '/appearance',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminAiRoute = AdminAiRouteImport.update({
-  id: '/ai',
-  path: '/ai',
+const AdminArchitectureRoute = AdminArchitectureRouteImport.update({
+  id: '/architecture',
+  path: '/architecture',
   getParentRoute: () => AdminRoute,
 } as any)
-const AdminDevAiIndexRoute = AdminDevAiIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminDevAiRoute,
+const AdminAuditRoute = AdminAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminRoute,
 } as any)
-const AdminAiIndexRoute = AdminAiIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => AdminAiRoute,
+const AdminCatalogRoute = AdminCatalogRouteImport.update({
+  id: '/catalog',
+  path: '/catalog',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCustomersRoute = AdminCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDataCenterRoute = AdminDataCenterRouteImport.update({
+  id: '/data-center',
+  path: '/data-center',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDevAiRoute = AdminDevAiRouteImport.update({
+  id: '/dev-ai',
+  path: '/dev-ai',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminDevicesRoute = AdminDevicesRouteImport.update({
+  id: '/devices',
+  path: '/devices',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminEnginesRoute = AdminEnginesRouteImport.update({
+  id: '/engines',
+  path: '/engines',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminErrorsRoute = AdminErrorsRouteImport.update({
+  id: '/errors',
+  path: '/errors',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminFinanceDataRoute = AdminFinanceDataRouteImport.update({
+  id: '/finance-data',
+  path: '/finance-data',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminHealthRoute = AdminHealthRouteImport.update({
+  id: '/health',
+  path: '/health',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImagesRoute = AdminImagesRouteImport.update({
+  id: '/images',
+  path: '/images',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportRoute = AdminImportRouteImport.update({
+  id: '/import',
+  path: '/import',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminImportLogsRoute = AdminImportLogsRouteImport.update({
+  id: '/import-logs',
+  path: '/import-logs',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminInvitesRoute = AdminInvitesRouteImport.update({
+  id: '/invites',
+  path: '/invites',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminNotificationsRoute = AdminNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOnyxRoute = AdminOnyxRouteImport.update({
+  id: '/onyx',
+  path: '/onyx',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminOrdersRoute = AdminOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPricingRoute = AdminPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminQueuesRoute = AdminQueuesRouteImport.update({
+  id: '/queues',
+  path: '/queues',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminRestoreRoute = AdminRestoreRouteImport.update({
+  id: '/restore',
+  path: '/restore',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminSettingsRoute = AdminSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminUsersRoute = AdminUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminWorkspaceRoute = AdminWorkspaceRouteImport.update({
+  id: '/workspace',
+  path: '/workspace',
+  getParentRoute: () => AdminRoute,
+} as any)
+const JoinTierRoute = JoinTierRouteImport.update({
+  id: '/join/$tier',
+  path: '/join/$tier',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const ShopShopIndexRoute = ShopShopIndexRouteImport.update({
   id: '/shop/',
   path: '/shop/',
-  getParentRoute: () => ShopRoute,
-} as any)
-const AdminOrderIdRoute = AdminOrderIdRouteImport.update({
-  id: '/order/$id',
-  path: '/order/$id',
-  getParentRoute: () => AdminRoute,
-} as any)
-const AdminDevAiSettingsRoute = AdminDevAiSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminDevAiRoute,
-} as any)
-const AdminDevAiPatchesRoute = AdminDevAiPatchesRouteImport.update({
-  id: '/patches',
-  path: '/patches',
-  getParentRoute: () => AdminDevAiRoute,
-} as any)
-const AdminDevAiAuditRoute = AdminDevAiAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminDevAiRoute,
-} as any)
-const AdminAiTasksRoute = AdminAiTasksRouteImport.update({
-  id: '/tasks',
-  path: '/tasks',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiSyncRoute = AdminAiSyncRouteImport.update({
-  id: '/sync',
-  path: '/sync',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiStockSyncRoute = AdminAiStockSyncRouteImport.update({
-  id: '/stock-sync',
-  path: '/stock-sync',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiSettingsRoute = AdminAiSettingsRouteImport.update({
-  id: '/settings',
-  path: '/settings',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiReportsRoute = AdminAiReportsRouteImport.update({
-  id: '/reports',
-  path: '/reports',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiPromptsRoute = AdminAiPromptsRouteImport.update({
-  id: '/prompts',
-  path: '/prompts',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiModelsRoute = AdminAiModelsRouteImport.update({
-  id: '/models',
-  path: '/models',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiInsightsRoute = AdminAiInsightsRouteImport.update({
-  id: '/insights',
-  path: '/insights',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiGovernanceRoute = AdminAiGovernanceRouteImport.update({
-  id: '/governance',
-  path: '/governance',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiExecutiveRoute = AdminAiExecutiveRouteImport.update({
-  id: '/executive',
-  path: '/executive',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiAuditRoute = AdminAiAuditRouteImport.update({
-  id: '/audit',
-  path: '/audit',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiAssistantRoute = AdminAiAssistantRouteImport.update({
-  id: '/assistant',
-  path: '/assistant',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const AdminAiAlertsRoute = AdminAiAlertsRouteImport.update({
-  id: '/alerts',
-  path: '/alerts',
-  getParentRoute: () => AdminAiRoute,
-} as any)
-const ShopShopSearchRoute = ShopShopSearchRouteImport.update({
-  id: '/shop/search',
-  path: '/shop/search',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShopProfileRoute = ShopShopProfileRouteImport.update({
-  id: '/shop/profile',
-  path: '/shop/profile',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShopOrdersRoute = ShopShopOrdersRouteImport.update({
-  id: '/shop/orders',
-  path: '/shop/orders',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShopOffersRoute = ShopShopOffersRouteImport.update({
-  id: '/shop/offers',
-  path: '/shop/offers',
-  getParentRoute: () => ShopRoute,
-} as any)
-const ShopShopNotificationsRoute = ShopShopNotificationsRouteImport.update({
-  id: '/shop/notifications',
-  path: '/shop/notifications',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopShopCartRoute = ShopShopCartRouteImport.update({
@@ -398,20 +278,129 @@ const ShopShopCartRoute = ShopShopCartRouteImport.update({
   path: '/shop/cart',
   getParentRoute: () => ShopRoute,
 } as any)
-const ApiPublicOnyxIngestRoute = ApiPublicOnyxIngestRouteImport.update({
-  id: '/api/public/onyx/ingest',
-  path: '/api/public/onyx/ingest',
-  getParentRoute: () => rootRouteImport,
+const ShopShopNotificationsRoute = ShopShopNotificationsRouteImport.update({
+  id: '/shop/notifications',
+  path: '/shop/notifications',
+  getParentRoute: () => ShopRoute,
 } as any)
-const ApiPublicDownloadAndroidRoute =
-  ApiPublicDownloadAndroidRouteImport.update({
-    id: '/api/public/download/android',
-    path: '/api/public/download/android',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ShopShopProductIdRoute = ShopShopProductIdRouteImport.update({
-  id: '/shop/product/$id',
-  path: '/shop/product/$id',
+const ShopShopOffersRoute = ShopShopOffersRouteImport.update({
+  id: '/shop/offers',
+  path: '/shop/offers',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopShopOrdersRoute = ShopShopOrdersRouteImport.update({
+  id: '/shop/orders',
+  path: '/shop/orders',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopShopProfileRoute = ShopShopProfileRouteImport.update({
+  id: '/shop/profile',
+  path: '/shop/profile',
+  getParentRoute: () => ShopRoute,
+} as any)
+const ShopShopSearchRoute = ShopShopSearchRouteImport.update({
+  id: '/shop/search',
+  path: '/shop/search',
+  getParentRoute: () => ShopRoute,
+} as any)
+const AdminAiIndexRoute = AdminAiIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiAlertsRoute = AdminAiAlertsRouteImport.update({
+  id: '/alerts',
+  path: '/alerts',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiAssistantRoute = AdminAiAssistantRouteImport.update({
+  id: '/assistant',
+  path: '/assistant',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiAuditRoute = AdminAiAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiExecutiveRoute = AdminAiExecutiveRouteImport.update({
+  id: '/executive',
+  path: '/executive',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiGovernanceRoute = AdminAiGovernanceRouteImport.update({
+  id: '/governance',
+  path: '/governance',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiInsightsRoute = AdminAiInsightsRouteImport.update({
+  id: '/insights',
+  path: '/insights',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiModelsRoute = AdminAiModelsRouteImport.update({
+  id: '/models',
+  path: '/models',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiPromptsRoute = AdminAiPromptsRouteImport.update({
+  id: '/prompts',
+  path: '/prompts',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiReportsRoute = AdminAiReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiSettingsRoute = AdminAiSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiStockSyncRoute = AdminAiStockSyncRouteImport.update({
+  id: '/stock-sync',
+  path: '/stock-sync',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiSyncRoute = AdminAiSyncRouteImport.update({
+  id: '/sync',
+  path: '/sync',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminAiTasksRoute = AdminAiTasksRouteImport.update({
+  id: '/tasks',
+  path: '/tasks',
+  getParentRoute: () => AdminAiRoute,
+} as any)
+const AdminDevAiIndexRoute = AdminDevAiIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AdminDevAiRoute,
+} as any)
+const AdminDevAiAuditRoute = AdminDevAiAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AdminDevAiRoute,
+} as any)
+const AdminDevAiPatchesRoute = AdminDevAiPatchesRouteImport.update({
+  id: '/patches',
+  path: '/patches',
+  getParentRoute: () => AdminDevAiRoute,
+} as any)
+const AdminDevAiSettingsRoute = AdminDevAiSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AdminDevAiRoute,
+} as any)
+const AdminOrderIdRoute = AdminOrderIdRouteImport.update({
+  id: '/order/$id',
+  path: '/order/$id',
+  getParentRoute: () => AdminRoute,
+} as any)
+const ShopShopCategoryIdRoute = ShopShopCategoryIdRouteImport.update({
+  id: '/shop/category/$id',
+  path: '/shop/category/$id',
   getParentRoute: () => ShopRoute,
 } as any)
 const ShopShopOrderIdRoute = ShopShopOrderIdRouteImport.update({
@@ -419,10 +408,21 @@ const ShopShopOrderIdRoute = ShopShopOrderIdRouteImport.update({
   path: '/shop/order/$id',
   getParentRoute: () => ShopRoute,
 } as any)
-const ShopShopCategoryIdRoute = ShopShopCategoryIdRouteImport.update({
-  id: '/shop/category/$id',
-  path: '/shop/category/$id',
+const ShopShopProductIdRoute = ShopShopProductIdRouteImport.update({
+  id: '/shop/product/$id',
+  path: '/shop/product/$id',
   getParentRoute: () => ShopRoute,
+} as any)
+const ApiPublicDownloadAndroidRoute =
+  ApiPublicDownloadAndroidRouteImport.update({
+    id: '/api/public/download/android',
+    path: '/api/public/download/android',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicOnyxIngestRoute = ApiPublicOnyxIngestRouteImport.update({
+  id: '/api/public/onyx/ingest',
+  path: '/api/public/onyx/ingest',
+  getParentRoute: () => rootRouteImport,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -862,53 +862,11 @@ export interface RootRouteChildren {
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/setup-owner': {
-      id: '/setup-owner'
-      path: '/setup-owner'
-      fullPath: '/setup-owner'
-      preLoaderRoute: typeof SetupOwnerRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/reset-password': {
-      id: '/reset-password'
-      path: '/reset-password'
-      fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/download': {
-      id: '/download'
-      path: '/download'
-      fullPath: '/download'
-      preLoaderRoute: typeof DownloadRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/demo': {
-      id: '/demo'
-      path: '/demo'
-      fullPath: '/demo'
-      preLoaderRoute: typeof DemoRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/bootstrap-admin': {
-      id: '/bootstrap-admin'
-      path: '/bootstrap-admin'
-      fullPath: '/bootstrap-admin'
-      preLoaderRoute: typeof BootstrapAdminRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/auth': {
-      id: '/auth'
-      path: '/auth'
-      fullPath: '/auth'
-      preLoaderRoute: typeof AuthRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin': {
-      id: '/admin'
-      path: '/admin'
-      fullPath: '/admin'
-      preLoaderRoute: typeof AdminRouteImport
+    '/': {
+      id: '/'
+      path: '/'
+      fullPath: '/'
+      preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_shop': {
@@ -918,11 +876,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/': {
-      id: '/'
-      path: '/'
-      fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bootstrap-admin': {
+      id: '/bootstrap-admin'
+      path: '/bootstrap-admin'
+      fullPath: '/bootstrap-admin'
+      preLoaderRoute: typeof BootstrapAdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/demo': {
+      id: '/demo'
+      path: '/demo'
+      fullPath: '/demo'
+      preLoaderRoute: typeof DemoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/download': {
+      id: '/download'
+      path: '/download'
+      fullPath: '/download'
+      preLoaderRoute: typeof DownloadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/setup-owner': {
+      id: '/setup-owner'
+      path: '/setup-owner'
+      fullPath: '/setup-owner'
+      preLoaderRoute: typeof SetupOwnerRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/': {
@@ -932,186 +932,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/join/$tier': {
-      id: '/join/$tier'
-      path: '/join/$tier'
-      fullPath: '/join/$tier'
-      preLoaderRoute: typeof JoinTierRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/admin/workspace': {
-      id: '/admin/workspace'
-      path: '/workspace'
-      fullPath: '/admin/workspace'
-      preLoaderRoute: typeof AdminWorkspaceRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/users': {
-      id: '/admin/users'
-      path: '/users'
-      fullPath: '/admin/users'
-      preLoaderRoute: typeof AdminUsersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/settings': {
-      id: '/admin/settings'
-      path: '/settings'
-      fullPath: '/admin/settings'
-      preLoaderRoute: typeof AdminSettingsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/restore': {
-      id: '/admin/restore'
-      path: '/restore'
-      fullPath: '/admin/restore'
-      preLoaderRoute: typeof AdminRestoreRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/reports': {
-      id: '/admin/reports'
-      path: '/reports'
-      fullPath: '/admin/reports'
-      preLoaderRoute: typeof AdminReportsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/queues': {
-      id: '/admin/queues'
-      path: '/queues'
-      fullPath: '/admin/queues'
-      preLoaderRoute: typeof AdminQueuesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/pricing': {
-      id: '/admin/pricing'
-      path: '/pricing'
-      fullPath: '/admin/pricing'
-      preLoaderRoute: typeof AdminPricingRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/orders': {
-      id: '/admin/orders'
-      path: '/orders'
-      fullPath: '/admin/orders'
-      preLoaderRoute: typeof AdminOrdersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/onyx': {
-      id: '/admin/onyx'
-      path: '/onyx'
-      fullPath: '/admin/onyx'
-      preLoaderRoute: typeof AdminOnyxRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/notifications': {
-      id: '/admin/notifications'
-      path: '/notifications'
-      fullPath: '/admin/notifications'
-      preLoaderRoute: typeof AdminNotificationsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/invites': {
-      id: '/admin/invites'
-      path: '/invites'
-      fullPath: '/admin/invites'
-      preLoaderRoute: typeof AdminInvitesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/import-logs': {
-      id: '/admin/import-logs'
-      path: '/import-logs'
-      fullPath: '/admin/import-logs'
-      preLoaderRoute: typeof AdminImportLogsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/import': {
-      id: '/admin/import'
-      path: '/import'
-      fullPath: '/admin/import'
-      preLoaderRoute: typeof AdminImportRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/images': {
-      id: '/admin/images'
-      path: '/images'
-      fullPath: '/admin/images'
-      preLoaderRoute: typeof AdminImagesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/health': {
-      id: '/admin/health'
-      path: '/health'
-      fullPath: '/admin/health'
-      preLoaderRoute: typeof AdminHealthRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/finance-data': {
-      id: '/admin/finance-data'
-      path: '/finance-data'
-      fullPath: '/admin/finance-data'
-      preLoaderRoute: typeof AdminFinanceDataRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/errors': {
-      id: '/admin/errors'
-      path: '/errors'
-      fullPath: '/admin/errors'
-      preLoaderRoute: typeof AdminErrorsRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/engines': {
-      id: '/admin/engines'
-      path: '/engines'
-      fullPath: '/admin/engines'
-      preLoaderRoute: typeof AdminEnginesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/devices': {
-      id: '/admin/devices'
-      path: '/devices'
-      fullPath: '/admin/devices'
-      preLoaderRoute: typeof AdminDevicesRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/dev-ai': {
-      id: '/admin/dev-ai'
-      path: '/dev-ai'
-      fullPath: '/admin/dev-ai'
-      preLoaderRoute: typeof AdminDevAiRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/data-center': {
-      id: '/admin/data-center'
-      path: '/data-center'
-      fullPath: '/admin/data-center'
-      preLoaderRoute: typeof AdminDataCenterRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/customers': {
-      id: '/admin/customers'
-      path: '/customers'
-      fullPath: '/admin/customers'
-      preLoaderRoute: typeof AdminCustomersRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/catalog': {
-      id: '/admin/catalog'
-      path: '/catalog'
-      fullPath: '/admin/catalog'
-      preLoaderRoute: typeof AdminCatalogRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/audit': {
-      id: '/admin/audit'
-      path: '/audit'
-      fullPath: '/admin/audit'
-      preLoaderRoute: typeof AdminAuditRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/architecture': {
-      id: '/admin/architecture'
-      path: '/architecture'
-      fullPath: '/admin/architecture'
-      preLoaderRoute: typeof AdminArchitectureRouteImport
+    '/admin/ai': {
+      id: '/admin/ai'
+      path: '/ai'
+      fullPath: '/admin/ai'
+      preLoaderRoute: typeof AdminAiRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/appearance': {
@@ -1121,186 +946,193 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminAppearanceRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/ai': {
-      id: '/admin/ai'
-      path: '/ai'
-      fullPath: '/admin/ai'
-      preLoaderRoute: typeof AdminAiRouteImport
+    '/admin/architecture': {
+      id: '/admin/architecture'
+      path: '/architecture'
+      fullPath: '/admin/architecture'
+      preLoaderRoute: typeof AdminArchitectureRouteImport
       parentRoute: typeof AdminRoute
     }
-    '/admin/dev-ai/': {
-      id: '/admin/dev-ai/'
-      path: '/'
-      fullPath: '/admin/dev-ai/'
-      preLoaderRoute: typeof AdminDevAiIndexRouteImport
-      parentRoute: typeof AdminDevAiRoute
+    '/admin/audit': {
+      id: '/admin/audit'
+      path: '/audit'
+      fullPath: '/admin/audit'
+      preLoaderRoute: typeof AdminAuditRouteImport
+      parentRoute: typeof AdminRoute
     }
-    '/admin/ai/': {
-      id: '/admin/ai/'
-      path: '/'
-      fullPath: '/admin/ai/'
-      preLoaderRoute: typeof AdminAiIndexRouteImport
-      parentRoute: typeof AdminAiRoute
+    '/admin/catalog': {
+      id: '/admin/catalog'
+      path: '/catalog'
+      fullPath: '/admin/catalog'
+      preLoaderRoute: typeof AdminCatalogRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/customers': {
+      id: '/admin/customers'
+      path: '/customers'
+      fullPath: '/admin/customers'
+      preLoaderRoute: typeof AdminCustomersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/data-center': {
+      id: '/admin/data-center'
+      path: '/data-center'
+      fullPath: '/admin/data-center'
+      preLoaderRoute: typeof AdminDataCenterRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/dev-ai': {
+      id: '/admin/dev-ai'
+      path: '/dev-ai'
+      fullPath: '/admin/dev-ai'
+      preLoaderRoute: typeof AdminDevAiRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/devices': {
+      id: '/admin/devices'
+      path: '/devices'
+      fullPath: '/admin/devices'
+      preLoaderRoute: typeof AdminDevicesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/engines': {
+      id: '/admin/engines'
+      path: '/engines'
+      fullPath: '/admin/engines'
+      preLoaderRoute: typeof AdminEnginesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/errors': {
+      id: '/admin/errors'
+      path: '/errors'
+      fullPath: '/admin/errors'
+      preLoaderRoute: typeof AdminErrorsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/finance-data': {
+      id: '/admin/finance-data'
+      path: '/finance-data'
+      fullPath: '/admin/finance-data'
+      preLoaderRoute: typeof AdminFinanceDataRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/health': {
+      id: '/admin/health'
+      path: '/health'
+      fullPath: '/admin/health'
+      preLoaderRoute: typeof AdminHealthRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/images': {
+      id: '/admin/images'
+      path: '/images'
+      fullPath: '/admin/images'
+      preLoaderRoute: typeof AdminImagesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import': {
+      id: '/admin/import'
+      path: '/import'
+      fullPath: '/admin/import'
+      preLoaderRoute: typeof AdminImportRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/import-logs': {
+      id: '/admin/import-logs'
+      path: '/import-logs'
+      fullPath: '/admin/import-logs'
+      preLoaderRoute: typeof AdminImportLogsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/invites': {
+      id: '/admin/invites'
+      path: '/invites'
+      fullPath: '/admin/invites'
+      preLoaderRoute: typeof AdminInvitesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/notifications': {
+      id: '/admin/notifications'
+      path: '/notifications'
+      fullPath: '/admin/notifications'
+      preLoaderRoute: typeof AdminNotificationsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/onyx': {
+      id: '/admin/onyx'
+      path: '/onyx'
+      fullPath: '/admin/onyx'
+      preLoaderRoute: typeof AdminOnyxRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/orders': {
+      id: '/admin/orders'
+      path: '/orders'
+      fullPath: '/admin/orders'
+      preLoaderRoute: typeof AdminOrdersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/pricing': {
+      id: '/admin/pricing'
+      path: '/pricing'
+      fullPath: '/admin/pricing'
+      preLoaderRoute: typeof AdminPricingRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/queues': {
+      id: '/admin/queues'
+      path: '/queues'
+      fullPath: '/admin/queues'
+      preLoaderRoute: typeof AdminQueuesRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/reports': {
+      id: '/admin/reports'
+      path: '/reports'
+      fullPath: '/admin/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/restore': {
+      id: '/admin/restore'
+      path: '/restore'
+      fullPath: '/admin/restore'
+      preLoaderRoute: typeof AdminRestoreRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/settings': {
+      id: '/admin/settings'
+      path: '/settings'
+      fullPath: '/admin/settings'
+      preLoaderRoute: typeof AdminSettingsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/users': {
+      id: '/admin/users'
+      path: '/users'
+      fullPath: '/admin/users'
+      preLoaderRoute: typeof AdminUsersRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/workspace': {
+      id: '/admin/workspace'
+      path: '/workspace'
+      fullPath: '/admin/workspace'
+      preLoaderRoute: typeof AdminWorkspaceRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/join/$tier': {
+      id: '/join/$tier'
+      path: '/join/$tier'
+      fullPath: '/join/$tier'
+      preLoaderRoute: typeof JoinTierRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_shop/shop/': {
       id: '/_shop/shop/'
       path: '/shop'
       fullPath: '/shop/'
       preLoaderRoute: typeof ShopShopIndexRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/admin/order/$id': {
-      id: '/admin/order/$id'
-      path: '/order/$id'
-      fullPath: '/admin/order/$id'
-      preLoaderRoute: typeof AdminOrderIdRouteImport
-      parentRoute: typeof AdminRoute
-    }
-    '/admin/dev-ai/settings': {
-      id: '/admin/dev-ai/settings'
-      path: '/settings'
-      fullPath: '/admin/dev-ai/settings'
-      preLoaderRoute: typeof AdminDevAiSettingsRouteImport
-      parentRoute: typeof AdminDevAiRoute
-    }
-    '/admin/dev-ai/patches': {
-      id: '/admin/dev-ai/patches'
-      path: '/patches'
-      fullPath: '/admin/dev-ai/patches'
-      preLoaderRoute: typeof AdminDevAiPatchesRouteImport
-      parentRoute: typeof AdminDevAiRoute
-    }
-    '/admin/dev-ai/audit': {
-      id: '/admin/dev-ai/audit'
-      path: '/audit'
-      fullPath: '/admin/dev-ai/audit'
-      preLoaderRoute: typeof AdminDevAiAuditRouteImport
-      parentRoute: typeof AdminDevAiRoute
-    }
-    '/admin/ai/tasks': {
-      id: '/admin/ai/tasks'
-      path: '/tasks'
-      fullPath: '/admin/ai/tasks'
-      preLoaderRoute: typeof AdminAiTasksRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/sync': {
-      id: '/admin/ai/sync'
-      path: '/sync'
-      fullPath: '/admin/ai/sync'
-      preLoaderRoute: typeof AdminAiSyncRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/stock-sync': {
-      id: '/admin/ai/stock-sync'
-      path: '/stock-sync'
-      fullPath: '/admin/ai/stock-sync'
-      preLoaderRoute: typeof AdminAiStockSyncRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/settings': {
-      id: '/admin/ai/settings'
-      path: '/settings'
-      fullPath: '/admin/ai/settings'
-      preLoaderRoute: typeof AdminAiSettingsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/reports': {
-      id: '/admin/ai/reports'
-      path: '/reports'
-      fullPath: '/admin/ai/reports'
-      preLoaderRoute: typeof AdminAiReportsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/prompts': {
-      id: '/admin/ai/prompts'
-      path: '/prompts'
-      fullPath: '/admin/ai/prompts'
-      preLoaderRoute: typeof AdminAiPromptsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/models': {
-      id: '/admin/ai/models'
-      path: '/models'
-      fullPath: '/admin/ai/models'
-      preLoaderRoute: typeof AdminAiModelsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/insights': {
-      id: '/admin/ai/insights'
-      path: '/insights'
-      fullPath: '/admin/ai/insights'
-      preLoaderRoute: typeof AdminAiInsightsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/governance': {
-      id: '/admin/ai/governance'
-      path: '/governance'
-      fullPath: '/admin/ai/governance'
-      preLoaderRoute: typeof AdminAiGovernanceRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/executive': {
-      id: '/admin/ai/executive'
-      path: '/executive'
-      fullPath: '/admin/ai/executive'
-      preLoaderRoute: typeof AdminAiExecutiveRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/audit': {
-      id: '/admin/ai/audit'
-      path: '/audit'
-      fullPath: '/admin/ai/audit'
-      preLoaderRoute: typeof AdminAiAuditRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/assistant': {
-      id: '/admin/ai/assistant'
-      path: '/assistant'
-      fullPath: '/admin/ai/assistant'
-      preLoaderRoute: typeof AdminAiAssistantRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/admin/ai/alerts': {
-      id: '/admin/ai/alerts'
-      path: '/alerts'
-      fullPath: '/admin/ai/alerts'
-      preLoaderRoute: typeof AdminAiAlertsRouteImport
-      parentRoute: typeof AdminAiRoute
-    }
-    '/_shop/shop/search': {
-      id: '/_shop/shop/search'
-      path: '/shop/search'
-      fullPath: '/shop/search'
-      preLoaderRoute: typeof ShopShopSearchRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shop/profile': {
-      id: '/_shop/shop/profile'
-      path: '/shop/profile'
-      fullPath: '/shop/profile'
-      preLoaderRoute: typeof ShopShopProfileRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shop/orders': {
-      id: '/_shop/shop/orders'
-      path: '/shop/orders'
-      fullPath: '/shop/orders'
-      preLoaderRoute: typeof ShopShopOrdersRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shop/offers': {
-      id: '/_shop/shop/offers'
-      path: '/shop/offers'
-      fullPath: '/shop/offers'
-      preLoaderRoute: typeof ShopShopOffersRouteImport
-      parentRoute: typeof ShopRoute
-    }
-    '/_shop/shop/notifications': {
-      id: '/_shop/shop/notifications'
-      path: '/shop/notifications'
-      fullPath: '/shop/notifications'
-      preLoaderRoute: typeof ShopShopNotificationsRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/shop/cart': {
@@ -1310,25 +1142,179 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopShopCartRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/api/public/onyx/ingest': {
-      id: '/api/public/onyx/ingest'
-      path: '/api/public/onyx/ingest'
-      fullPath: '/api/public/onyx/ingest'
-      preLoaderRoute: typeof ApiPublicOnyxIngestRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_shop/shop/notifications': {
+      id: '/_shop/shop/notifications'
+      path: '/shop/notifications'
+      fullPath: '/shop/notifications'
+      preLoaderRoute: typeof ShopShopNotificationsRouteImport
+      parentRoute: typeof ShopRoute
     }
-    '/api/public/download/android': {
-      id: '/api/public/download/android'
-      path: '/api/public/download/android'
-      fullPath: '/api/public/download/android'
-      preLoaderRoute: typeof ApiPublicDownloadAndroidRouteImport
-      parentRoute: typeof rootRouteImport
+    '/_shop/shop/offers': {
+      id: '/_shop/shop/offers'
+      path: '/shop/offers'
+      fullPath: '/shop/offers'
+      preLoaderRoute: typeof ShopShopOffersRouteImport
+      parentRoute: typeof ShopRoute
     }
-    '/_shop/shop/product/$id': {
-      id: '/_shop/shop/product/$id'
-      path: '/shop/product/$id'
-      fullPath: '/shop/product/$id'
-      preLoaderRoute: typeof ShopShopProductIdRouteImport
+    '/_shop/shop/orders': {
+      id: '/_shop/shop/orders'
+      path: '/shop/orders'
+      fullPath: '/shop/orders'
+      preLoaderRoute: typeof ShopShopOrdersRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/shop/profile': {
+      id: '/_shop/shop/profile'
+      path: '/shop/profile'
+      fullPath: '/shop/profile'
+      preLoaderRoute: typeof ShopShopProfileRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/_shop/shop/search': {
+      id: '/_shop/shop/search'
+      path: '/shop/search'
+      fullPath: '/shop/search'
+      preLoaderRoute: typeof ShopShopSearchRouteImport
+      parentRoute: typeof ShopRoute
+    }
+    '/admin/ai/': {
+      id: '/admin/ai/'
+      path: '/'
+      fullPath: '/admin/ai/'
+      preLoaderRoute: typeof AdminAiIndexRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/alerts': {
+      id: '/admin/ai/alerts'
+      path: '/alerts'
+      fullPath: '/admin/ai/alerts'
+      preLoaderRoute: typeof AdminAiAlertsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/assistant': {
+      id: '/admin/ai/assistant'
+      path: '/assistant'
+      fullPath: '/admin/ai/assistant'
+      preLoaderRoute: typeof AdminAiAssistantRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/audit': {
+      id: '/admin/ai/audit'
+      path: '/audit'
+      fullPath: '/admin/ai/audit'
+      preLoaderRoute: typeof AdminAiAuditRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/executive': {
+      id: '/admin/ai/executive'
+      path: '/executive'
+      fullPath: '/admin/ai/executive'
+      preLoaderRoute: typeof AdminAiExecutiveRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/governance': {
+      id: '/admin/ai/governance'
+      path: '/governance'
+      fullPath: '/admin/ai/governance'
+      preLoaderRoute: typeof AdminAiGovernanceRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/insights': {
+      id: '/admin/ai/insights'
+      path: '/insights'
+      fullPath: '/admin/ai/insights'
+      preLoaderRoute: typeof AdminAiInsightsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/models': {
+      id: '/admin/ai/models'
+      path: '/models'
+      fullPath: '/admin/ai/models'
+      preLoaderRoute: typeof AdminAiModelsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/prompts': {
+      id: '/admin/ai/prompts'
+      path: '/prompts'
+      fullPath: '/admin/ai/prompts'
+      preLoaderRoute: typeof AdminAiPromptsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/reports': {
+      id: '/admin/ai/reports'
+      path: '/reports'
+      fullPath: '/admin/ai/reports'
+      preLoaderRoute: typeof AdminAiReportsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/settings': {
+      id: '/admin/ai/settings'
+      path: '/settings'
+      fullPath: '/admin/ai/settings'
+      preLoaderRoute: typeof AdminAiSettingsRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/stock-sync': {
+      id: '/admin/ai/stock-sync'
+      path: '/stock-sync'
+      fullPath: '/admin/ai/stock-sync'
+      preLoaderRoute: typeof AdminAiStockSyncRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/sync': {
+      id: '/admin/ai/sync'
+      path: '/sync'
+      fullPath: '/admin/ai/sync'
+      preLoaderRoute: typeof AdminAiSyncRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/ai/tasks': {
+      id: '/admin/ai/tasks'
+      path: '/tasks'
+      fullPath: '/admin/ai/tasks'
+      preLoaderRoute: typeof AdminAiTasksRouteImport
+      parentRoute: typeof AdminAiRoute
+    }
+    '/admin/dev-ai/': {
+      id: '/admin/dev-ai/'
+      path: '/'
+      fullPath: '/admin/dev-ai/'
+      preLoaderRoute: typeof AdminDevAiIndexRouteImport
+      parentRoute: typeof AdminDevAiRoute
+    }
+    '/admin/dev-ai/audit': {
+      id: '/admin/dev-ai/audit'
+      path: '/audit'
+      fullPath: '/admin/dev-ai/audit'
+      preLoaderRoute: typeof AdminDevAiAuditRouteImport
+      parentRoute: typeof AdminDevAiRoute
+    }
+    '/admin/dev-ai/patches': {
+      id: '/admin/dev-ai/patches'
+      path: '/patches'
+      fullPath: '/admin/dev-ai/patches'
+      preLoaderRoute: typeof AdminDevAiPatchesRouteImport
+      parentRoute: typeof AdminDevAiRoute
+    }
+    '/admin/dev-ai/settings': {
+      id: '/admin/dev-ai/settings'
+      path: '/settings'
+      fullPath: '/admin/dev-ai/settings'
+      preLoaderRoute: typeof AdminDevAiSettingsRouteImport
+      parentRoute: typeof AdminDevAiRoute
+    }
+    '/admin/order/$id': {
+      id: '/admin/order/$id'
+      path: '/order/$id'
+      fullPath: '/admin/order/$id'
+      preLoaderRoute: typeof AdminOrderIdRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/_shop/shop/category/$id': {
+      id: '/_shop/shop/category/$id'
+      path: '/shop/category/$id'
+      fullPath: '/shop/category/$id'
+      preLoaderRoute: typeof ShopShopCategoryIdRouteImport
       parentRoute: typeof ShopRoute
     }
     '/_shop/shop/order/$id': {
@@ -1338,12 +1324,26 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ShopShopOrderIdRouteImport
       parentRoute: typeof ShopRoute
     }
-    '/_shop/shop/category/$id': {
-      id: '/_shop/shop/category/$id'
-      path: '/shop/category/$id'
-      fullPath: '/shop/category/$id'
-      preLoaderRoute: typeof ShopShopCategoryIdRouteImport
+    '/_shop/shop/product/$id': {
+      id: '/_shop/shop/product/$id'
+      path: '/shop/product/$id'
+      fullPath: '/shop/product/$id'
+      preLoaderRoute: typeof ShopShopProductIdRouteImport
       parentRoute: typeof ShopRoute
+    }
+    '/api/public/download/android': {
+      id: '/api/public/download/android'
+      path: '/api/public/download/android'
+      fullPath: '/api/public/download/android'
+      preLoaderRoute: typeof ApiPublicDownloadAndroidRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/onyx/ingest': {
+      id: '/api/public/onyx/ingest'
+      path: '/api/public/onyx/ingest'
+      fullPath: '/api/public/onyx/ingest'
+      preLoaderRoute: typeof ApiPublicOnyxIngestRouteImport
+      parentRoute: typeof rootRouteImport
     }
   }
 }

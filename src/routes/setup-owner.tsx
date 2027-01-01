@@ -16,9 +16,13 @@ function SetupOwnerClosed() {
       <section className="max-w-md w-full rounded-2xl border bg-card p-6 text-center space-y-3">
         <h1 className="text-xl font-bold">تهيئة المالك مغلقة</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          تم إنشاء حساب المالك وإغلاق التهيئة لمرة واحدة. لا تُستخدم هذه الصفحة لإنشاء حسابات أو تغيير كلمات المرور.
+          تم إنشاء حساب المالك وإغلاق التهيئة لمرة واحدة. لا تُستخدم هذه الصفحة لإنشاء حسابات أو
+          تغيير كلمات المرور.
         </p>
-        <Link to="/auth" className="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-semibold text-primary-foreground">
+        <Link
+          to="/auth"
+          className="inline-flex h-11 items-center justify-center rounded-lg bg-primary px-5 font-semibold text-primary-foreground"
+        >
           الانتقال إلى تسجيل الدخول
         </Link>
       </section>

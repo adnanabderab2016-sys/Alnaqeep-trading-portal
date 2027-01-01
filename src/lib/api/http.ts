@@ -15,7 +15,11 @@ export const CORS_HEADERS: Record<string, string> = {
 
 const JSON_HEADERS = { "content-type": "application/json; charset=utf-8" };
 
-export function apiJson(status: number, body: unknown, extra: Record<string, string> = {}): Response {
+export function apiJson(
+  status: number,
+  body: unknown,
+  extra: Record<string, string> = {},
+): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { ...JSON_HEADERS, ...CORS_HEADERS, ...extra },
@@ -58,7 +62,9 @@ export interface ValidationIssue {
   message: string;
 }
 
-export type Validated<T> = { ok: true; value: T } | { ok: false; code: string; issues: ValidationIssue[] };
+export type Validated<T> =
+  | { ok: true; value: T }
+  | { ok: false; code: string; issues: ValidationIssue[] };
 
 /** تغليف موحّد لأي مُحقِّق (Zod أو دالة يدوية) بحيث يعيد نفس الشكل. */
 export function validate<T>(parse: () => T, code = "invalid_payload"): Validated<T> {
@@ -66,7 +72,10 @@ export function validate<T>(parse: () => T, code = "invalid_payload"): Validated
     return { ok: true, value: parse() };
   } catch (e: any) {
     const issues: ValidationIssue[] = Array.isArray(e?.issues)
-      ? e.issues.map((i: any) => ({ path: (i.path ?? []).join("."), message: String(i.message ?? "invalid") }))
+      ? e.issues.map((i: any) => ({
+          path: (i.path ?? []).join("."),
+          message: String(i.message ?? "invalid"),
+        }))
       : [{ path: "", message: String(e?.message ?? "invalid") }];
     return { ok: false, code, issues };
   }

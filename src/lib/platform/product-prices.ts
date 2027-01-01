@@ -22,9 +22,64 @@ export function hasExplicitSalePrice(row: Readonly<Record<string, unknown>>): bo
   return SALE_PRICE_FIELDS.some((field) => {
     const value = row[field];
     if (value === null || value === undefined || value === "") return false;
-    const price = Number(value);
-    return Number.isFinite(price) && price > 0;
+    const price = coerceValue(field, value);
+    return typeof price === "number" && Number.isFinite(price) && price > 0;
   });
+}
+
+export function hasOnlyZeroSalePrice(row: Readonly<Record<string, unknown>>): boolean {
+  const supplied = SALE_PRICE_FIELDS.map((field) => ({ field, value: row[field] })).filter(
+    ({ value }) =>
+      value !== null &&
+      value !== undefined &&
+      value !== "" &&
+      !(typeof value === "string" && value.trim() === ""),
+  );
+  if (supplied.length === 0) return false;
+  return supplied.every(({ field, value }) => coerceValue(field, value) === 0);
+}
+
+export type ZeroPriceImportCell = {
+  sku: string;
+  row: number;
+  field: string;
+  tier: Tier;
+  label: string;
+  raw: string;
+};
+
+export type ProductPriceImportPlan = {
+  inputs: ProductPriceInput[];
+  zeroPriceCells: ZeroPriceImportCell[];
+};
+
+export function findZeroPriceImportCells(
+  rows: readonly Record<string, unknown>[],
+): ZeroPriceImportCell[] {
+  const cells: ZeroPriceImportCell[] = [];
+  for (const [rowIndex, row] of rows.entries()) {
+    for (const source of PRICE_SOURCE_FIELDS) {
+      const raw = row[source.field];
+      if (
+        raw === null ||
+        raw === undefined ||
+        raw === "" ||
+        (typeof raw === "string" && raw.trim() === "")
+      ) {
+        continue;
+      }
+      if (coerceValue(source.field, raw) !== 0) continue;
+      cells.push({
+        sku: String(row.sku ?? "").trim() || "بدون رقم صنف",
+        row: rowIndex + 2,
+        field: source.field,
+        tier: source.tier,
+        label: source.label,
+        raw: String(raw).slice(0, 48),
+      });
+    }
+  }
+  return cells;
 }
 
 export type ExistingProductIdentity = { id: string; sku: string | null };
@@ -114,10 +169,11 @@ const PRICE_SOURCE_FIELDS: ReadonlyArray<{
  * "السعر" is mapped to the base tier (wholesale_wholesale); wholesale/retail
  * are derived later by the Pricing Engine, never copied from a single source value.
  */
-export function buildProductPriceInputs(
+export function buildProductPriceImportPlan(
   rows: readonly Record<string, unknown>[],
-): ProductPriceInput[] {
+): ProductPriceImportPlan {
   const inputs: ProductPriceInput[] = [];
+  const zeroPriceCells: ZeroPriceImportCell[] = [];
   const seenPrices = new Map<string, { price: number; row: number }>();
 
   for (const [rowIndex, row] of rows.entries()) {
@@ -149,13 +205,27 @@ export function buildProductPriceInputs(
         Number.isFinite(parsedPrice) && hasAtMostTwoDecimalPlaces
           ? Math.round((parsedPrice + Number.EPSILON) * 100) / 100
           : Number.NaN;
-      if (!Number.isFinite(price) || price <= 0) {
+      if (!Number.isFinite(price) || price < 0) {
         const rawPreview = String(raw)
           .replace(/[\r\n\t]+/g, " ")
           .slice(0, 48);
         throw new Error(
-          `قيمة ${source.label} «${rawPreview}» للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب أن تكون أكبر من صفر وبحد أقصى منزلتين عشريتين.`,
+          `قيمة ${source.label} «${rawPreview}» للصنف ${sku} في صف الملف ${sourceRow} غير صالحة؛ يجب ألا تكون سالبة وبحد أقصى منزلتين عشريتين.`,
         );
+      }
+
+      // الصفر في ملف الأسعار يعني أن هذا المستوى غير مسعّر، وليس سعراً للبيع.
+      // نستبعده دون كتابة صفر أو حذف سعر موجود، مع إظهاره للمستخدم في المعاينة والنتيجة.
+      if (price === 0) {
+        zeroPriceCells.push({
+          sku,
+          row: sourceRow,
+          field: source.field,
+          tier: source.tier,
+          label: source.label,
+          raw: String(raw).slice(0, 48),
+        });
+        continue;
       }
 
       const key = `${sku}::${source.tier}`;
@@ -173,7 +243,13 @@ export function buildProductPriceInputs(
     }
   }
 
-  return inputs;
+  return { inputs, zeroPriceCells };
+}
+
+export function buildProductPriceInputs(
+  rows: readonly Record<string, unknown>[],
+): ProductPriceInput[] {
+  return buildProductPriceImportPlan(rows).inputs;
 }
 
 /** Resolve each explicit SKU/tier price to the saved product id; never drop silently. */
@@ -209,7 +285,7 @@ export function assertImportJobFullyWritten(
   if (!complete) {
     const job = result.jobId ? ` (رقم المهمة: ${result.jobId})` : "";
     throw new Error(
-      `${context}: لم يكتمل حفظ الأسعار؛ كُتب ${result.written} من ${expectedWrites} صف، وفشل ${result.failed} صف.${job}`,
+      `${context}: لم يكتمل الحفظ؛ كُتب ${result.written} من ${expectedWrites} صف، وفشل ${result.failed} صف.${job}`,
     );
   }
 }

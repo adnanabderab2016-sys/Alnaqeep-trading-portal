@@ -25,7 +25,11 @@ function writeCookie(name: string, value: string) {
 
 function getOrCreateSecret(): string {
   let secret: string | null = null;
-  try { secret = localStorage.getItem(LS_KEY); } catch { /* storage blocked */ }
+  try {
+    secret = localStorage.getItem(LS_KEY);
+  } catch {
+    /* storage blocked */
+  }
   if (!secret) secret = readCookie(COOKIE_KEY);
   if (!secret) {
     secret =
@@ -33,7 +37,11 @@ function getOrCreateSecret(): string {
         ? crypto.randomUUID()
         : Math.random().toString(36).slice(2) + Date.now().toString(36);
   }
-  try { localStorage.setItem(LS_KEY, secret); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(LS_KEY, secret);
+  } catch {
+    /* ignore */
+  }
   writeCookie(COOKIE_KEY, secret);
   return secret;
 }
@@ -57,11 +65,16 @@ function fingerprint(): string {
 async function sha256Hex(input: string): Promise<string> {
   if (typeof crypto !== "undefined" && crypto.subtle) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(input));
-    return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    return Array.from(new Uint8Array(buf))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
   }
   // Deterministic fallback (non-secure contexts only)
   let h1 = 0x811c9dc5;
-  for (let i = 0; i < input.length; i++) { h1 ^= input.charCodeAt(i); h1 = Math.imul(h1, 0x01000193); }
+  for (let i = 0; i < input.length; i++) {
+    h1 ^= input.charCodeAt(i);
+    h1 = Math.imul(h1, 0x01000193);
+  }
   return (h1 >>> 0).toString(16).padStart(8, "0").repeat(8);
 }
 
@@ -78,17 +91,27 @@ export async function getDeviceId(): Promise<string> {
 export function getDeviceLabel(): string {
   if (typeof navigator === "undefined") return "غير معروف";
   const ua = navigator.userAgent;
-  const os =
-    /iPhone|iPad|iPod/i.test(ua) ? "iOS" :
-    /Android/i.test(ua) ? "Android" :
-    /Windows/i.test(ua) ? "Windows" :
-    /Mac OS/i.test(ua) ? "macOS" :
-    /Linux/i.test(ua) ? "Linux" : "نظام آخر";
-  const browser =
-    /Edg\//i.test(ua) ? "Edge" :
-    /OPR\//i.test(ua) ? "Opera" :
-    /Chrome\//i.test(ua) ? "Chrome" :
-    /Firefox\//i.test(ua) ? "Firefox" :
-    /Safari\//i.test(ua) ? "Safari" : "متصفح آخر";
+  const os = /iPhone|iPad|iPod/i.test(ua)
+    ? "iOS"
+    : /Android/i.test(ua)
+      ? "Android"
+      : /Windows/i.test(ua)
+        ? "Windows"
+        : /Mac OS/i.test(ua)
+          ? "macOS"
+          : /Linux/i.test(ua)
+            ? "Linux"
+            : "نظام آخر";
+  const browser = /Edg\//i.test(ua)
+    ? "Edge"
+    : /OPR\//i.test(ua)
+      ? "Opera"
+      : /Chrome\//i.test(ua)
+        ? "Chrome"
+        : /Firefox\//i.test(ua)
+          ? "Firefox"
+          : /Safari\//i.test(ua)
+            ? "Safari"
+            : "متصفح آخر";
   return `${os} · ${browser}`;
 }

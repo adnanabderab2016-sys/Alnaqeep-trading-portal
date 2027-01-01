@@ -36,24 +36,27 @@ export const getOwnerBootstrapStatus = createServerFn({ method: "GET" }).handler
 });
 
 export const createOwnerAdmin = createServerFn({ method: "POST" })
-  .inputValidator((input: { phone: string; password: string; full_name?: string; bootstrapCode: string }) => {
-    const phone = normalizePhone(String(input?.phone ?? ""));
-    const password = String(input?.password ?? "");
-    const bootstrapCode = String(input?.bootstrapCode ?? "").trim();
-    if (phone.length < 9) throw new BootstrapError(400, "phone_invalid");
-    return { phone, password, full_name: String(input?.full_name ?? "").trim(), bootstrapCode };
-  })
+  .inputValidator(
+    (input: { phone: string; password: string; full_name?: string; bootstrapCode: string }) => {
+      const phone = normalizePhone(String(input?.phone ?? ""));
+      const password = String(input?.password ?? "");
+      const bootstrapCode = String(input?.bootstrapCode ?? "").trim();
+      if (phone.length < 9) throw new BootstrapError(400, "phone_invalid");
+      return { phone, password, full_name: String(input?.full_name ?? "").trim(), bootstrapCode };
+    },
+  )
   .handler(async ({ data }) => {
     // لا نسمح باختيار هاتف آخر، ولا نعتمد على الواجهة لإثبات هوية المالك.
     if (data.phone !== OWNER_PHONE) throw new BootstrapError(403, "owner_phone_not_authorized");
-    if (!await verifyOwnerBootstrapCode(data.bootstrapCode)) {
+    if (!(await verifyOwnerBootstrapCode(data.bootstrapCode))) {
       throw new BootstrapError(403, "owner_bootstrap_code_invalid");
     }
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()) {
       throw new BootstrapError(503, "owner_service_not_configured");
     }
 
-    const { rejectWeakPassword, PASSWORD_RULE_MESSAGES } = await import("@/lib/security/temp-password");
+    const { rejectWeakPassword, PASSWORD_RULE_MESSAGES } =
+      await import("@/lib/security/temp-password");
     const reason = rejectWeakPassword(data.password, data.phone, data.full_name);
     if (reason) throw new BootstrapError(400, PASSWORD_RULE_MESSAGES[reason] ?? reason);
     if (data.password.length < 12) {
@@ -61,14 +64,19 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
     }
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: locked, error: statusErr } = await supabaseAdmin.rpc("owner_bootstrap_status" as any);
+    const { data: locked, error: statusErr } = await supabaseAdmin.rpc(
+      "owner_bootstrap_status" as any,
+    );
     if (statusErr) throw new BootstrapError(503, "owner_status_unavailable");
     if (locked === true) throw new BootstrapError(403, "owner_bootstrap_locked");
 
     // قفل ذري في قاعدة البيانات يمنع طلبين متزامنين من إنشاء مالكين.
-    const { data: claim, error: claimErr } = await supabaseAdmin.rpc("claim_owner_bootstrap" as any);
+    const { data: claim, error: claimErr } = await supabaseAdmin.rpc(
+      "claim_owner_bootstrap" as any,
+    );
     if (claimErr) throw new BootstrapError(500, "bootstrap_claim_failed");
-    if (claim === "already_completed") throw new BootstrapError(409, "owner_bootstrap_already_completed");
+    if (claim === "already_completed")
+      throw new BootstrapError(409, "owner_bootstrap_already_completed");
     if (claim === "admin_exists") throw new BootstrapError(409, "admin_already_exists");
     if (claim !== "granted") throw new BootstrapError(403, "owner_bootstrap_denied");
 

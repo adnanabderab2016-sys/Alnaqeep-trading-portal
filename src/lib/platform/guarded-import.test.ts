@@ -9,10 +9,19 @@ function preflight(decision: ReportAdvisorPreflight["decision"]): ReportAdvisorP
     decision,
     quality: {
       score: decision === "quarantine" ? 40 : 96,
-      status: decision === "quarantine" ? "blocked" : decision === "review_required" ? "review" : "safe",
-      issues: decision === "quarantine"
-        ? [{ severity: "critical", code: "NO_DATA_ROWS", count: 1, message: "الملف لا يحتوي سجلات بيانات قابلة للمعاينة" }]
-        : [],
+      status:
+        decision === "quarantine" ? "blocked" : decision === "review_required" ? "review" : "safe",
+      issues:
+        decision === "quarantine"
+          ? [
+              {
+                severity: "critical",
+                code: "NO_DATA_ROWS",
+                count: 1,
+                message: "الملف لا يحتوي سجلات بيانات قابلة للمعاينة",
+              },
+            ]
+          : [],
     },
     mapping: { mapped: 2, unknown: [], missingRequired: [] },
     source: {
@@ -28,7 +37,9 @@ function preflight(decision: ReportAdvisorPreflight["decision"]): ReportAdvisorP
 
 describe("assertReportAdvisorSafe", () => {
   it("يمنع التقرير المعزول قبل الوصول إلى أي مسار كتابة", () => {
-    expect(() => assertReportAdvisorSafe(preflight("quarantine"))).toThrow(/تم عزل التقرير تلقائيًا/);
+    expect(() => assertReportAdvisorSafe(preflight("quarantine"))).toThrow(
+      /تم عزل التقرير تلقائيًا/,
+    );
   });
 
   it("يسمح بحالة المراجعة البشرية دون تنفيذ كتابة", () => {

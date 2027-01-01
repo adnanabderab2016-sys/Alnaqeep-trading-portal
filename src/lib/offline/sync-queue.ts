@@ -159,7 +159,12 @@ export async function flushSyncQueue(): Promise<{ sent: number; failed: number }
       const handler = handlers.get(op.type);
       if (!handler) continue;
 
-      const running: SyncOp = { ...op, status: "sending", attempts: op.attempts + 1, updatedAt: Date.now() };
+      const running: SyncOp = {
+        ...op,
+        status: "sending",
+        attempts: op.attempts + 1,
+        updatedAt: Date.now(),
+      };
       queue = queue.map((o) => (o.id === op.id ? running : o));
       persist();
 
@@ -190,7 +195,9 @@ export async function flushSyncQueue(): Promise<{ sent: number; failed: number }
 /** إعادة محاولة فورية لعملية فاشلة. */
 export function retryOp(id: string) {
   load();
-  queue = queue.map((o) => (o.id === id ? { ...o, status: "pending" as const, updatedAt: 0, error: undefined } : o));
+  queue = queue.map((o) =>
+    o.id === id ? { ...o, status: "pending" as const, updatedAt: 0, error: undefined } : o,
+  );
   persist();
   void flushSyncQueue();
 }

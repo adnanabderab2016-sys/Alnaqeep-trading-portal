@@ -47,15 +47,42 @@ describe("semantic import template detection", () => {
     expect(isPriceOnlyTemplate(automatic!)).toBe(true);
   });
 
-  it("keeps stock workbooks out of the price-only template", () => {
+  it("routes mixed catalog, stock and generic-price workbooks through product import", () => {
+    const headers = ["رقم الصنف", "اسم الصنف", "الوحدة", "الكمية\nالمتوفرة", "السعر"];
+    const detected = detectTemplate(BUILTIN_TEMPLATES, headers);
+    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, headers);
+
+    expect(detected?.template.key).toBe("products.master");
+    expect(isStockBalanceTemplate(detected!.template)).toBe(false);
+    expect(automatic?.key).toBe("products.master.auto");
+    expect(isStockBalanceTemplate(automatic!)).toBe(false);
+
+    const mapping = mapHeaders(detected!.template, headers).map;
+    expect(mapping["رقم الصنف"]).toBe("sku");
+    expect(mapping["اسم الصنف"]).toBe("name");
+    expect(mapping["الوحدة"]).toBe("unit");
+    expect(mapping["الكمية\nالمتوفرة"]).toBe("stock");
+    expect(mapping["السعر"]).toBe("price_wholesale_wholesale");
+  });
+
+  it("keeps stock-only balance workbooks on the existing-products-only template", () => {
     const detected = detectTemplate(BUILTIN_TEMPLATES, [
       "رقم الصنف",
       "اسم الصنف",
       "الوحدة",
       "الرصيد",
-      "السعر",
     ]);
+    const automatic = buildAutoTemplate(BUILTIN_TEMPLATES, [
+      "رقم الصنف",
+      "اسم الصنف",
+      "الوحدة",
+      "الرصيد",
+    ]);
+
     expect(detected?.template.key).toBe("onyx.stock");
+    expect(isStockBalanceTemplate(detected!.template)).toBe(true);
+    expect(automatic?.key).toBe("onyx.stock.auto");
+    expect(isStockBalanceTemplate(automatic!)).toBe(true);
   });
 
   it("selects the stock template only when an explicit balance header exists", () => {

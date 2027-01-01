@@ -12,11 +12,13 @@ export interface TableFingerprint {
 }
 
 /** بصمة مستقرة لمجموعة سجلات (ترتيب مستقل عن ترتيب الاستعلام). */
-export function fingerprintRows(table: string, rows: Array<Record<string, unknown>>, keys?: string[]): TableFingerprint {
+export function fingerprintRows(
+  table: string,
+  rows: Array<Record<string, unknown>>,
+  keys?: string[],
+): TableFingerprint {
   const cols = keys ?? (rows[0] ? Object.keys(rows[0]).sort() : []);
-  const lines = rows
-    .map((r) => cols.map((c) => `${c}=${normalize(r[c])}`).join("|"))
-    .sort();
+  const lines = rows.map((r) => cols.map((c) => `${c}=${normalize(r[c])}`).join("|")).sort();
   return { table, rows: rows.length, checksum: hash(lines.join("\n")) };
 }
 

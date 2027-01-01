@@ -35,7 +35,10 @@ export function findFieldBelow(current: HTMLElement): HTMLElement | null {
     const dy = r.top - from.top;
     const dx = Math.abs(r.left + r.width / 2 - fromX);
     const score = dy + dx * 2;
-    if (score < bestScore) { bestScore = score; best = el; }
+    if (score < bestScore) {
+      bestScore = score;
+      best = el;
+    }
   }
   return best;
 }
@@ -45,7 +48,8 @@ export function installKeyboardNav(): () => void {
   if (typeof document === "undefined") return () => {};
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing)
+      return;
     const t = e.target as HTMLElement | null;
     if (!t) return;
     const tag = t.tagName;

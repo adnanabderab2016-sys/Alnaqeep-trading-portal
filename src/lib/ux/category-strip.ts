@@ -13,7 +13,10 @@ const STORAGE_DAY_KEY = "shop.lastCategoryDay";
 /** ترتيب بدء الدوران اليومي (الأسماء كما هي في قاعدة البيانات). */
 const ROTATION_SEED = ["السكر", "الدقيق"];
 
-export interface CategoryLike { id: string; name: string }
+export interface CategoryLike {
+  id: string;
+  name: string;
+}
 
 /** رقم اليوم بتوقيت اليمن (UTC+3) — يتغير عند منتصف الليل المحلي. */
 export function yemenDayNumber(now: Date = new Date()): number {
@@ -86,7 +89,8 @@ export function useCategoryStrip(categories: readonly CategoryLike[] | undefined
     el?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
   }, [activeCat, categories]);
 
-  const todayCat = categories?.length && ux.dailyCategoryRotation ? dailyCategoryId(categories) : null;
+  const todayCat =
+    categories?.length && ux.dailyCategoryRotation ? dailyCategoryId(categories) : null;
 
   return { activeCat, setActiveCat, stripRef, rtl: ux.categoryStripRtl, todayCat };
 }

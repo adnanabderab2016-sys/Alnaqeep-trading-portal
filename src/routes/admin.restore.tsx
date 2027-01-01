@@ -3,20 +3,47 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
-import { History, Plus, RotateCcw, Trash2, ShieldCheck, Database, Loader2, CheckCircle2, AlertTriangle } from "lucide-react";
-import { fingerprintRows, verifyRestore, type RestoreVerification } from "@/lib/perf/restore-verify";
+import {
+  History,
+  Plus,
+  RotateCcw,
+  Trash2,
+  ShieldCheck,
+  Database,
+  Loader2,
+  CheckCircle2,
+  AlertTriangle,
+} from "lucide-react";
+import {
+  fingerprintRows,
+  verifyRestore,
+  type RestoreVerification,
+} from "@/lib/perf/restore-verify";
 import { measure } from "@/lib/perf/budgets";
 
 /** الجداول المشمولة في نقطة الاستعادة — تُقارن بصمتها بعد الاستعادة. */
-const RESTORE_TABLES = ["products", "product_prices", "categories", "pricing_rules", "offer_items", "admin_settings"] as const;
+const RESTORE_TABLES = [
+  "products",
+  "product_prices",
+  "categories",
+  "pricing_rules",
+  "offer_items",
+  "admin_settings",
+] as const;
 
 export const Route = createFileRoute("/admin/restore")({
   head: () => ({
     meta: [
       { title: "استعادة النظام | بوابة النقيب" },
-      { name: "description", content: "إنشاء نقاط استعادة للنظام قبل أي تحديث كبير والرجوع إليها عند الحاجة." },
+      {
+        name: "description",
+        content: "إنشاء نقاط استعادة للنظام قبل أي تحديث كبير والرجوع إليها عند الحاجة.",
+      },
       { property: "og:title", content: "استعادة النظام | بوابة النقيب" },
-      { property: "og:description", content: "نقاط استعادة آمنة لبيانات الأصناف والأسعار والتصنيفات والإعدادات." },
+      {
+        property: "og:description",
+        content: "نقاط استعادة آمنة لبيانات الأصناف والأسعار والتصنيفات والإعدادات.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -69,7 +96,8 @@ function RestorePage() {
     },
     onSuccess: () => {
       toast.success("تم إنشاء نقطة الاستعادة");
-      setLabel(""); setNote("");
+      setLabel("");
+      setNote("");
       invalidate();
     },
     onError: (e: Error) => toast.error(e.message),
@@ -79,12 +107,16 @@ function RestorePage() {
     mutationFn: async (id: string) => {
       // البصمة المتوقعة تُقرأ من حمولة نقطة الاستعادة نفسها.
       const { data: point, error: pErr } = await supabase
-        .from("system_restore_points").select("payload").eq("id", id).maybeSingle();
+        .from("system_restore_points")
+        .select("payload")
+        .eq("id", id)
+        .maybeSingle();
       if (pErr) throw pErr;
       const payload = (point?.payload ?? {}) as Record<string, Array<Record<string, unknown>>>;
 
-      const { data, error } = await measure("api_write_p95", async () =>
-        await supabase.rpc("restore_system_point", { _id: id }),
+      const { data, error } = await measure(
+        "api_write_p95",
+        async () => await supabase.rpc("restore_system_point", { _id: id }),
       );
       if (error) throw error;
       const rows = (data?.[0] as { restored_rows: number } | undefined)?.restored_rows ?? 0;
@@ -98,9 +130,13 @@ function RestorePage() {
         const cols = Object.keys(snapRows[0]).sort();
         expected.push(fingerprintRows(table, snapRows, cols));
         const { data: live, error: lErr } = await supabase
-          .from(table as any).select(cols.join(",")).limit(10000);
+          .from(table as any)
+          .select(cols.join(","))
+          .limit(10000);
         if (lErr) throw lErr;
-        actual.push(fingerprintRows(table, (live ?? []) as unknown as Array<Record<string, unknown>>, cols));
+        actual.push(
+          fingerprintRows(table, (live ?? []) as unknown as Array<Record<string, unknown>>, cols),
+        );
       }
       return { rows, report: verifyRestore(expected, actual) };
     },
@@ -118,7 +154,10 @@ function RestorePage() {
       const { error } = await supabase.rpc("delete_restore_point", { _id: id });
       if (error) throw error;
     },
-    onSuccess: () => { toast.success("تم حذف نقطة الاستعادة"); invalidate(); },
+    onSuccess: () => {
+      toast.success("تم حذف نقطة الاستعادة");
+      invalidate();
+    },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -132,14 +171,21 @@ function RestorePage() {
         .limit(1)
         .maybeSingle();
       if (error) throw error;
-      return data as { id: number; backup_frequency_hours: number; backup_max_points: number } | null;
+      return data as {
+        id: number;
+        backup_frequency_hours: number;
+        backup_max_points: number;
+      } | null;
     },
   });
 
   const saveCfg = useMutation({
     mutationFn: async (patch: { backup_frequency_hours?: number; backup_max_points?: number }) => {
       if (!backupCfg?.id) throw new Error("تعذّر تحميل الإعدادات");
-      const { error } = await supabase.from("admin_settings_private").update(patch).eq("id", backupCfg.id);
+      const { error } = await supabase
+        .from("admin_settings_private")
+        .update(patch)
+        .eq("id", backupCfg.id);
       if (error) throw error;
     },
     onSuccess: () => {
@@ -161,10 +207,11 @@ function RestorePage() {
         invalidate();
       }
     })();
-    return () => { done = true; };
+    return () => {
+      done = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
 
   return (
     <div className="space-y-4" dir="rtl">
@@ -178,16 +225,23 @@ function RestorePage() {
       </header>
 
       {verification && (
-        <section className={`rounded-2xl border p-4 shadow-card space-y-2 ${verification.ok ? "border-emerald-500/40 bg-emerald-500/5" : "border-amber-500/50 bg-amber-500/5"}`}>
+        <section
+          className={`rounded-2xl border p-4 shadow-card space-y-2 ${verification.ok ? "border-emerald-500/40 bg-emerald-500/5" : "border-amber-500/50 bg-amber-500/5"}`}
+        >
           <h2 className="font-extrabold flex items-center gap-2 text-brand-900">
-            {verification.ok
-              ? <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-              : <AlertTriangle className="w-4 h-4 text-amber-600" />}
+            {verification.ok ? (
+              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-amber-600" />
+            )}
             تقرير التحقق بعد الاستعادة
           </h2>
           <div className="grid gap-1.5 text-xs">
             {verification.tables.map((t) => (
-              <div key={t.table} className="flex items-center justify-between rounded-lg bg-background/70 px-3 py-2">
+              <div
+                key={t.table}
+                className="flex items-center justify-between rounded-lg bg-background/70 px-3 py-2"
+              >
                 <span className="font-bold">{t.table}</span>
                 <span className={t.match ? "text-emerald-600" : "text-amber-600"}>
                   {t.actualRows} / {t.expectedRows} سجل — {t.match ? "مطابق ✓" : "غير مطابق"}
@@ -196,7 +250,9 @@ function RestorePage() {
             ))}
           </div>
           {verification.problems.map((p) => (
-            <p key={p} className="text-xs text-amber-700">{p}</p>
+            <p key={p} className="text-xs text-amber-700">
+              {p}
+            </p>
           ))}
         </section>
       )}
@@ -223,7 +279,11 @@ function RestorePage() {
             disabled={create.isPending}
             className="h-11 px-5 rounded-xl bg-hero-gradient text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2 disabled:opacity-60"
           >
-            {create.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+            {create.isPending ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <ShieldCheck className="w-4 h-4" />
+            )}
             إنشاء النقطة
           </button>
         </div>
@@ -260,17 +320,18 @@ function RestorePage() {
               className="w-full h-11 rounded-xl border border-border bg-background px-3 text-sm"
             >
               {[5, 10, 15, 20, 30].map((n) => (
-                <option key={n} value={n}>{n} نقطة</option>
+                <option key={n} value={n}>
+                  {n} نقطة
+                </option>
               ))}
             </select>
           </label>
         </div>
         <p className="text-xs text-muted-foreground">
-          عند تجاوز الحد الأقصى يُحذف الأقدم تلقائيًا (نظام FIFO)، وتُنشأ النسخة الآلية عند استحقاق موعدها.
+          عند تجاوز الحد الأقصى يُحذف الأقدم تلقائيًا (نظام FIFO)، وتُنشأ النسخة الآلية عند استحقاق
+          موعدها.
         </p>
       </section>
-
-
 
       <section className="rounded-2xl border border-border/60 bg-card overflow-hidden shadow-card">
         <div className="bg-hero-gradient text-primary-foreground px-4 py-3 font-extrabold text-sm">
@@ -279,7 +340,9 @@ function RestorePage() {
         {isLoading ? (
           <div className="p-6 text-center text-muted-foreground text-sm">جارٍ التحميل…</div>
         ) : !points?.length ? (
-          <div className="p-6 text-center text-muted-foreground text-sm">لا توجد نقاط استعادة بعد.</div>
+          <div className="p-6 text-center text-muted-foreground text-sm">
+            لا توجد نقاط استعادة بعد.
+          </div>
         ) : (
           <ul className="divide-y divide-border/60">
             {points.map((p) => (
@@ -287,7 +350,9 @@ function RestorePage() {
                 <div className="min-w-0 flex-1">
                   <div className="font-bold text-sm flex items-center gap-2">
                     {p.label}
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${p.kind === "auto" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}>
+                    <span
+                      className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${p.kind === "auto" ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary"}`}
+                    >
                       {p.kind === "auto" ? "تلقائية" : "يدوية"}
                     </span>
                     {p.restored_at && (
@@ -302,16 +367,27 @@ function RestorePage() {
                 </div>
                 <button
                   onClick={() => {
-                    if (confirm(`استعادة النظام إلى «${p.label}»؟ سيتم إنشاء نقطة أمان تلقائية قبل التنفيذ.`)) restore.mutate(p.id);
+                    if (
+                      confirm(
+                        `استعادة النظام إلى «${p.label}»؟ سيتم إنشاء نقطة أمان تلقائية قبل التنفيذ.`,
+                      )
+                    )
+                      restore.mutate(p.id);
                   }}
                   disabled={restore.isPending}
                   className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-xs font-bold flex items-center gap-1.5 disabled:opacity-60"
                 >
-                  {restore.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
+                  {restore.isPending ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <RotateCcw className="w-3.5 h-3.5" />
+                  )}
                   استعادة
                 </button>
                 <button
-                  onClick={() => { if (confirm("حذف نقطة الاستعادة نهائيًا؟")) remove.mutate(p.id); }}
+                  onClick={() => {
+                    if (confirm("حذف نقطة الاستعادة نهائيًا؟")) remove.mutate(p.id);
+                  }}
                   className="h-9 px-3 rounded-lg bg-destructive/10 text-destructive text-xs font-bold flex items-center gap-1.5"
                 >
                   <Trash2 className="w-3.5 h-3.5" /> حذف

@@ -14,9 +14,15 @@ export const Route = createFileRoute("/admin/ai/audit")({
   head: () => ({
     meta: [
       { title: "تدقيق الذكاء الاصطناعي | بوابة النقيب" },
-      { name: "description", content: "سجل مستقل لكل عمليات منصة الذكاء الاصطناعي داخل بوابة النقيب." },
+      {
+        name: "description",
+        content: "سجل مستقل لكل عمليات منصة الذكاء الاصطناعي داخل بوابة النقيب.",
+      },
       { property: "og:title", content: "تدقيق الذكاء الاصطناعي" },
-      { property: "og:description", content: "من نفّذ، وماذا نفّذ، ومتى — لكل عملية ذكاء اصطناعي." },
+      {
+        property: "og:description",
+        content: "من نفّذ، وماذا نفّذ، ومتى — لكل عملية ذكاء اصطناعي.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -29,8 +35,13 @@ export const Route = createFileRoute("/admin/ai/audit")({
 });
 
 interface Row extends Record<string, unknown> {
-  id: string; created_at: string; actor_name: string | null;
-  action: string; entity: string; entity_id: string | null; meta: unknown;
+  id: string;
+  created_at: string;
+  actor_name: string | null;
+  action: string;
+  entity: string;
+  entity_id: string | null;
+  meta: unknown;
 }
 
 function AiAudit() {
@@ -60,17 +71,42 @@ function AiAudit() {
   return (
     <div className="space-y-4" dir="rtl">
       <header className="flex items-center justify-between gap-2 flex-wrap">
-        <h1 className="text-lg font-extrabold flex items-center gap-2"><Shield className="w-5 h-5 text-primary" /> تدقيق الذكاء الاصطناعي</h1>
+        <h1 className="text-lg font-extrabold flex items-center gap-2">
+          <Shield className="w-5 h-5 text-primary" /> تدقيق الذكاء الاصطناعي
+        </h1>
         <div className="flex gap-2">
-          <button onClick={() => void q.refetch()} className="h-10 px-3 rounded-lg border font-bold text-sm flex items-center gap-1"><RefreshCw className="w-4 h-4" /> تحديث</button>
-          <ExportMenu rows={rows} columns={columns} permission="reports.export"
-            meta={{ reportId: "ai.audit", title: "تدقيق الذكاء الاصطناعي", source: "audit_logs", sensitive: true, actor: "مستخدم النظام" }} />
+          <button
+            onClick={() => void q.refetch()}
+            className="h-10 px-3 rounded-lg border font-bold text-sm flex items-center gap-1"
+          >
+            <RefreshCw className="w-4 h-4" /> تحديث
+          </button>
+          <ExportMenu
+            rows={rows}
+            columns={columns}
+            permission="reports.export"
+            meta={{
+              reportId: "ai.audit",
+              title: "تدقيق الذكاء الاصطناعي",
+              source: "audit_logs",
+              sensitive: true,
+              actor: "مستخدم النظام",
+            }}
+          />
         </div>
       </header>
 
       <div className="rounded-2xl border bg-card overflow-auto">
         <table className="w-full text-[12px]">
-          <thead className="bg-muted"><tr>{columns.map((c) => <th key={c.key} className="p-2 text-right font-bold">{c.header}</th>)}</tr></thead>
+          <thead className="bg-muted">
+            <tr>
+              {columns.map((c) => (
+                <th key={c.key} className="p-2 text-right font-bold">
+                  {c.header}
+                </th>
+              ))}
+            </tr>
+          </thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} className="border-t">
@@ -81,7 +117,13 @@ function AiAudit() {
                 <td className="p-2 max-w-40 truncate">{r.entity_id ?? "—"}</td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={columns.length} className="p-6 text-center text-muted-foreground">لا توجد عمليات مسجّلة</td></tr>}
+            {!rows.length && (
+              <tr>
+                <td colSpan={columns.length} className="p-6 text-center text-muted-foreground">
+                  لا توجد عمليات مسجّلة
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
