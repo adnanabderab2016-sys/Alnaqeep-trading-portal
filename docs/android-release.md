@@ -1,4 +1,4 @@
-# بناء نسخة إنتاج آمنة لتطبيق «بوابة العامري الذكية» (Android)
+# بناء نسخة إنتاج آمنة لتطبيق «بوابة النقيب الذكية» (Android)
 
 الهدف: ملف تثبيت لا يُحظر من Google Play Protect، بدون أي تحايل على الحماية.
 
@@ -18,14 +18,14 @@
 ## 2. مفتاح التوقيع (مرة واحدة فقط)
 
 ```bash
-keytool -genkeypair -v -keystore alamri-release.jks \
-  -alias alamri -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore alnaqeep-release.jks \
+  -alias alnaqeep -keyalg RSA -keysize 4096 -validity 10000
 cp android/keystore.properties.example android/keystore.properties  # ثم املأ القيم
 ```
 
-- احتفظ بنسخة احتياطية آمنة من `alamri-release.jks` — فقدانه يمنع تحديث التطبيق مستقبلًا.
+- احتفظ بنسخة احتياطية آمنة من `alnaqeep-release.jks` — فقدانه يمنع تحديث التطبيق مستقبلًا.
 - الملفان `keystore.properties` و `*.jks` مستثنيان من git.
-- اسم الحزمة ثابت: `com.alamri.portal` — لا يُغيَّر أبدًا حتى تُعامل الإصدارات الجديدة كتحديث.
+- اسم الحزمة ثابت: `com.alnaqeep.portal` — لا يُغيَّر أبدًا حتى تُعامل الإصدارات الجديدة كتحديث.
 
 ## 3. البناء
 

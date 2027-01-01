@@ -19,32 +19,47 @@ function NotifsPage() {
   const { data: notifs } = useQuery({
     queryKey: ["my-notifs"],
     queryFn: async () =>
-      (await supabase
-        .from("notifications")
-        .select("*")
-        .is("order_id", null)
-        .order("created_at", { ascending: false })
-        .limit(100)).data ?? [],
+      (
+        await supabase
+          .from("notifications")
+          .select("*")
+          .is("order_id", null)
+          .order("created_at", { ascending: false })
+          .limit(100)
+      ).data ?? [],
   });
 
-
   // Realtime: new notifications arrive instantly
-  useRealtime(user ? `notifs-${user.id}` : null, [{ table: "notifications" }], () => {
-    qc.invalidateQueries({ queryKey: ["my-notifs"] });
-    qc.invalidateQueries({ queryKey: ["notif-count"] });
-  }, [user?.id, qc]);
+  useRealtime(
+    user ? `notifs-${user.id}` : null,
+    [{ table: "notifications" }],
+    () => {
+      qc.invalidateQueries({ queryKey: ["my-notifs"] });
+      qc.invalidateQueries({ queryKey: ["notif-count"] });
+    },
+    [user?.id, qc],
+  );
 
   const markOne = async (id: string) => {
-    await supabase.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", id).is("read_at", null);
+    await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("id", id)
+      .is("read_at", null);
     qc.invalidateQueries({ queryKey: ["my-notifs"] });
     qc.invalidateQueries({ queryKey: ["notif-count"] });
   };
 
   const markAll = async () => {
     if (!user || !notifs) return;
-    const ids = notifs.filter((n: any) => !n.read_at && (n.audience !== "user" || n.user_id === user.id)).map((n: any) => n.id);
+    const ids = notifs
+      .filter((n: any) => !n.read_at && (n.audience !== "user" || n.user_id === user.id))
+      .map((n: any) => n.id);
     if (!ids.length) return;
-    await supabase.from("notifications").update({ read_at: new Date().toISOString() }).in("id", ids);
+    await supabase
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .in("id", ids);
     qc.invalidateQueries({ queryKey: ["my-notifs"] });
     qc.invalidateQueries({ queryKey: ["notif-count"] });
     toast.success("تم تعليم الكل كمقروء");
@@ -56,7 +71,10 @@ function NotifsPage() {
         <h2 className="text-xl font-bold flex items-center gap-2">
           <Bell className="w-5 h-5 text-primary" /> الإشعارات
         </h2>
-        <button onClick={markAll} className="text-xs text-primary font-semibold flex items-center gap-1 hover:underline">
+        <button
+          onClick={markAll}
+          className="text-xs text-primary font-semibold flex items-center gap-1 hover:underline"
+        >
           <CheckCircle2 className="w-4 h-4" /> تعليم الكل كمقروء
         </button>
       </div>
@@ -74,7 +92,9 @@ function NotifsPage() {
                 {n.read_at && <CheckCheck className="w-4 h-4 text-primary shrink-0" />}
               </div>
               {n.body && <div className="text-sm text-muted-foreground mt-1">{n.body}</div>}
-              <div className="text-xs text-muted-foreground mt-1">{new Date(n.created_at).toLocaleString("ar")}</div>
+              <div className="text-xs text-muted-foreground mt-1">
+                {new Date(n.created_at).toLocaleString("ar")}
+              </div>
             </div>
           );
           return n.order_id ? (

@@ -8,9 +8,13 @@ import { ProductCard, type ProductRow } from "@/routes/_shop.shop.index";
 export const Route = createFileRoute("/_shop/shop/offers")({
   head: () => ({
     meta: [
-      { title: "العروض والأصناف المميزة | بوابة العامري" },
-      { name: "description", content: "أحدث العروض والأصناف المميزة المختارة من إدارة بوابة العامري لتجارة المواد الغذائية." },
-      { property: "og:title", content: "العروض والأصناف المميزة | بوابة العامري" },
+      { title: "العروض والأصناف المميزة | بوابة النقيب" },
+      {
+        name: "description",
+        content:
+          "أحدث العروض والأصناف المميزة المختارة من إدارة بوابة النقيب لتجارة المواد الغذائية.",
+      },
+      { property: "og:title", content: "العروض والأصناف المميزة | بوابة النقيب" },
       { property: "og:description", content: "تصفّح الأصناف المميزة وأضفها لطلبك مباشرة." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -28,7 +32,9 @@ function OffersPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("products")
-        .select("id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+        .select(
+          "id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+        )
         .eq("is_active", true)
         .eq("is_featured", true)
         .is("deleted_at", null)
@@ -52,14 +58,18 @@ function OffersPage() {
         </div>
       </section>
 
-      {isLoading && <p className="text-center text-muted-foreground py-8 text-sm">جارٍ التحميل...</p>}
+      {isLoading && (
+        <p className="text-center text-muted-foreground py-8 text-sm">جارٍ التحميل...</p>
+      )}
 
       {!isLoading && (products?.length ?? 0) === 0 && (
         <p className="text-center text-muted-foreground py-10 text-sm">لا توجد عروض حالياً</p>
       )}
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
-        {(products ?? []).map((p) => <ProductCard key={p.id} p={p} />)}
+        {(products ?? []).map((p) => (
+          <ProductCard key={p.id} p={p} />
+        ))}
       </div>
     </div>
   );

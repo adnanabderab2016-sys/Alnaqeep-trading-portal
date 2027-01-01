@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | `id` | integer | `1` |
 | `whatsapp_number` | text | `''::text` |
-| `store_name` | text | `'محلات العامري'::text` |
+| `store_name` | text | `'محلات النقيب'::text` |
 | `currency_code` | text | `'SAR'::text` |
 | `currency_symbol` | text | `'ر.س'::text` |
 | `currency_decimals` | integer | `2` |

@@ -5,15 +5,37 @@
  * `@/lib/platform`. مهمتها العرض والتحكم فقط.
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { MappingReview } from "@/components/import/MappingReview";
 import { ImportPreviewTable } from "@/components/import/ImportPreviewTable";
+import { ProductCategoryPreview } from "@/components/import/ProductCategoryPreview";
+import {
+  validateProductCategoryPlan,
+  type ProductCategoryPlan,
+} from "@/lib/platform/product-category-inference";
 import { rememberMappings } from "@/lib/platform/mapping-memory";
 import {
-  Database, Upload, FileSpreadsheet, ShieldCheck, Layers, Gauge, Play, CheckCircle2,
-  AlertTriangle, RefreshCw, Download, Copy, Archive, Ban,
+  findZeroPriceImportCells,
+  hasExplicitSalePrice,
+  hasOnlyZeroSalePrice,
+} from "@/lib/platform/product-prices";
+import {
+  Database,
+  Upload,
+  FileSpreadsheet,
+  ShieldCheck,
+  Layers,
+  Gauge,
+  Play,
+  CheckCircle2,
+  AlertTriangle,
+  RefreshCw,
+  Download,
+  Copy,
+  Archive,
+  Ban,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { PermissionGuard } from "@/components/admin/PermissionGuard";
@@ -21,21 +43,39 @@ import { usePermissions } from "@/hooks/use-permissions";
 import { uploadFileResumable } from "@/lib/platform/resumable-upload";
 import { DQS_LABELS } from "@/lib/platform/dqs";
 import type { DuplicateAction } from "@/lib/platform/import-gate.functions";
-import { useSystemConfig, DUPLICATE_POLICY_LABELS, duplicatePolicyFor, type DuplicatePolicy } from "@/lib/config/system-config";
 import {
-  parseImportFile, validateImport, applyImport, loadTemplates, buildMappingPlan, learnedFor,
+  useSystemConfig,
+  DUPLICATE_POLICY_LABELS,
+  duplicatePolicyFor,
+  type DuplicatePolicy,
+} from "@/lib/config/system-config";
+import {
+  parseImportFile,
+  validateImport,
+  applyImport,
+  canProceedWithImport,
+  isPriceOnlyTemplate,
+  isStockBalanceTemplate,
+  loadTemplates,
+  buildMappingPlan,
+  learnedFor,
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
   type ImportPreview,
   type MappingPlan,
-  templatesRepo, TEMPLATE_STATUS_LABELS, BUILTIN_TEMPLATES,
-  type ParsedFile, type SandboxResult, type TemplateDef,
+  templatesRepo,
+  TEMPLATE_STATUS_LABELS,
+  BUILTIN_TEMPLATES,
+  type ParsedFile,
+  type SandboxResult,
+  type TemplateDef,
 } from "@/lib/platform";
 
 import { runUnifiedExport } from "@/lib/platform/export.service";
 import { formatInt, formatDateTime } from "@/lib/format";
-import { userMessage } from "@/lib/errors/app-error";
+import { normalizeError, userMessage } from "@/lib/errors/app-error";
+import { logError } from "@/lib/error-logger";
 import { useDirtyGuard } from "@/lib/ux/exit-guard";
 import { JobProgressBar } from "@/components/import/JobProgressBar";
 import { createImportControl, type ImportPhase, type ImportProgress } from "@/lib/import-upsert";
@@ -43,10 +83,17 @@ import { createImportControl, type ImportPhase, type ImportProgress } from "@/li
 export const Route = createFileRoute("/admin/data-center")({
   head: () => ({
     meta: [
-      { title: "مستشار التقارير والبيانات | بوابة العامري" },
-      { name: "description", content: "مركز موحّد لاستيراد وتصدير بيانات بوابة العامري مع القوالب وسياسات التكرار وتقارير الجودة." },
+      { title: "مستشار التقارير والبيانات | بوابة النقيب" },
+      {
+        name: "description",
+        content:
+          "مركز موحّد لاستيراد وتصدير بيانات بوابة النقيب مع القوالب وسياسات التكرار وتقارير الجودة.",
+      },
       { property: "og:title", content: "مستشار التقارير والبيانات" },
-      { property: "og:description", content: "استيراد وتصدير موحّد مع قوالب مُصدَّرة وتحقق آمن وتقارير جودة." },
+      {
+        property: "og:description",
+        content: "استيراد وتصدير موحّد مع قوالب مُصدَّرة وتحقق آمن وتقارير جودة.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -87,7 +134,9 @@ function DataCenter() {
             key={id}
             onClick={() => setTab(id)}
             className={`shrink-0 h-11 px-4 font-bold text-sm border-b-2 -mb-px flex items-center gap-1.5 transition ${
-              tab === id ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground"
+              tab === id
+                ? "border-primary text-primary"
+                : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
             <Icon className="w-4 h-4" /> {label}
@@ -128,6 +177,10 @@ function ImportTab() {
   const [dupAction, setDupAction] = useState<DuplicateAction>("new_version");
   const [humanApproved, setHumanApproved] = useState(false);
   const [upload, setUpload] = useState<string>("");
+  const [categoryPlan, setCategoryPlan] = useState<ProductCategoryPlan | null>(null);
+  const onCategoryPlanChange = useCallback((plan: ProductCategoryPlan | null) => {
+    setCategoryPlan(plan);
+  }, []);
 
   const { data: templates = [] } = useQuery({
     queryKey: ["platform", "templates", "effective"],
@@ -135,14 +188,37 @@ function ImportTab() {
     staleTime: 60_000,
   });
 
-  useDirtyGuard("data-center-import", !!sandbox && !busy, "ملف استيراد تم التحقق منه ولم يُطبَّق بعد");
+  useDirtyGuard(
+    "data-center-import",
+    !!sandbox && !busy,
+    "ملف استيراد تم التحقق منه ولم يُطبَّق بعد",
+  );
+  const categoryPlanReady =
+    sandbox?.template.targetTable !== "products" ||
+    isStockBalanceTemplate(sandbox.template) ||
+    isPriceOnlyTemplate(sandbox.template) ||
+    (!!categoryPlan && validateProductCategoryPlan(categoryPlan, sandbox.rows).length === 0);
 
   const reset = () => {
-    setFile(null); setParsed(null); setSandbox(null); setPreview(null); setPlan(null); setMapping({}); setProgress(null); setPaused(false); setFailedOffsets([]); setPhase("read");
+    setFile(null);
+    setParsed(null);
+    setSandbox(null);
+    setPreview(null);
+    setPlan(null);
+    setMapping({});
+    setCategoryPlan(null);
+    setProgress(null);
+    setPaused(false);
+    setFailedOffsets([]);
+    setPhase("read");
+    setHumanApproved(false);
+    setTemplateKey("");
     if (fileRef.current) fileRef.current.value = "";
   };
 
   const onPick = async (f: File) => {
+    setHumanApproved(false);
+    setTemplateKey("");
     setBusy(true);
     setPhase("read");
     try {
@@ -162,32 +238,49 @@ function ImportTab() {
       } catch (e) {
         setUpload("تعذّر الرفع القابل للاستئناف — سيُعالج الملف محليًا.");
       }
-      setFile(f); setParsed(p); setSandbox(null); setPreview(null); setPlan(null); setMapping({});
-      const t = (templateKey ? templates.find((x) => x.key === templateKey) : undefined)
-        ?? detectTemplate(templates, p.headers)?.template
-        ?? buildAutoTemplate(templates, p.headers) ?? undefined;
+      setFile(f);
+      setParsed(p);
+      setSandbox(null);
+      setPreview(null);
+      setPlan(null);
+      setMapping({});
+      setCategoryPlan(null);
+      const t =
+        detectTemplate(templates, p.headers)?.template ??
+        buildAutoTemplate(templates, p.headers) ??
+        undefined;
       if (t) {
         setPhase("map");
         const lm = await learnedFor(t.targetTable);
         setLearned(lm);
         const mp = buildMappingPlan(t, p.headers, lm);
-        setPlan(mp); setMapping(mp.map); setTemplateKey(t.key);
+        setPlan(mp);
+        setMapping(mp.map);
+        setTemplateKey(t.key);
       }
       p.notes.forEach((n) => toast.warning(n));
-      toast.success(`تم قراءة ${formatInt(p.rows.length)} صف (${p.kind.toUpperCase()}) من ${p.sheet}`);
+      toast.success(
+        `تم قراءة ${formatInt(p.rows.length)} صف (${p.kind.toUpperCase()}) من ${p.sheet}`,
+      );
     } catch (e) {
       toast.error(userMessage(e));
       reset();
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const validate = async () => {
     if (!parsed) return;
+    setHumanApproved(false);
     setBusy(true);
     setPhase("validate");
+    setCategoryPlan(null);
     try {
       const res = validateImport({
-        parsed, templates, config,
+        parsed,
+        templates,
+        config,
         templateKey: templateKey || undefined,
         policyOverride: (policy || undefined) as DuplicatePolicy | undefined,
         mapping: plan ? mapping : undefined,
@@ -204,11 +297,28 @@ function ImportTab() {
       );
     } catch (e) {
       toast.error(userMessage(e));
-    } finally { setBusy(false); }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const apply = async (dryRun: boolean, retryOffsets?: number[]) => {
     if (!sandbox || !parsed) return;
+    if (
+      sandbox.template.targetTable === "products" &&
+      !isStockBalanceTemplate(sandbox.template) &&
+      !isPriceOnlyTemplate(sandbox.template)
+    ) {
+      if (!categoryPlan) {
+        toast.error("انتظر اكتمال معاينة التصنيف التلقائي قبل الاعتماد.");
+        return;
+      }
+      const categoryErrors = validateProductCategoryPlan(categoryPlan, sandbox.rows);
+      if (categoryErrors.length) {
+        toast.error(categoryErrors[0]!);
+        return;
+      }
+    }
     setBusy(true);
     setPhase("write");
     setPaused(false);
@@ -219,25 +329,53 @@ function ImportTab() {
     try {
       const { data: u } = await supabase.auth.getUser();
       const res = await applyImport({
-        sandbox, parsed, config, file, dryRun,
+        sandbox,
+        parsed,
+        config,
+        file,
+        dryRun,
+        productCategoryPlan:
+          sandbox.template.targetTable === "products" &&
+          !isStockBalanceTemplate(sandbox.template) &&
+          !isPriceOnlyTemplate(sandbox.template)
+            ? (categoryPlan ?? undefined)
+            : undefined,
         duplicateAction: dupAction,
         humanApproved,
         userId: u.user?.id ?? null,
         control: handle.control,
         signal: abort.signal,
         retryOffsets,
-        onProgress: (p) => { setProgress(p); setPaused(!!p.paused); },
+        onProgress: (p) => {
+          setProgress(p);
+          setPaused(!!p.paused);
+        },
       });
       setFailedOffsets(res.failedChunkOffsets ?? []);
       if (res.skipped) {
         toast.warning("ملف مكرر — تم تجاهله حسب الإجراء المحدد.");
-        setBusy(false); setProgress(null);
+        setBusy(false);
+        setProgress(null);
         return;
       }
+      const stagedNotice = res.stagedProducts
+        ? ` — ${formatInt(res.stagedProducts)} صنف جديد سيبقى مسودة مخفية حتى استكمال المخزون وأسعار الفئات الثلاث`
+        : "";
+      const pricingNotice =
+        !dryRun && res.pricingRowsWritten
+          ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
+          : "";
+      const skippedPriceNotice = res.pricingRowsSkipped
+        ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
+        : "";
+      const publishedNotice =
+        !dryRun && res.publishedProducts
+          ? ` — نُشر ${formatInt(res.publishedProducts)} صنف بعد التحقق من الأسعار والمخزون المحفوظين`
+          : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}`,
+          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
@@ -246,7 +384,28 @@ function ImportTab() {
         reset();
       }
     } catch (e) {
-      toast.error(userMessage(e));
+      const failure = normalizeError(e, {
+        module: "admin.data-center.apply",
+        context: {
+          targetTable: sandbox.template.targetTable,
+          rowCount: sandbox.rows.length,
+        },
+      });
+      await logError({
+        level: "error",
+        source: "admin.data-center.apply",
+        message: failure.technical ?? failure.message,
+        meta: {
+          supportReferenceId: failure.request_id,
+          errorCode: failure.code,
+          errorKind: failure.context?.errorKind,
+          targetTable: sandbox.template.targetTable,
+          rowCount: sandbox.rows.length,
+        },
+      });
+      toast.error(failure.message);
+      setProgress(null);
+      setPhase("read");
     } finally {
       setBusy(false);
       setPaused(false);
@@ -265,23 +424,44 @@ function ImportTab() {
     });
   };
 
-  const effective = templateKey
-    ? templates.find((t) => t.key === templateKey)
-    : undefined;
+  const effective = templateKey ? templates.find((t) => t.key === templateKey) : undefined;
+  const stockPreviewBlocked =
+    !!sandbox &&
+    isStockBalanceTemplate(sandbox.template) &&
+    (!preview || !preview.comparisonAvailable || preview.inserts > 0);
+  const zeroPriceCells = useMemo(
+    () =>
+      sandbox?.template.targetTable === "products" ? findZeroPriceImportCells(sandbox.rows) : [],
+    [sandbox],
+  );
+  const pricePreviewBlocked =
+    !!sandbox &&
+    isPriceOnlyTemplate(sandbox.template) &&
+    (!preview ||
+      !preview.comparisonAvailable ||
+      preview.inserts > 0 ||
+      sandbox.rejected.length > 0 ||
+      !sandbox.rows.some(hasExplicitSalePrice) ||
+      sandbox.rows.some((row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row)));
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
       <section className="lg:col-span-1 space-y-3">
         <Card title="1) الملف" icon={<Upload className="w-4 h-4" />}>
           <input
-            ref={fileRef} type="file"
+            ref={fileRef}
+            type="file"
             accept={config.import.security.allowedExtensions.map((e) => "." + e).join(",")}
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onPick(f); }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onPick(f);
+            }}
             className="w-full text-sm file:ml-3 file:h-9 file:px-3 file:rounded-lg file:border-0 file:bg-primary file:text-primary-foreground file:font-bold"
           />
           <p className="text-[11px] text-muted-foreground mt-2">
-            المسموح: {config.import.security.allowedExtensions.join("، ")} — حتى {config.import.security.maxFileSizeMb}MB.
-            يُفحص الملف أمنيًا (الامتداد، النوع، الحجم، المسار، حقن الصيغ) قبل أي قراءة منطقية.
+            المسموح: {config.import.security.allowedExtensions.join("، ")} — حتى{" "}
+            {config.import.security.maxFileSizeMb}MB. يُفحص الملف أمنيًا (الامتداد، النوع، الحجم،
+            المسار، حقن الصيغ) قبل أي قراءة منطقية.
           </p>
           {parsed && (
             <div className="mt-3 text-sm space-y-1">
@@ -298,33 +478,81 @@ function ImportTab() {
         <Card title="2) القالب والسياسة" icon={<Layers className="w-4 h-4" />}>
           <label className="text-xs font-bold">القالب</label>
           <select
-            value={templateKey} onChange={(e) => { setTemplateKey(e.target.value); setSandbox(null); }}
+            value={templateKey}
+            onChange={(e) => {
+              const nextKey = e.target.value;
+              setTemplateKey(nextKey);
+              setSandbox(null);
+              setPreview(null);
+              setCategoryPlan(null);
+              setHumanApproved(false);
+              if (!parsed) return;
+
+              const nextTemplate = nextKey
+                ? templates.find((candidate) => candidate.key === nextKey)
+                : (detectTemplate(templates, parsed.headers, learned)?.template ??
+                  buildAutoTemplate(templates, parsed.headers, learned) ??
+                  undefined);
+
+              if (!nextTemplate) {
+                setPlan(null);
+                setMapping({});
+                return;
+              }
+
+              const nextPlan = buildMappingPlan(nextTemplate, parsed.headers, learned);
+              setPlan(nextPlan);
+              setMapping(nextPlan.map);
+            }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">كشف تلقائي حسب الأعمدة</option>
-            {templates.filter((t) => t.kind === "import").map((t) => (
-              <option key={t.key} value={t.key}>
-                {t.name}
-              </option>
-            ))}
+            {templates
+              .filter((t) => t.kind === "import")
+              .map((t) => (
+                <option key={t.key} value={t.key}>
+                  {t.name}
+                </option>
+              ))}
           </select>
 
           <label className="text-xs font-bold mt-3 block">سياسة التكرار</label>
           <select
-            value={policy} onChange={(e) => { setPolicy(e.target.value as DuplicatePolicy); setSandbox(null); }}
+            value={policy}
+            onChange={(e) => {
+              setPolicy(e.target.value as DuplicatePolicy);
+              setSandbox(null);
+              setPreview(null);
+              setCategoryPlan(null);
+              setHumanApproved(false);
+            }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="">
-              افتراضي الوحدة ({DUPLICATE_POLICY_LABELS[effective ? duplicatePolicyFor(config, effective.targetTable) : config.import.defaultDuplicatePolicy]})
+              افتراضي الوحدة (
+              {
+                DUPLICATE_POLICY_LABELS[
+                  effective
+                    ? duplicatePolicyFor(config, effective.targetTable)
+                    : config.import.defaultDuplicatePolicy
+                ]
+              }
+              )
             </option>
             {(Object.keys(DUPLICATE_POLICY_LABELS) as DuplicatePolicy[]).map((p) => (
-              <option key={p} value={p}>{DUPLICATE_POLICY_LABELS[p]}</option>
+              <option key={p} value={p}>
+                {DUPLICATE_POLICY_LABELS[p]}
+              </option>
             ))}
           </select>
 
           <label className="text-xs font-bold mt-3 block">عند اكتشاف ملف مكرر (SHA-256)</label>
           <select
-            value={dupAction} onChange={(e) => setDupAction(e.target.value as DuplicateAction)}
+            value={dupAction}
+            onChange={(e) => {
+              setDupAction(e.target.value as DuplicateAction);
+              setHumanApproved(false);
+            }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
             <option value="ignore">تجاهل</option>
@@ -335,7 +563,11 @@ function ImportTab() {
 
           {sandbox?.dqs.requiresHumanReview && (
             <label className="mt-3 flex items-center gap-2 text-xs font-bold">
-              <input type="checkbox" checked={humanApproved} onChange={(e) => setHumanApproved(e.target.checked)} />
+              <input
+                type="checkbox"
+                checked={humanApproved}
+                onChange={(e) => setHumanApproved(e.target.checked)}
+              />
               اعتماد بشري صريح ({DQS_LABELS[sandbox.dqs.decision]} — {sandbox.dqs.score}%)
             </label>
           )}
@@ -365,7 +597,10 @@ function ImportTab() {
             <MappingReview
               plan={plan}
               value={mapping}
-              onChange={setMapping}
+              onChange={(next) => {
+                setMapping(next);
+                setHumanApproved(false);
+              }}
               sampleRow={parsed?.rows[0]}
             />
           </Card>
@@ -381,14 +616,34 @@ function ImportTab() {
           <>
             <Card title="تقرير جودة البيانات" icon={<Gauge className="w-4 h-4" />}>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                <Stat label="درجة الجودة" value={`${sandbox.quality.score}%`} tone={sandbox.quality.score >= 80 ? "ok" : sandbox.quality.score >= 50 ? "warn" : "bad"} />
+                <Stat
+                  label="درجة الجودة"
+                  value={`${sandbox.quality.score}%`}
+                  tone={
+                    sandbox.quality.score >= 80
+                      ? "ok"
+                      : sandbox.quality.score >= 50
+                        ? "warn"
+                        : "bad"
+                  }
+                />
                 <Stat label="صفوف صالحة" value={formatInt(sandbox.rows.length)} tone="ok" />
-                <Stat label="مرفوضة" value={formatInt(sandbox.rejected.length)} tone={sandbox.rejected.length ? "warn" : "ok"} />
-                <Stat label="مكررة" value={formatInt(sandbox.duplicates)} tone={sandbox.duplicates ? "warn" : "ok"} />
+                <Stat
+                  label="مرفوضة"
+                  value={formatInt(sandbox.rejected.length)}
+                  tone={sandbox.rejected.length ? "warn" : "ok"}
+                />
+                <Stat
+                  label="مكررة"
+                  value={formatInt(sandbox.duplicates)}
+                  tone={sandbox.duplicates ? "warn" : "ok"}
+                />
               </div>
               {sandbox.quality.notes.length > 0 && (
                 <ul className="mt-3 text-[13px] text-muted-foreground list-disc pr-5 space-y-0.5">
-                  {sandbox.quality.notes.map((n) => <li key={n}>{n}</li>)}
+                  {sandbox.quality.notes.map((n) => (
+                    <li key={n}>{n}</li>
+                  ))}
                 </ul>
               )}
               {sandbox.unmatchedHeaders.length > 0 && (
@@ -398,34 +653,90 @@ function ImportTab() {
               )}
               {sandbox.blockers.length > 0 && (
                 <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
-                  <div className="font-bold flex items-center gap-1"><AlertTriangle className="w-4 h-4" /> موانع التطبيق</div>
-                  <ul className="mt-1 list-disc pr-5">{sandbox.blockers.map((b) => <li key={b}>{b}</li>)}</ul>
+                  <div className="font-bold flex items-center gap-1">
+                    <AlertTriangle className="w-4 h-4" /> موانع التطبيق
+                  </div>
+                  <ul className="mt-1 list-disc pr-5">
+                    {sandbox.blockers.map((b) => (
+                      <li key={b}>{b}</li>
+                    ))}
+                  </ul>
                 </div>
               )}
             </Card>
 
-            <Card title="المعاينة والاعتماد — البيانات الفعلية" icon={<FileSpreadsheet className="w-4 h-4" />}>
+            {sandbox.template.targetTable === "products" &&
+              !isStockBalanceTemplate(sandbox.template) &&
+              !isPriceOnlyTemplate(sandbox.template) && (
+                <ProductCategoryPreview rows={sandbox.rows} onPlanChange={onCategoryPlanChange} />
+              )}
+
+            {isPriceOnlyTemplate(sandbox.template) && (
+              <div className="rounded-xl border border-primary/30 bg-primary/5 p-3 text-sm">
+                <b>استيراد أسعار فقط:</b> سيحدّث النظام أسعار الأصناف الموجودة برقم الصنف، ولن يغيّر
+                الأسماء أو التصنيفات أو أرصدة المخزون، ولن ينشئ أصنافًا جديدة.
+              </div>
+            )}
+
+            {zeroPriceCells.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <b>تنبيه الأسعار الصفرية:</b> وُجدت {formatInt(zeroPriceCells.length)} قيمة صفرية.
+                سيُستبعد كل صفر من الحفظ ولن يغيّر سعر الصنف القائم. الصنف الجديد الذي لا يملك سعراً
+                أساسياً موجباً سيبقى مسودة مخفية.
+                <p className="mt-1 text-xs">
+                  أمثلة:{" "}
+                  {zeroPriceCells
+                    .slice(0, 8)
+                    .map((cell) => `${cell.sku} (صف ${cell.row})`)
+                    .join("، ")}
+                </p>
+              </div>
+            )}
+            <Card
+              title="المعاينة والاعتماد — البيانات الفعلية"
+              icon={<FileSpreadsheet className="w-4 h-4" />}
+            >
               {preview ? (
                 <ImportPreviewTable preview={preview} />
               ) : (
                 <p className="text-xs text-muted-foreground">جارٍ تجهيز المعاينة…</p>
               )}
+              {stockPreviewBlocked && (
+                <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. المعاينة غير مكتملة أو تتضمن أصنافًا
+                  جديدة؛ أعد اختيار قالب الأصناف أو صحّح أرقام الأصناف قبل الاعتماد.
+                </div>
+              )}
+              {pricePreviewBlocked && (
+                <div className="mt-3 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                  لا يمكن اعتماد الملف: يوجد صنف غير مطابق، أو صف مرفوض/بلا سعر، أو تعذرت مقارنة
+                  الكتالوج. هذا القالب لا ينشئ أصنافًا؛ صحّح الملف ثم أعد المعاينة.
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 mt-3">
                 <button
-                  disabled={busy}
+                  disabled={busy || !categoryPlanReady}
                   onClick={() => void apply(true)}
                   className="h-10 px-4 rounded-lg border font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >
                   <Play className="w-4 h-4" /> تشغيل تجريبي
                 </button>
                 <button
-                  disabled={busy || !sandbox.canApply}
+                  disabled={
+                    busy ||
+                    !canProceedWithImport(sandbox, humanApproved) ||
+                    !categoryPlanReady ||
+                    stockPreviewBlocked ||
+                    pricePreviewBlocked
+                  }
                   onClick={() => void apply(false)}
                   className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" /> اعتماد الاستيراد
                 </button>
-                <button onClick={reset} className="h-10 px-3 rounded-lg border text-sm font-bold">إلغاء</button>
+                <button onClick={reset} className="h-10 px-3 rounded-lg border text-sm font-bold">
+                  إلغاء
+                </button>
               </div>
 
               {(busy || progress) && (
@@ -434,13 +745,17 @@ function ImportTab() {
                     progress={progress}
                     phase={phase}
                     paused={paused}
-                    onPause={() => { controlRef.current?.pause(); setPaused(true); }}
-                    onResume={() => { controlRef.current?.resume(); setPaused(false); }}
+                    onPause={() => {
+                      controlRef.current?.pause();
+                      setPaused(true);
+                    }}
+                    onResume={() => {
+                      controlRef.current?.resume();
+                      setPaused(false);
+                    }}
                     onCancel={() => abortRef.current?.abort()}
                     onRetryFailed={
-                      failedOffsets.length
-                        ? () => void apply(false, failedOffsets)
-                        : undefined
+                      failedOffsets.length ? () => void apply(false, failedOffsets) : undefined
                     }
                   />
                 </div>
@@ -450,14 +765,17 @@ function ImportTab() {
                   onClick={() => void apply(false, failedOffsets)}
                   className="mt-2 h-9 px-3 rounded-lg border text-sm font-bold flex items-center gap-1"
                 >
-                  <RefreshCw className="w-4 h-4" /> إعادة محاولة الشرائح الفاشلة ({failedOffsets.length})
+                  <RefreshCw className="w-4 h-4" /> إعادة محاولة الشرائح الفاشلة (
+                  {failedOffsets.length})
                 </button>
               )}
             </Card>
 
-
             {sandbox.rejected.length > 0 && (
-              <Card title={`الصفوف المرفوضة (${formatInt(sandbox.rejected.length)})`} icon={<AlertTriangle className="w-4 h-4" />}>
+              <Card
+                title={`الصفوف المرفوضة (${formatInt(sandbox.rejected.length)})`}
+                icon={<AlertTriangle className="w-4 h-4" />}
+              >
                 <div className="max-h-52 overflow-auto text-[12px] space-y-1">
                   {sandbox.rejected.slice(0, 50).map((r) => (
                     <div key={r.row} className="border rounded-lg p-2">
@@ -481,7 +799,10 @@ function TemplatesTab() {
   const canManage = can("templates.manage");
   const [busy, setBusy] = useState(false);
   const q = useQuery({ queryKey: ["platform", "templates", "all"], queryFn: loadTemplates });
-  const stored = useQuery({ queryKey: ["platform", "templates", "stored"], queryFn: () => templatesRepo.list() });
+  const stored = useQuery({
+    queryKey: ["platform", "templates", "stored"],
+    queryFn: () => templatesRepo.list(),
+  });
 
   const clone = async (t: TemplateDef) => {
     setBusy(true);
@@ -492,8 +813,13 @@ function TemplatesTab() {
         u.user?.id ?? null,
       );
       toast.success("تم إنشاء إصدار جديد كمسودة");
-      await q.refetch(); await stored.refetch();
-    } catch (e) { toast.error(userMessage(e)); } finally { setBusy(false); }
+      await q.refetch();
+      await stored.refetch();
+    } catch (e) {
+      toast.error(userMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const setStatus = async (t: TemplateDef, status: "active" | "disabled" | "archived") => {
@@ -502,8 +828,13 @@ function TemplatesTab() {
     try {
       await templatesRepo.setStatus(t.id, status);
       toast.success("تم تحديث حالة القالب");
-      await q.refetch(); await stored.refetch();
-    } catch (e) { toast.error(userMessage(e)); } finally { setBusy(false); }
+      await q.refetch();
+      await stored.refetch();
+    } catch (e) {
+      toast.error(userMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const all = useMemo(() => {
@@ -515,18 +846,25 @@ function TemplatesTab() {
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        القوالب المدمجة تعكس قوالب Onyx الحالية ولا تُحذف. لإجراء أي تعديل أنشئ إصدارًا جديدًا (Versioning)
-        ثم فعّله؛ الإصدار المفعّل الأحدث هو المستخدم في الاستيراد.
+        القوالب المدمجة تعكس قوالب Onyx الحالية ولا تُحذف. لإجراء أي تعديل أنشئ إصدارًا جديدًا
+        (Versioning) ثم فعّله؛ الإصدار المفعّل الأحدث هو المستخدم في الاستيراد.
       </p>
       <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
         {all.map((t) => (
-          <div key={`${t.key}-${t.version}-${t.id ?? "builtin"}`} className="rounded-2xl border bg-card p-4">
+          <div
+            key={`${t.key}-${t.version}-${t.id ?? "builtin"}`}
+            className="rounded-2xl border bg-card p-4"
+          >
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="font-extrabold text-sm truncate">{t.name}</h3>
-                <p className="text-[11px] text-muted-foreground">{t.key} — v{t.version}</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {t.key} — v{t.version}
+                </p>
               </div>
-              <span className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status === "active" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}>
+              <span
+                className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${t.status === "active" ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"}`}
+              >
                 {TEMPLATE_STATUS_LABELS[t.status]}
               </span>
             </div>
@@ -537,19 +875,37 @@ function TemplatesTab() {
             </div>
             {canManage && (
               <div className="mt-3 flex flex-wrap gap-1.5">
-                <button disabled={busy} onClick={() => void clone(t)} className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1">
+                <button
+                  disabled={busy}
+                  onClick={() => void clone(t)}
+                  className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1"
+                >
                   <Copy className="w-3.5 h-3.5" /> إصدار جديد
                 </button>
                 {t.id && t.status !== "active" && (
-                  <button disabled={busy} onClick={() => void setStatus(t, "active")} className="h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-[12px] font-bold">تفعيل</button>
+                  <button
+                    disabled={busy}
+                    onClick={() => void setStatus(t, "active")}
+                    className="h-8 px-2.5 rounded-lg bg-primary text-primary-foreground text-[12px] font-bold"
+                  >
+                    تفعيل
+                  </button>
                 )}
                 {t.id && t.status === "active" && (
-                  <button disabled={busy} onClick={() => void setStatus(t, "disabled")} className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1">
+                  <button
+                    disabled={busy}
+                    onClick={() => void setStatus(t, "disabled")}
+                    className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1"
+                  >
                     <Ban className="w-3.5 h-3.5" /> تعطيل
                   </button>
                 )}
                 {t.id && (
-                  <button disabled={busy} onClick={() => void setStatus(t, "archived")} className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1">
+                  <button
+                    disabled={busy}
+                    onClick={() => void setStatus(t, "archived")}
+                    className="h-8 px-2.5 rounded-lg border text-[12px] font-bold flex items-center gap-1"
+                  >
                     <Archive className="w-3.5 h-3.5" /> أرشفة
                   </button>
                 )}
@@ -559,7 +915,8 @@ function TemplatesTab() {
         ))}
       </div>
       <p className="text-[12px] text-muted-foreground">
-        القوالب المدمجة: {BUILTIN_TEMPLATES.length} — جاهزة للتوسّع لأنظمة SAP وOracle وOdoo عبر حقل مصدر النظام.
+        القوالب المدمجة: {BUILTIN_TEMPLATES.length} — جاهزة للتوسّع لأنظمة SAP وOracle وOdoo عبر حقل
+        مصدر النظام.
       </p>
     </div>
   );
@@ -576,9 +933,14 @@ function PoliciesTab() {
 
   const update = async (patch: Record<string, unknown>) => {
     setBusy(true);
-    try { await save(patch); toast.success("تم حفظ الإعداد"); }
-    catch (e) { toast.error(userMessage(e)); }
-    finally { setBusy(false); }
+    try {
+      await save(patch);
+      toast.success("تم حفظ الإعداد");
+    } catch (e) {
+      toast.error(userMessage(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -591,11 +953,15 @@ function PoliciesTab() {
               <select
                 disabled={!canManage || busy}
                 value={config.import.duplicatePolicyByModule[t]}
-                onChange={(e) => void update({ import: { duplicatePolicyByModule: { [t]: e.target.value } } })}
+                onChange={(e) =>
+                  void update({ import: { duplicatePolicyByModule: { [t]: e.target.value } } })
+                }
                 className="h-9 rounded-lg border bg-background px-2 text-[13px]"
               >
                 {(Object.keys(DUPLICATE_POLICY_LABELS) as DuplicatePolicy[]).map((p) => (
-                  <option key={p} value={p}>{DUPLICATE_POLICY_LABELS[p]}</option>
+                  <option key={p} value={p}>
+                    {DUPLICATE_POLICY_LABELS[p]}
+                  </option>
                 ))}
               </select>
             </div>
@@ -605,28 +971,72 @@ function PoliciesTab() {
 
       <Card title="سياسة أمن الملفات" icon={<ShieldCheck className="w-4 h-4" />}>
         <div className="space-y-2 text-[13px]">
-          <NumberRow label="أقصى حجم ملف (MB)" value={config.import.security.maxFileSizeMb} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { security: { maxFileSizeMb: v } } })} />
-          <NumberRow label="عدد العمليات لكل نافذة" value={config.import.security.rateLimitPerWindow} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { security: { rateLimitPerWindow: v } } })} />
-          <NumberRow label="نافذة حد المعدل (دقيقة)" value={config.import.security.rateLimitWindowMinutes} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { security: { rateLimitWindowMinutes: v } } })} />
-          <NumberRow label="حجم الدفعة (Chunk)" value={config.import.largeFile.chunkSize} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { largeFile: { chunkSize: v } } })} />
-          <NumberRow label="محاولات إعادة المحاولة" value={config.import.largeFile.retryAttempts} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { largeFile: { retryAttempts: v } } })} />
-          <NumberRow label="أقصى عدد صفوف للملف" value={config.import.largeFile.maxRows} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { largeFile: { maxRows: v } } })} />
-          <NumberRow label="أدنى درجة جودة مقبولة" value={config.import.qualityMinScore} disabled={!canManage || busy}
-            onSave={(v) => void update({ import: { qualityMinScore: v } })} />
-          <ToggleRow label="منع حقن الصيغ (Formula/CSV Injection)" value={config.import.security.blockFormulaInjection} disabled={!canManage || busy}
-            onChange={(v) => void update({ import: { security: { blockFormulaInjection: v } } })} />
-          <ToggleRow label="منع مسارات الملفات الملتوية" value={config.import.security.blockPathTraversal} disabled={!canManage || busy}
-            onChange={(v) => void update({ import: { security: { blockPathTraversal: v } } })} />
-          <ToggleRow label="تفعيل المنطقة المؤقتة قبل الحفظ" value={config.import.sandboxEnabled} disabled={!canManage || busy}
-            onChange={(v) => void update({ import: { sandboxEnabled: v } })} />
-          <ToggleRow label="تقرير جودة بعد كل استيراد" value={config.import.qualityReportEnabled} disabled={!canManage || busy}
-            onChange={(v) => void update({ import: { qualityReportEnabled: v } })} />
+          <NumberRow
+            label="أقصى حجم ملف (MB)"
+            value={config.import.security.maxFileSizeMb}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { security: { maxFileSizeMb: v } } })}
+          />
+          <NumberRow
+            label="عدد العمليات لكل نافذة"
+            value={config.import.security.rateLimitPerWindow}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { security: { rateLimitPerWindow: v } } })}
+          />
+          <NumberRow
+            label="نافذة حد المعدل (دقيقة)"
+            value={config.import.security.rateLimitWindowMinutes}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { security: { rateLimitWindowMinutes: v } } })}
+          />
+          <NumberRow
+            label="حجم الدفعة (Chunk)"
+            value={config.import.largeFile.chunkSize}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { largeFile: { chunkSize: v } } })}
+          />
+          <NumberRow
+            label="محاولات إعادة المحاولة"
+            value={config.import.largeFile.retryAttempts}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { largeFile: { retryAttempts: v } } })}
+          />
+          <NumberRow
+            label="أقصى عدد صفوف للملف"
+            value={config.import.largeFile.maxRows}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { largeFile: { maxRows: v } } })}
+          />
+          <NumberRow
+            label="أدنى درجة جودة مقبولة"
+            value={config.import.qualityMinScore}
+            disabled={!canManage || busy}
+            onSave={(v) => void update({ import: { qualityMinScore: v } })}
+          />
+          <ToggleRow
+            label="منع حقن الصيغ (Formula/CSV Injection)"
+            value={config.import.security.blockFormulaInjection}
+            disabled={!canManage || busy}
+            onChange={(v) => void update({ import: { security: { blockFormulaInjection: v } } })}
+          />
+          <ToggleRow
+            label="منع مسارات الملفات الملتوية"
+            value={config.import.security.blockPathTraversal}
+            disabled={!canManage || busy}
+            onChange={(v) => void update({ import: { security: { blockPathTraversal: v } } })}
+          />
+          <ToggleRow
+            label="تفعيل المنطقة المؤقتة قبل الحفظ"
+            value={config.import.sandboxEnabled}
+            disabled={!canManage || busy}
+            onChange={(v) => void update({ import: { sandboxEnabled: v } })}
+          />
+          <ToggleRow
+            label="تقرير جودة بعد كل استيراد"
+            value={config.import.qualityReportEnabled}
+            disabled={!canManage || busy}
+            onChange={(v) => void update({ import: { qualityReportEnabled: v } })}
+          />
         </div>
       </Card>
     </div>
@@ -642,7 +1052,9 @@ function JobsTab() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("import_jobs")
-        .select("id,table_name,file_name,status,mode,source,rows_read,rows_inserted,rows_updated,rows_failed,duration_ms,created_at,meta")
+        .select(
+          "id,table_name,file_name,status,mode,source,rows_read,rows_inserted,rows_updated,rows_failed,duration_ms,created_at,meta",
+        )
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
@@ -667,7 +1079,12 @@ function JobsTab() {
         { key: "rows_updated", header: "محدّث", kind: "int" },
         { key: "rows_failed", header: "فاشل", kind: "int" },
       ],
-      meta: { reportId: "import.audit", title: "سجل تدقيق الاستيراد", source: "import_jobs", sensitive: false },
+      meta: {
+        reportId: "import.audit",
+        title: "سجل تدقيق الاستيراد",
+        source: "import_jobs",
+        sensitive: false,
+      },
       config,
     });
   };
@@ -677,10 +1094,16 @@ function JobsTab() {
       <div className="flex items-center justify-between gap-2">
         <h2 className="font-extrabold text-sm">سجل تدقيق الاستيراد (آخر 100 عملية)</h2>
         <div className="flex gap-2">
-          <button onClick={() => void q.refetch()} className="h-9 px-3 rounded-lg border text-sm font-bold flex items-center gap-1">
+          <button
+            onClick={() => void q.refetch()}
+            className="h-9 px-3 rounded-lg border text-sm font-bold flex items-center gap-1"
+          >
             <RefreshCw className="w-4 h-4" /> تحديث
           </button>
-          <button onClick={() => void exportLog()} className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-bold flex items-center gap-1">
+          <button
+            onClick={() => void exportLog()}
+            className="h-9 px-3 rounded-lg bg-primary text-primary-foreground text-sm font-bold flex items-center gap-1"
+          >
             <Download className="w-4 h-4" /> تصدير
           </button>
         </div>
@@ -689,8 +1112,22 @@ function JobsTab() {
         <table className="w-full text-[12px]">
           <thead className="bg-muted">
             <tr>
-              {["التاريخ", "الجدول", "الملف", "المصدر", "الوضع", "الحالة", "مقروء", "مضاف", "محدّث", "فاشل", "الجودة"].map((h) => (
-                <th key={h} className="p-2 text-right font-bold whitespace-nowrap">{h}</th>
+              {[
+                "التاريخ",
+                "الجدول",
+                "الملف",
+                "المصدر",
+                "الوضع",
+                "الحالة",
+                "مقروء",
+                "مضاف",
+                "محدّث",
+                "فاشل",
+                "الجودة",
+              ].map((h) => (
+                <th key={h} className="p-2 text-right font-bold whitespace-nowrap">
+                  {h}
+                </th>
               ))}
             </tr>
           </thead>
@@ -707,10 +1144,18 @@ function JobsTab() {
                 <td className="p-2">{formatInt(r.rows_inserted)}</td>
                 <td className="p-2">{formatInt(r.rows_updated)}</td>
                 <td className="p-2">{formatInt(r.rows_failed)}</td>
-                <td className="p-2 font-bold">{r.meta?.quality?.score != null ? `${r.meta.quality.score}%` : "—"}</td>
+                <td className="p-2 font-bold">
+                  {r.meta?.quality?.score != null ? `${r.meta.quality.score}%` : "—"}
+                </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={11} className="p-6 text-center text-muted-foreground">لا توجد عمليات بعد</td></tr>}
+            {!rows.length && (
+              <tr>
+                <td colSpan={11} className="p-6 text-center text-muted-foreground">
+                  لا توجد عمليات بعد
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -720,21 +1165,49 @@ function JobsTab() {
 
 /* ─────────────────────────── عناصر مشتركة ─────────────────────────── */
 
-function Card({ title, icon, children }: { title: string; icon: React.ReactNode; children: React.ReactNode }) {
+function Card({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
     <div className="rounded-2xl border bg-card p-4">
-      <h3 className="font-extrabold text-sm flex items-center gap-1.5 mb-3">{icon} {title}</h3>
+      <h3 className="font-extrabold text-sm flex items-center gap-1.5 mb-3">
+        {icon} {title}
+      </h3>
       {children}
     </div>
   );
 }
 
 function Line({ k, v }: { k: string; v: string }) {
-  return <div className="flex justify-between gap-2"><span className="text-muted-foreground">{k}</span><b className="truncate">{v}</b></div>;
+  return (
+    <div className="flex justify-between gap-2">
+      <span className="text-muted-foreground">{k}</span>
+      <b className="truncate">{v}</b>
+    </div>
+  );
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone: "ok" | "warn" | "bad" }) {
-  const cls = tone === "ok" ? "bg-primary/10 text-primary" : tone === "warn" ? "bg-gold/20 text-foreground" : "bg-destructive/10 text-destructive";
+function Stat({
+  label,
+  value,
+  tone,
+}: {
+  label: string;
+  value: string;
+  tone: "ok" | "warn" | "bad";
+}) {
+  const cls =
+    tone === "ok"
+      ? "bg-primary/10 text-primary"
+      : tone === "warn"
+        ? "bg-gold/20 text-foreground"
+        : "bg-destructive/10 text-destructive";
   return (
     <div className={`rounded-xl p-3 ${cls}`}>
       <div className="text-[11px] opacity-80">{label}</div>
@@ -743,26 +1216,57 @@ function Stat({ label, value, tone }: { label: string; value: string; tone: "ok"
   );
 }
 
-function NumberRow({ label, value, onSave, disabled }: { label: string; value: number; onSave: (v: number) => void; disabled?: boolean }) {
+function NumberRow({
+  label,
+  value,
+  onSave,
+  disabled,
+}: {
+  label: string;
+  value: number;
+  onSave: (v: number) => void;
+  disabled?: boolean;
+}) {
   const [v, setV] = useState(String(value));
   return (
     <div className="flex items-center gap-2">
       <span className="flex-1">{label}</span>
       <input
-        type="number" value={v} disabled={disabled}
+        type="number"
+        value={v}
+        disabled={disabled}
         onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => setV(e.target.value)}
-        onBlur={() => { const n = Number(v); if (Number.isFinite(n) && n !== value) onSave(n); }}
+        onBlur={() => {
+          const n = Number(v);
+          if (Number.isFinite(n) && n !== value) onSave(n);
+        }}
         className="w-28 h-9 rounded-lg border bg-background px-2 text-left"
       />
     </div>
   );
 }
 
-function ToggleRow({ label, value, onChange, disabled }: { label: string; value: boolean; onChange: (v: boolean) => void; disabled?: boolean }) {
+function ToggleRow({
+  label,
+  value,
+  onChange,
+  disabled,
+}: {
+  label: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+}) {
   return (
     <label className="flex items-center gap-2 cursor-pointer">
-      <input type="checkbox" checked={value} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="w-4 h-4 accent-[hsl(var(--primary))]" />
+      <input
+        type="checkbox"
+        checked={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="w-4 h-4 accent-[hsl(var(--primary))]"
+      />
       <span className="flex-1">{label}</span>
     </label>
   );

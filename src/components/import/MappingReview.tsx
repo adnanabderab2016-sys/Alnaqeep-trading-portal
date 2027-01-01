@@ -47,14 +47,17 @@ export function MappingReview({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="inline-flex items-center gap-1 text-emerald-700 font-bold">
-          <CheckCircle2 className="w-3.5 h-3.5" /> مرتبط: {Object.keys(value).length}
+          <CheckCircle2 className="w-3.5 h-3.5" />
+          <span>مرتبط: {Object.keys(value).length}</span>
         </span>
         <span className="inline-flex items-center gap-1 text-muted-foreground">
-          <MinusCircle className="w-3.5 h-3.5" /> متجاهَل: {plan.matches.length - Object.keys(value).length}
+          <MinusCircle className="w-3.5 h-3.5" />
+          <span>متجاهَل: {plan.matches.length - Object.keys(value).length}</span>
         </span>
         {missing.length > 0 && (
           <span className="inline-flex items-center gap-1 text-destructive font-bold">
-            <AlertTriangle className="w-3.5 h-3.5" /> حقول إلزامية ناقصة: {missing.map((m) => m.label).join("، ")}
+            <AlertTriangle className="w-3.5 h-3.5" />
+            <span>حقول إلزامية ناقصة: {missing.map((m) => m.label).join("، ")}</span>
           </span>
         )}
       </div>
@@ -97,10 +100,13 @@ export function MappingReview({
                   <td className="p-2 whitespace-nowrap">
                     {current ? (
                       <span
-                        className={
-                          "inline-flex items-center gap-1 font-bold " +
-                          (pct >= 90 ? "text-emerald-700" : pct >= 75 ? "text-amber-600" : "text-muted-foreground")
-                        }
+                        className={`inline-flex items-center gap-1 font-bold ${
+                          pct >= 90
+                            ? "text-emerald-700"
+                            : pct >= 75
+                              ? "text-amber-600"
+                              : "text-muted-foreground"
+                        }`}
                       >
                         <Sparkles className="w-3 h-3" />
                         {pct}% · {m.source ? SOURCE_LABEL[m.source] : "يدوي"}
@@ -116,9 +122,30 @@ export function MappingReview({
         </table>
       </div>
 
+      {plan.fields.some((field) => field.field.startsWith("price_")) && (
+        <p className="text-[11px] text-amber-700">
+          <span className="block font-bold">
+            العمود العام «السعر» يُختار تلقائيًا كـ «السعر الأساسي» (أول خيار).
+          </span>
+          <span className="block">
+            السعر الأساسي هو القيمة الافتراضية للجملة والتجزئة. لا ننسخ قيمة واحدة إلى أسعار مستقلة.
+          </span>
+          <span className="block">
+            لتمييز أسعار الجملة أو التجزئة، عرّف القواعد وطبّقها من محرك التسعير.
+          </span>
+          <span className="block">
+            يمكنك ربط الأعمدة المسماة صراحةً بسعر الجملة أو التجزئة عند استيراد أسعار مستقلة فعلية.
+          </span>
+        </p>
+      )}
       <p className="text-[11px] text-muted-foreground">
-        يعتمد النظام أسماء الحقول الرسمية فقط ({plan.fields.slice(0, 4).map((f) => officialLabel(f.field)).join("، ")}…)
-        بغض النظر عن مسميات الأعمدة في ملف المصدر. أي تعديل يدوي هنا يُحفظ ويُطبَّق تلقائيًا في الاستيرادات القادمة.
+        يعتمد النظام أسماء الحقول الرسمية فقط (
+        {plan.fields
+          .slice(0, 4)
+          .map((f) => officialLabel(f.field))
+          .join("، ")}
+        …) بغض النظر عن مسميات الأعمدة في ملف المصدر. أي تعديل يدوي هنا يُحفظ ويُطبَّق تلقائيًا في
+        الاستيرادات القادمة.
       </p>
     </div>
   );

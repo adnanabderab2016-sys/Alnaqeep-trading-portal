@@ -42,107 +42,533 @@ const f = (
   priority,
 });
 
-
 /**
  * قاموس المرادفات الموحّد — عربي/إنجليزي.
  * الأولوية (آخر وسيط) تحسم تضارب المرادفات المشتركة: كلمة «الرصيد» مثلًا
  * تعود دائمًا إلى حقل المخزون (`stock`) لا إلى (`quantity`) أو (`balance`).
  */
 const BASE_DICTIONARY: FieldDef[] = [
-  f("sku", "رقم الصنف", "text", [
-    "رقم الصنف", "كود الصنف", "كود", "رقم المادة", "رقم المنتج", "رقم الماده",
-    "كود المادة", "كود المنتج", "رمز الصنف", "الرمز", "رقم الباركود الداخلي",
-    "رقم الصنف الداخلي", "رقم صنف", "كود المنتج الداخلي", "رقم المخزون",
-    "sku", "item code", "product code", "product id", "item no", "item number",
-    "itemcode", "item_code", "code", "id", "part no", "part number", "material code",
-    "stock code", "article", "article code", "ref code",
-  ], 100),
-  f("name", "اسم الصنف", "text", [
-    "اسم الصنف", "الصنف", "المنتج", "المادة", "اسم المادة", "اسم المنتج", "البيان",
-    "بيان الصنف", "وصف الصنف", "التسمية", "المسمى", "اسم السلعة", "السلعة",
-    "item name", "product name", "name", "item", "product", "item description",
-    "description ar", "material name", "title", "item title", "goods name",
-  ], 90),
-  f("description", "الوصف", "text", [
-    "الوصف", "التفاصيل", "ملاحظات", "description", "details", "notes", "remark", "remarks",
-  ], 10),
-  f("unit", "الوحدة", "text", [
-    "الوحدة", "الوحده", "وحدة القياس", "وحده القياس", "وحدة البيع", "العبوة", "العبوه",
-    "unit", "uom", "unit name", "measure", "unit of measure", "pack", "packing",
-  ], 60),
-  f("stock", "الرصيد", "number", [
-    "الرصيد", "الكمية", "الكميه", "المخزون", "المتوفر", "المتاح", "الموجود",
-    "كمية المخزون", "الرصيد الحالي", "الرصيد المتوفر", "رصيد المخزون", "رصيد الصنف",
-    "الكمية المتوفرة", "الكميه المتوفره", "الكمية المتاحة", "الكميه المتاحه",
-    "الكمية الحالية", "كمية متوفرة", "المخزون الحالي", "الرصيد الختامي", "رصيد اخر المدة",
-    "qty", "quantity", "stock", "stock qty", "inventory", "balance", "available",
-    "available qty", "on hand", "onhand", "on-hand", "qty on hand", "current stock",
-    "closing balance", "closing qty", "in stock",
-  ], 85),
-  f("cost", "التكلفة", "number", [
-    "التكلفة", "التكلفه", "سعر التكلفة", "سعر التكلفه", "متوسط التكلفة", "متوسط التكلفه",
-    "تكلفة الوحدة", "تكلفه الوحده", "سعر الشراء", "التكلفة المتوسطة",
-    "cost", "unit cost", "average cost", "avg cost", "cost price", "purchase price",
-    "landed cost", "std cost",
-  ], 80),
-  f("category", "التصنيف", "text", [
-    "التصنيف", "المجموعة", "المجموعه", "القسم", "الفئة", "الفئه", "التصنيف الرئيسي",
-    "مجموعة الصنف", "تصنيف الصنف", "النوع",
-    "category", "group", "item group", "department", "class", "family", "category name",
-  ], 70),
-  f("price", "السعر", "number", [
-    "السعر", "سعر البيع", "السعر النهائي", "سعر الوحدة", "سعر الصنف", "سعر البيع النهائي",
-    "price", "unit price", "selling price", "sale price", "sell price", "sell_price_1",
-  ], 65),
-  f("price_wholesale_wholesale", "السعر الأساسي", "number", [
-    "السعر الاساسي", "السعر الأساسي", "جملة الجملة", "جمله الجمله", "سعر الاساس",
-    "سعر الجملة الاساسي", "السعر الاصلي",
-    "base price", "basic price", "wholesale wholesale", "bulk price", "sell_price_1", "price1",
-  ], 68),
-  f("price_wholesale", "سعر الجملة", "number", [
-    "سعر الجملة", "سعر الجمله", "جملة", "جمله", "موزعين", "سعر الموزع", "سعر نصف الجملة",
-    "wholesale", "wholesale price", "distributor price", "dealer price", "trade price", "price2",
-  ], 66),
-  f("price_retail", "سعر التجزئة", "number", [
-    "سعر التجزئة", "التجزئة", "التجزئه", "قطاعي", "سعر المستهلك", "سعر القطاعي",
-    "retail", "retail price", "consumer price", "customer price", "price3",
-  ], 66),
-  f("barcode", "الباركود", "text", [
-    "الباركود", "باركود", "الباركود الرئيسي", "رقم الباركود",
-    "barcode", "bar code", "ean", "ean13", "upc", "gtin", "scan code",
-  ], 75),
+  f(
+    "sku",
+    "رقم الصنف",
+    "text",
+    [
+      "رقم الصنف",
+      "كود الصنف",
+      "كود",
+      "رقم المادة",
+      "رقم المنتج",
+      "رقم الماده",
+      "كود المادة",
+      "كود المنتج",
+      "رمز الصنف",
+      "الرمز",
+      "رقم الباركود الداخلي",
+      "رقم الصنف الداخلي",
+      "رقم صنف",
+      "كود المنتج الداخلي",
+      "رقم المخزون",
+      "sku",
+      "item code",
+      "product code",
+      "product id",
+      "item no",
+      "item number",
+      "itemcode",
+      "item_code",
+      "code",
+      "id",
+      "part no",
+      "part number",
+      "material code",
+      "stock code",
+      "article",
+      "article code",
+      "ref code",
+    ],
+    100,
+  ),
+  f(
+    "name",
+    "اسم الصنف",
+    "text",
+    [
+      "اسم الصنف",
+      "الصنف",
+      "المنتج",
+      "المادة",
+      "اسم المادة",
+      "اسم المنتج",
+      "البيان",
+      "بيان الصنف",
+      "وصف الصنف",
+      "التسمية",
+      "المسمى",
+      "اسم السلعة",
+      "السلعة",
+      "item name",
+      "product name",
+      "name",
+      "item",
+      "product",
+      "item description",
+      "description ar",
+      "material name",
+      "title",
+      "item title",
+      "goods name",
+    ],
+    90,
+  ),
+  f(
+    "description",
+    "الوصف",
+    "text",
+    ["الوصف", "التفاصيل", "ملاحظات", "description", "details", "notes", "remark", "remarks"],
+    10,
+  ),
+  f(
+    "unit",
+    "الوحدة",
+    "text",
+    [
+      "الوحدة",
+      "الوحده",
+      "وحدة القياس",
+      "وحده القياس",
+      "وحدة البيع",
+      "العبوة",
+      "العبوه",
+      "unit",
+      "uom",
+      "unit name",
+      "measure",
+      "unit of measure",
+      "pack",
+      "packing",
+    ],
+    60,
+  ),
+  f(
+    "stock",
+    "الرصيد",
+    "number",
+    [
+      "الرصيد",
+      "الكمية",
+      "الكميه",
+      "المخزون",
+      "المتوفر",
+      "المتاح",
+      "الموجود",
+      "كمية المخزون",
+      "الرصيد الحالي",
+      "الرصيد المتوفر",
+      "رصيد المخزون",
+      "رصيد الصنف",
+      "الكمية المتوفرة",
+      "الكميه المتوفره",
+      "الكمية المتاحة",
+      "الكميه المتاحه",
+      "الكمية الحالية",
+      "كمية متوفرة",
+      "المخزون الحالي",
+      "الرصيد الختامي",
+      "رصيد اخر المدة",
+      "qty",
+      "quantity",
+      "stock",
+      "stock qty",
+      "inventory",
+      "balance",
+      "available",
+      "available qty",
+      "on hand",
+      "onhand",
+      "on-hand",
+      "qty on hand",
+      "current stock",
+      "closing balance",
+      "closing qty",
+      "in stock",
+    ],
+    85,
+  ),
+  f(
+    "cost",
+    "التكلفة",
+    "number",
+    [
+      "التكلفة",
+      "التكلفه",
+      "سعر التكلفة",
+      "سعر التكلفه",
+      "متوسط التكلفة",
+      "متوسط التكلفه",
+      "تكلفة الوحدة",
+      "تكلفه الوحده",
+      "سعر الشراء",
+      "التكلفة المتوسطة",
+      "cost",
+      "unit cost",
+      "average cost",
+      "avg cost",
+      "cost price",
+      "purchase price",
+      "landed cost",
+      "std cost",
+    ],
+    80,
+  ),
+  f(
+    "category",
+    "التصنيف",
+    "text",
+    [
+      "التصنيف",
+      "المجموعة",
+      "المجموعه",
+      "القسم",
+      "الفئة",
+      "الفئه",
+      "التصنيف الرئيسي",
+      "مجموعة الصنف",
+      "تصنيف الصنف",
+      "النوع",
+      "category",
+      "group",
+      "item group",
+      "department",
+      "class",
+      "family",
+      "category name",
+    ],
+    70,
+  ),
+  f(
+    "price",
+    "السعر",
+    "number",
+    [
+      "السعر",
+      "سعر البيع",
+      "السعر النهائي",
+      "سعر الوحدة",
+      "سعر الصنف",
+      "سعر البيع النهائي",
+      "price",
+      "unit price",
+      "selling price",
+      "sale price",
+      "sell price",
+      "sell_price_1",
+    ],
+    65,
+  ),
+  f(
+    "price_wholesale_wholesale",
+    "السعر الأساسي",
+    "number",
+    [
+      "السعر الاساسي",
+      "السعر الأساسي",
+      "جملة الجملة",
+      "جمله الجمله",
+      "سعر الاساس",
+      "سعر الجملة الاساسي",
+      "السعر الاصلي",
+      "base price",
+      "basic price",
+      "wholesale wholesale",
+      "bulk price",
+      "price_wholesale_of_wholesale",
+      "base_price",
+      "sell_price_1",
+      "price1",
+    ],
+    68,
+  ),
+  f(
+    "price_wholesale",
+    "سعر الجملة",
+    "number",
+    [
+      "سعر الجملة",
+      "سعر الجمله",
+      "جملة",
+      "جمله",
+      "موزعين",
+      "سعر الموزع",
+      "سعر نصف الجملة",
+      "wholesale",
+      "wholesale price",
+      "distributor price",
+      "dealer price",
+      "trade price",
+      "price2",
+    ],
+    66,
+  ),
+  f(
+    "price_retail",
+    "سعر التجزئة",
+    "number",
+    [
+      "سعر التجزئة",
+      "التجزئة",
+      "التجزئه",
+      "قطاعي",
+      "سعر المستهلك",
+      "سعر القطاعي",
+      "retail",
+      "retail price",
+      "consumer price",
+      "customer price",
+      "price3",
+    ],
+    66,
+  ),
+  f(
+    "barcode",
+    "الباركود",
+    "text",
+    [
+      "الباركود",
+      "باركود",
+      "الباركود الرئيسي",
+      "رقم الباركود",
+      "barcode",
+      "bar code",
+      "ean",
+      "ean13",
+      "upc",
+      "gtin",
+      "scan code",
+    ],
+    75,
+  ),
   // حقول تشغيلية إضافية (مخزون/ذمم/صناديق) — نفس آلية المطابقة
-  f("warehouse", "المخزن", "text", [
-    "المخزن", "المستودع", "الفرع", "المخزن الرئيسي", "اسم المخزن", "رقم المخزن",
-    "warehouse", "store", "storehouse", "branch", "location", "site",
-  ], 60),
-  f("quantity", "الكمية", "number", ["الكمية", "الكميه", "quantity", "qty", "الرصيد", "الكمية المنقولة"], 20),
-  f("snapshot_date", "التاريخ", "date", ["التاريخ", "تاريخ", "date", "as of", "asof", "snapshot date"], 20),
-  f("movement_date", "تاريخ الحركة", "date", ["تاريخ الحركة", "تاريخ الحركه", "movement date", "trx date", "transaction date", "التاريخ"], 25),
-  f("movement_type", "نوع الحركة", "text", ["نوع الحركة", "نوع الحركه", "movement type", "trx type", "type", "البيان"], 25),
-  f("qty_in", "وارد", "number", ["وارد", "الوارد", "ادخال", "الداخل", "in", "qty in", "received qty", "inbound"], 30),
-  f("qty_out", "منصرف", "number", ["منصرف", "صادر", "المنصرف", "الخارج", "out", "qty out", "issued", "outbound"], 30),
-  f("balance", "الرصيد", "number", ["balance", "closing balance", "رصيد الحركة", "الرصيد بعد الحركة"], 15),
-  f("reference", "المرجع", "text", ["المرجع", "رقم المستند", "المستند", "reference", "ref", "doc no", "document"], 30),
-  f("customer_code", "رقم العميل", "text", ["رقم العميل", "كود العميل", "رقمالعميل", "رمز العميل", "customer code", "customer id", "client code", "customer no", "cust code"], 80),
-  f("customer_name", "اسم العميل", "text", ["اسم العميل", "العميل", "customer name", "customer", "client", "client name"], 40),
-  f("full_name", "اسم العميل", "text", ["اسم العميل", "العميل", "الاسم", "اسم الزبون", "customer name", "full name", "name"], 45),
-  f("account_no", "رقم الحساب", "text", ["رقم الحساب", "رقمالحساب", "الحساب", "account", "account no", "account number", "gl account"], 50),
-  f("customer_group", "المجموعة", "text", ["المجموعة", "المجموعه", "مجموعة العميل", "الفئة", "group", "customer group", "class"], 40),
-  f("suspended", "توقيف", "text", ["توقيف", "موقوف", "الايقاف", "الإيقاف", "معطل", "stopped", "suspended", "blocked", "inactive"], 40),
-  f("last_deal_date", "تاريخ التعامل", "date", ["تاريخ التعامل", "اخر تعامل", "آخر تعامل", "تاريخ اخر تعامل", "last deal", "last transaction", "last deal date"], 40),
+  f(
+    "warehouse",
+    "المخزن",
+    "text",
+    [
+      "المخزن",
+      "المستودع",
+      "الفرع",
+      "المخزن الرئيسي",
+      "اسم المخزن",
+      "رقم المخزن",
+      "warehouse",
+      "store",
+      "storehouse",
+      "branch",
+      "location",
+      "site",
+    ],
+    60,
+  ),
+  f(
+    "quantity",
+    "الكمية",
+    "number",
+    ["الكمية", "الكميه", "quantity", "qty", "الرصيد", "الكمية المنقولة"],
+    20,
+  ),
+  f(
+    "snapshot_date",
+    "التاريخ",
+    "date",
+    ["التاريخ", "تاريخ", "date", "as of", "asof", "snapshot date"],
+    20,
+  ),
+  f(
+    "movement_date",
+    "تاريخ الحركة",
+    "date",
+    ["تاريخ الحركة", "تاريخ الحركه", "movement date", "trx date", "transaction date", "التاريخ"],
+    25,
+  ),
+  f(
+    "movement_type",
+    "نوع الحركة",
+    "text",
+    ["نوع الحركة", "نوع الحركه", "movement type", "trx type", "type", "البيان"],
+    25,
+  ),
+  f(
+    "qty_in",
+    "وارد",
+    "number",
+    ["وارد", "الوارد", "ادخال", "الداخل", "in", "qty in", "received qty", "inbound"],
+    30,
+  ),
+  f(
+    "qty_out",
+    "منصرف",
+    "number",
+    ["منصرف", "صادر", "المنصرف", "الخارج", "out", "qty out", "issued", "outbound"],
+    30,
+  ),
+  f(
+    "balance",
+    "الرصيد",
+    "number",
+    ["balance", "closing balance", "رصيد الحركة", "الرصيد بعد الحركة"],
+    15,
+  ),
+  f(
+    "reference",
+    "المرجع",
+    "text",
+    ["المرجع", "رقم المستند", "المستند", "reference", "ref", "doc no", "document"],
+    30,
+  ),
+  f(
+    "customer_code",
+    "رقم العميل",
+    "text",
+    [
+      "رقم العميل",
+      "كود العميل",
+      "رقمالعميل",
+      "رمز العميل",
+      "customer code",
+      "customer id",
+      "client code",
+      "customer no",
+      "cust code",
+    ],
+    80,
+  ),
+  f(
+    "customer_name",
+    "اسم العميل",
+    "text",
+    ["اسم العميل", "العميل", "customer name", "customer", "client", "client name"],
+    40,
+  ),
+  f(
+    "full_name",
+    "اسم العميل",
+    "text",
+    ["اسم العميل", "العميل", "الاسم", "اسم الزبون", "customer name", "full name", "name"],
+    45,
+  ),
+  f(
+    "account_no",
+    "رقم الحساب",
+    "text",
+    ["رقم الحساب", "رقمالحساب", "الحساب", "account", "account no", "account number", "gl account"],
+    50,
+  ),
+  f(
+    "customer_group",
+    "المجموعة",
+    "text",
+    ["المجموعة", "المجموعه", "مجموعة العميل", "الفئة", "group", "customer group", "class"],
+    40,
+  ),
+  f(
+    "suspended",
+    "توقيف",
+    "text",
+    ["توقيف", "موقوف", "الايقاف", "الإيقاف", "معطل", "stopped", "suspended", "blocked", "inactive"],
+    40,
+  ),
+  f(
+    "last_deal_date",
+    "تاريخ التعامل",
+    "date",
+    [
+      "تاريخ التعامل",
+      "اخر تعامل",
+      "آخر تعامل",
+      "تاريخ اخر تعامل",
+      "last deal",
+      "last transaction",
+      "last deal date",
+    ],
+    40,
+  ),
 
-  f("supplier_code", "كود المورد", "text", ["كود المورد", "رقم المورد", "رمز المورد", "supplier code", "vendor code", "vendor id", "supplier no"], 50),
-  f("supplier_name", "اسم المورد", "text", ["اسم المورد", "المورد", "supplier name", "supplier", "vendor", "vendor name"], 45),
-  f("invoice_ref", "رقم الفاتورة", "text", ["رقم الفاتورة", "رقم الفاتوره", "الفاتورة", "invoice", "invoice no", "invoice ref", "bill no"], 40),
-  f("due_date", "تاريخ الاستحقاق", "date", ["تاريخ الاستحقاق", "الاستحقاق", "due date", "maturity"], 40),
-  f("amount", "المبلغ", "number", ["المبلغ", "القيمة", "القيمه", "الاجمالي", "amount", "value", "total"], 30),
-  f("cashier_code", "كود الصندوق", "text", ["كود الصندوق", "رقم الصندوق", "cashier code", "cash box", "till"], 40),
-  f("cashier_name", "اسم الصندوق", "text", ["اسم الصندوق", "الصندوق", "cashier name", "cashier"], 40),
+  f(
+    "supplier_code",
+    "كود المورد",
+    "text",
+    [
+      "كود المورد",
+      "رقم المورد",
+      "رمز المورد",
+      "supplier code",
+      "vendor code",
+      "vendor id",
+      "supplier no",
+    ],
+    50,
+  ),
+  f(
+    "supplier_name",
+    "اسم المورد",
+    "text",
+    ["اسم المورد", "المورد", "supplier name", "supplier", "vendor", "vendor name"],
+    45,
+  ),
+  f(
+    "invoice_ref",
+    "رقم الفاتورة",
+    "text",
+    ["رقم الفاتورة", "رقم الفاتوره", "الفاتورة", "invoice", "invoice no", "invoice ref", "bill no"],
+    40,
+  ),
+  f(
+    "due_date",
+    "تاريخ الاستحقاق",
+    "date",
+    ["تاريخ الاستحقاق", "الاستحقاق", "due date", "maturity"],
+    40,
+  ),
+  f(
+    "amount",
+    "المبلغ",
+    "number",
+    ["المبلغ", "القيمة", "القيمه", "الاجمالي", "amount", "value", "total"],
+    30,
+  ),
+  f(
+    "cashier_code",
+    "كود الصندوق",
+    "text",
+    ["كود الصندوق", "رقم الصندوق", "cashier code", "cash box", "till"],
+    40,
+  ),
+  f(
+    "cashier_name",
+    "اسم الصندوق",
+    "text",
+    ["اسم الصندوق", "الصندوق", "cashier name", "cashier"],
+    40,
+  ),
   f("sent", "مرسل", "number", ["مرسل", "المرسل", "sent", "outgoing"], 30),
   f("received", "مستلم", "number", ["مستلم", "المستلم", "received", "incoming"], 30),
   f("pending", "معلق", "number", ["معلق", "المعلق", "pending", "suspense"], 30),
-  f("phone", "الهاتف", "text", ["الهاتف", "الجوال", "رقم الهاتف", "رقم التلفون", "التلفون", "phone", "mobile", "tel", "telephone"], 50),
+  f(
+    "phone",
+    "الهاتف",
+    "text",
+    [
+      "الهاتف",
+      "الجوال",
+      "رقم الهاتف",
+      "رقم التلفون",
+      "التلفون",
+      "phone",
+      "mobile",
+      "tel",
+      "telephone",
+    ],
+    50,
+  ),
   f("city", "المدينة", "text", ["المدينة", "المدينه", "city", "town"], 40),
 ];
 
@@ -209,7 +635,6 @@ export function loadCustomSynonyms(): void {
   }
 }
 
-
 /** الاسم الرسمي الوحيد لأي حقل — يُستخدم في كل الواجهات. */
 export function officialLabel(field: string): string {
   return BY_FIELD.get(field)?.label ?? field;
@@ -228,10 +653,26 @@ export function fieldKind(field: string): FieldKind {
 // ---------------------------------------------------------------------------
 
 const AR_DIGITS: Record<string, string> = {
-  "٠": "0", "١": "1", "٢": "2", "٣": "3", "٤": "4",
-  "٥": "5", "٦": "6", "٧": "7", "٨": "8", "٩": "9",
-  "۰": "0", "۱": "1", "۲": "2", "۳": "3", "۴": "4",
-  "۵": "5", "۶": "6", "۷": "7", "۸": "8", "۹": "9",
+  "٠": "0",
+  "١": "1",
+  "٢": "2",
+  "٣": "3",
+  "٤": "4",
+  "٥": "5",
+  "٦": "6",
+  "٧": "7",
+  "٨": "8",
+  "٩": "9",
+  "۰": "0",
+  "۱": "1",
+  "۲": "2",
+  "۳": "3",
+  "۴": "4",
+  "۵": "5",
+  "۶": "6",
+  "۷": "7",
+  "۸": "8",
+  "۹": "9",
 };
 
 /**
@@ -261,7 +702,6 @@ export function normalizeKey(s: unknown): string {
   return base.length > 3 && base.startsWith("ال") ? base.slice(2) : base;
 }
 
-
 /** مسافة ليفنشتاين (تُستخدم للمطابقة التقريبية والأخطاء الإملائية). */
 export function levenshtein(a: string, b: string): number {
   if (a === b) return 0;
@@ -271,11 +711,7 @@ export function levenshtein(a: string, b: string): number {
   for (let i = 1; i <= a.length; i++) {
     const cur = [i];
     for (let j = 1; j <= b.length; j++) {
-      cur[j] = Math.min(
-        prev[j] + 1,
-        cur[j - 1] + 1,
-        prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
     }
     prev = cur;
   }
@@ -380,7 +816,7 @@ export function matchHeader(header: string, opts: MatchOptions = {}): HeaderMatc
   return {
     header,
     field: accepted?.field ?? null,
-    score: accepted?.score ?? (top?.score ?? 0),
+    score: accepted?.score ?? top?.score ?? 0,
     source: accepted?.source ?? null,
     suggestions: scored.slice(0, 5).map((s) => ({ field: s.field, score: s.score })),
   };
@@ -419,19 +855,75 @@ export function matchHeaders(
   return { matches, map, unmatched: headers.filter((h) => !map[h]) };
 }
 
+/**
+ * Parse Arabic/Persian and Western spreadsheet numbers without silently
+ * removing decimal separators or turning malformed text into zero.
+ */
+export function parseLocalizedNumber(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (value == null) return null;
+  let input = String(value).trim();
+  if (!input) return null;
+  try {
+    input = input.normalize("NFKC");
+  } catch {
+    // Keep the original value when Unicode normalization is unavailable.
+  }
+  input = input
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "")
+    .replace(/[٠-٩۰-۹]/g, (digit) => AR_DIGITS[digit] ?? digit)
+    .replace(/[−–—]/g, "-")
+    .replace(/(?:ريال(?:يمني)?|ر\.?\s?ي\.?|ر\.?\s?س\.?|YER|SAR|USD|﷼|[$€£])/gi, "")
+    .replace(/[\u00A0\u202F\s]/g, "")
+    .replace(/٬/g, "")
+    .replace(/٫/g, ".");
+
+  const commaCount = (input.match(/,/g) ?? []).length;
+  const dotCount = (input.match(/\./g) ?? []).length;
+  if (commaCount && dotCount) {
+    const decimalSeparator = input.lastIndexOf(",") > input.lastIndexOf(".") ? "," : ".";
+    const groupingSeparator = decimalSeparator === "," ? "." : ",";
+    if (input.split(decimalSeparator).length !== 2) return null;
+    const parts = input.split(decimalSeparator);
+    const integerPart = parts[0]!;
+    const fractionPart = parts[1]!;
+    if (!fractionPart || !/^\d+$/.test(fractionPart)) return null;
+    const groups = integerPart.split(groupingSeparator);
+    if (
+      groups.length > 1 &&
+      (groups[0] === "" || groups.slice(1).some((group) => !/^\d{3}$/.test(group)))
+    ) {
+      return null;
+    }
+    input = groups.join("") + "." + fractionPart;
+  } else if (commaCount) {
+    const groups = input.split(",");
+    if (groups.some((group) => !/^\d+$/.test(group))) return null;
+    if (groups.length === 2 && groups[1]!.length <= 2) {
+      input = groups[0] + "." + groups[1];
+    } else if (groups.length > 1 && groups.slice(1).every((group) => group.length === 3)) {
+      input = groups.join("");
+    } else {
+      return null;
+    }
+  } else if (dotCount > 1) {
+    const groups = input.split(".");
+    if (!groups.every((group) => /^\d+$/.test(group))) return null;
+    if (!groups.slice(1).every((group) => group.length === 3)) return null;
+    input = groups.join("");
+  }
+
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(input)) return null;
+  const parsed = Number(input);
+  return Number.isFinite(parsed) ? parsed : null;
+}
 
 /** تحويل قيمة خام إلى نوع الحقل الرسمي. */
 export function coerceValue(field: string, value: unknown): unknown {
   const kind = fieldKind(field);
   if (value == null || value === "") return value;
   if (kind === "number") {
-    const n = Number(
-      String(value)
-        .replace(/[٠-٩]/g, (d) => AR_DIGITS[d] ?? d)
-        .replace(/[,\s]/g, "")
-        .replace(/[^\d.\-]/g, ""),
-    );
-    return Number.isFinite(n) ? n : null;
+    return parseLocalizedNumber(value);
   }
   if (kind === "date") {
     const s = String(value).trim();

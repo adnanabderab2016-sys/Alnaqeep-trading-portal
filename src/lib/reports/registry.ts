@@ -234,7 +234,11 @@ export function getReport(id: string): ReportDef | undefined {
 }
 
 /** التقارير مجمّعة حسب التصنيف وبالترتيب المعتمد. */
-export function reportsByCategory(): Array<{ category: ReportCategory; label: string; reports: ReportDef[] }> {
+export function reportsByCategory(): Array<{
+  category: ReportCategory;
+  label: string;
+  reports: ReportDef[];
+}> {
   return REPORT_CATEGORY_ORDER.map((category) => ({
     category,
     label: REPORT_CATEGORY_LABEL[category],

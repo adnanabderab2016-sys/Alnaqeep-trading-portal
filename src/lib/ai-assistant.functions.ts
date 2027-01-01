@@ -3,18 +3,31 @@ import { aiApiKey, aiChatCompletionsUrl } from "@/lib/ai/gateway.server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { requirePermission } from "@/lib/rbac-guard";
-import { sanitizeConversation, READ_ONLY_DIRECTIVE, INTERNAL_SCOPE_DIRECTIVE } from "@/lib/ai/guardrails";
+import {
+  sanitizeConversation,
+  READ_ONLY_DIRECTIVE,
+  INTERNAL_SCOPE_DIRECTIVE,
+} from "@/lib/ai/guardrails";
 import { sanitizeUntrusted, redactSensitive, routeAiRequest } from "@/lib/ai/sanitize";
 import {
-  buildDeterministicMetrics, NUMERIC_BAN_DIRECTIVE, pickModel, deterministicAnswer,
-  verifyNumericGrounding, extractStructuredRecommendations,
+  buildDeterministicMetrics,
+  NUMERIC_BAN_DIRECTIVE,
+  pickModel,
+  deterministicAnswer,
+  verifyNumericGrounding,
+  extractStructuredRecommendations,
 } from "@/lib/ai/deterministic";
 
 const inputSchema = z.object({
-  messages: z.array(z.object({
-    role: z.enum(["user", "assistant", "system"]),
-    content: z.string().min(1).max(4000),
-  })).min(1).max(20),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant", "system"]),
+        content: z.string().min(1).max(4000),
+      }),
+    )
+    .min(1)
+    .max(20),
 });
 
 export const askAiAssistant = createServerFn({ method: "POST" })
@@ -81,11 +94,14 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     const turnover = turnRes.data ?? [];
     const receivables = recRes.data ?? [];
 
-    const skus = Array.from(new Set<string>([
-      ...((topSummary as any[]).slice(0, 10).map((r: any) => r.sku as string)),
-      ...((low as any[]).slice(0, 10).map((r: any) => r.sku as string)),
-    ]));
-    const nameMap: Record<string, { name: string; unit: string | null; category: string | null }> = {};
+    const skus = Array.from(
+      new Set<string>([
+        ...(topSummary as any[]).slice(0, 10).map((r: any) => r.sku as string),
+        ...(low as any[]).slice(0, 10).map((r: any) => r.sku as string),
+      ]),
+    );
+    const nameMap: Record<string, { name: string; unit: string | null; category: string | null }> =
+      {};
     if (skus.length) {
       const { data: prods } = await context.supabase
         .from("ai_products_snapshot")
@@ -114,15 +130,17 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       current_qty: Number(r.current_qty),
       avg_daily: Number(r.avg_daily),
       days_left: r.days_left == null ? null : Number(r.days_left),
-      reason: r.days_left != null && Number(r.days_left) <= 3
-        ? "قرب نفاد حرج"
-        : "انخفاض المخزون مقابل متوسط الطلب اليومي",
+      reason:
+        r.days_left != null && Number(r.days_left) <= 3
+          ? "قرب نفاد حرج"
+          : "انخفاض المخزون مقابل متوسط الطلب اليومي",
     }));
     const topFrozen = (turnover as any[])
       .filter((r) => Number(r.frozen_capital) > 0)
       .slice(0, 15)
       .map((r) => ({
-        sku: r.sku, name: r.name,
+        sku: r.sku,
+        name: r.name,
         stock: Number(r.current_qty),
         turnover_days: r.turnover_days != null ? Math.round(Number(r.turnover_days)) : null,
         frozen: Math.round(Number(r.frozen_capital)),
@@ -139,19 +157,26 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       products_total: Number(prodCount.count ?? 0),
       customers_total: Number(custCount.count ?? 0),
       sales_records_total: Number(salesRows.count ?? 0),
-      sales_total_qty: Math.round(
-        (topSummary as any[]).reduce((a, r) => a + Number(r.total_qty ?? 0), 0) * 100,
-      ) / 100,
-      sales_total_revenue: Math.round(
-        (topSummary as any[]).reduce((a, r) => a + Number(r.total_revenue ?? 0), 0) * 100,
-      ) / 100,
+      sales_total_qty:
+        Math.round((topSummary as any[]).reduce((a, r) => a + Number(r.total_qty ?? 0), 0) * 100) /
+        100,
+      sales_total_revenue:
+        Math.round(
+          (topSummary as any[]).reduce((a, r) => a + Number(r.total_revenue ?? 0), 0) * 100,
+        ) / 100,
       low_stock_items_total: (low as any[]).length,
       analysis_window_months: 6,
     };
 
     const rawCtx = {
-      kpis, obligations, receivables, cashiers, portfolio,
-      top_sellers: topSellers, low_stock: lowStock, top_frozen_items: topFrozen,
+      kpis,
+      obligations,
+      receivables,
+      cashiers,
+      portfolio,
+      top_sellers: topSellers,
+      low_stock: lowStock,
+      top_frozen_items: topFrozen,
     };
     // سياسة التوجيه: البيانات الحساسة لا تخرج؛ ما يُمرَّر للنموذج مجرّد من هوية العملاء.
     const routing = routeAiRequest(rawCtx);
@@ -173,7 +198,6 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       historicalPoints,
     });
 
-
     // توجيه ديناميكي: البيانات الحساسة تُعالج محلياً بلا أي نموذج خارجي.
     const model = pickModel(routing.tier, {
       complex: safeMessages[safeMessages.length - 1].content.length > 220,
@@ -182,8 +206,14 @@ export const askAiAssistant = createServerFn({ method: "POST" })
       await context.supabase.rpc("ai_record_usage", {
         _request_id: crypto.randomUUID(),
         _model: "local_deterministic",
-        _input_tokens: 0, _output_tokens: 0, _cost: 0, _ms: 0,
-        _feature: "assistant", _status: "local_private", _routing_tier: routing.tier, _org: "default",
+        _input_tokens: 0,
+        _output_tokens: 0,
+        _cost: 0,
+        _ms: 0,
+        _feature: "assistant",
+        _status: "local_private",
+        _routing_tier: routing.tier,
+        _org: "default",
       });
       return {
         answer: deterministicAnswer(metrics),
@@ -194,7 +224,15 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         ungrounded_numbers: [] as number[],
       };
     }
-    const hasData = !!(kpis || topSellers.length || lowStock.length || obligations.length || receivables.length || cashiers.length || topFrozen.length);
+    const hasData = !!(
+      kpis ||
+      topSellers.length ||
+      lowStock.length ||
+      obligations.length ||
+      receivables.length ||
+      cashiers.length ||
+      topFrozen.length
+    );
 
     const systemMsg = {
       role: "system" as const,
@@ -202,14 +240,16 @@ export const askAiAssistant = createServerFn({ method: "POST" })
         READ_ONLY_DIRECTIVE,
         INTERNAL_SCOPE_DIRECTIVE,
         NUMERIC_BAN_DIRECTIVE,
-        "أنت مساعد ذكاء أعمال داخل «بوابة العامري الذكية». أجب بالعربية فقط، واعتمد كلياً على البيانات الداخلية المعتمدة المرفقة (الطلبات والمخزون والأسعار والعملاء).",
-        hasData ? "" : "تنبيه: لا توجد بيانات داخلية معتمدة بعد — أخبر المستخدم بذلك ولا تختلق أي أرقام.",
+        "أنت مساعد ذكاء أعمال داخل «بوابة النقيب الذكية». أجب بالعربية فقط، واعتمد كلياً على البيانات الداخلية المعتمدة المرفقة (الطلبات والمخزون والأسعار والعملاء).",
+        hasData
+          ? ""
+          : "تنبيه: لا توجد بيانات داخلية معتمدة بعد — أخبر المستخدم بذلك ولا تختلق أي أرقام.",
         "قواعد صياغة التوصيات (التزم بها حرفياً):",
-        "1) لا تعرض قوائم أكواد فقط. كل توصية = **مهمة إدارية بصيغة الأمر**، مثل: \"إجراء طلب شراء عاجل للصنف …\".",
+        '1) لا تعرض قوائم أكواد فقط. كل توصية = **مهمة إدارية بصيغة الأمر**، مثل: "إجراء طلب شراء عاجل للصنف …".',
         "2) للمنتجات منخفضة المخزون اذكر: اسم المنتج (وإلا SKU)، رمز SKU بين قوسين، الوحدة إن توفرت، الكمية الحالية، متوسط الطلب اليومي، الأيام المتبقية للنفاد، وسبب التوصية.",
         "3) للأصناف الأكثر مبيعاً اذكر: اسم المنتج، SKU، إجمالي الكمية، الإيراد، متوسط الطلب اليومي، وسبب اقتراح الترويج (مثل: طلب مرتفع مستقر أو ريادة إيراد).",
         "4) استخدم Markdown: عنوان قصير للمهمة ثم قائمة نقاط للتفاصيل. رتّب المهام بالأولوية (الأعاجل أولاً).",
-        "5) إن كان الاسم غير متوفر اكتب \"(الاسم غير متوفر في المزامنة)\" ولا تخترع اسماً.",
+        '5) إن كان الاسم غير متوفر اكتب "(الاسم غير متوفر في المزامنة)" ولا تخترع اسماً.',
         "6) لا تستخدم أي مصادر خارج البيانات المرفقة.",
         "7) البيانات تشمل: مؤشرات السيولة (kpis)، الالتزامات القادمة للموردين (obligations)، أعمار ديون العملاء (receivables)، حركة الوسطاء والصرافين (cashiers)، الأكثر مبيعاً (top_sellers)، منخفضة المخزون (low_stock)، ورأس المال المجمد (top_frozen_items). قدّم توصيات مالية وتشغيلية على كل محور عند وجود بياناته.",
         "8) الإجماليات العامة موجودة في computed_metrics: products_total = إجمالي عدد الأصناف، customers_total = عدد العملاء، sales_total_qty = إجمالي كميات المبيعات خلال فترة التحليل، sales_total_revenue = إجمالي الإيراد، low_stock_items_total = عدد الأصناف قريبة النفاد، analysis_window_months = طول فترة التحليل بالأشهر. استخدم هذه المفاتيح حصراً عند السؤال عن أي إجمالي عام، ولا تستخدم مجاميع أعلى 10 أصناف (top_sellers_total_qty) للإجابة عن إجمالي المبيعات.",
@@ -218,9 +258,10 @@ export const askAiAssistant = createServerFn({ method: "POST" })
           : `تنبيه تنبؤي: ${metrics.forecast.message} — ممنوع تقديم أي توقع مستقبلي، واذكر هذه الرسالة صراحة عند طلب التنبؤ.`,
         `المؤشرات المحسوبة مسبقاً (computed_metrics — اقتبسها كما هي): ${JSON.stringify(metrics.computed)}`,
         `البيانات (JSON): ${JSON.stringify(compactCtx)}`,
-      ].filter(Boolean).join("\n"),
+      ]
+        .filter(Boolean)
+        .join("\n"),
     };
-
 
     const startedAt = Date.now();
     const requestId = crypto.randomUUID();
@@ -267,7 +308,11 @@ export const askAiAssistant = createServerFn({ method: "POST" })
     // Chat transcript write: exactly 2 rows per turn (user + assistant). Not a bulk import.
     // eslint-disable-next-line no-restricted-syntax
     await context.supabase.from("ai_assistant_messages").insert([
-      { user_id: context.userId, role: "user", content: safeMessages[safeMessages.length - 1].content },
+      {
+        user_id: context.userId,
+        role: "user",
+        content: safeMessages[safeMessages.length - 1].content,
+      },
       { user_id: context.userId, role: "assistant", content: answer },
     ]);
 

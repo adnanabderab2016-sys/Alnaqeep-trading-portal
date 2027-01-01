@@ -1,4 +1,4 @@
-package com.alamri.portal;
+package com.alnaqeep.portal;
 
 import android.os.Bundle;
 
@@ -7,7 +7,7 @@ import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 
 /**
- * بوابة العامري الذكية — النشاط الرئيسي.
+ * بوابة النقيب الذكية — النشاط الرئيسي.
  *
  * الحماية ضد التقاط الشاشة وتسجيلها مفعّلة افتراضيًا عبر FLAG_SECURE،
  * وتُعاد تلقائيًا عند إنشاء النشاط أو استئنافه من الخلفية.

@@ -1,5 +1,5 @@
 /**
- * الإعداد المركزي لحماية الشاشة (Screen Protection) — بوابة العامري الذكية.
+ * الإعداد المركزي لحماية الشاشة (Screen Protection) — بوابة النقيب الذكية.
  *
  * التنفيذ الفعلي للحماية في الطبقة الأصلية:
  *  - Android: FLAG_SECURE (منع Screenshot وتسجيل الشاشة وإخفاء المحتوى في Recent Apps).
@@ -26,7 +26,11 @@ type NativePlugin = { setEnabled: (o: { enabled: boolean }) => Promise<void> };
 
 function nativePlugin(): NativePlugin | null {
   if (typeof window === "undefined") return null;
-  const cap = (window as unknown as { Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> } }).Capacitor;
+  const cap = (
+    window as unknown as {
+      Capacitor?: { isNativePlatform?: () => boolean; Plugins?: Record<string, unknown> };
+    }
+  ).Capacitor;
   if (!cap?.isNativePlatform?.()) return null;
   return (cap.Plugins?.["ScreenProtection"] as NativePlugin | undefined) ?? null;
 }

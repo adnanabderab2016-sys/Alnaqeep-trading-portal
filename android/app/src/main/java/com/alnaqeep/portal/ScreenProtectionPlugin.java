@@ -1,4 +1,4 @@
-package com.alamri.portal;
+package com.alnaqeep.portal;
 
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;

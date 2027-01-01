@@ -3,7 +3,15 @@
  * الهدف: إثبات التوافق الخلفي (Backward Compatibility) وعدم تغيّر السلوك.
  */
 import { describe, it, expect } from "vitest";
-import { apiError, apiOk, apiPreflight, apiMethodNotAllowed, bearerToken, validate, CORS_HEADERS } from "@/lib/api/http";
+import {
+  apiError,
+  apiOk,
+  apiPreflight,
+  apiMethodNotAllowed,
+  bearerToken,
+  validate,
+  CORS_HEADERS,
+} from "@/lib/api/http";
 import {
   ONYX_DATASETS,
   ONYX_LIMITS,
@@ -25,12 +33,22 @@ describe("طبقة API الموحّدة", () => {
   });
 
   it("تضيف حقولًا تفصيلية دون كسر رمز الخطأ", async () => {
-    expect(await apiError(413, "too_many_rows", { max: 100 }).json()).toEqual({ error: "too_many_rows", max: 100 });
+    expect(await apiError(413, "too_many_rows", { max: 100 }).json()).toEqual({
+      error: "too_many_rows",
+      max: 100,
+    });
   });
 
   it("تُرجع ترويسات CORS على كل الاستجابات", () => {
-    for (const res of [apiOk(), apiError(500, "internal_error"), apiPreflight(), apiMethodNotAllowed()]) {
-      expect(res.headers.get("access-control-allow-origin")).toBe(CORS_HEADERS["access-control-allow-origin"]);
+    for (const res of [
+      apiOk(),
+      apiError(500, "internal_error"),
+      apiPreflight(),
+      apiMethodNotAllowed(),
+    ]) {
+      expect(res.headers.get("access-control-allow-origin")).toBe(
+        CORS_HEADERS["access-control-allow-origin"],
+      );
     }
   });
 
@@ -40,8 +58,12 @@ describe("طبقة API الموحّدة", () => {
   });
 
   it("تستخرج توكن Bearer بغض النظر عن حالة الأحرف", () => {
-    expect(bearerToken(new Request("http://x", { headers: { authorization: "Bearer abc" } }))).toBe("abc");
-    expect(bearerToken(new Request("http://x", { headers: { authorization: "bearer  abc " } }))).toBe("abc");
+    expect(bearerToken(new Request("http://x", { headers: { authorization: "Bearer abc" } }))).toBe(
+      "abc",
+    );
+    expect(
+      bearerToken(new Request("http://x", { headers: { authorization: "bearer  abc " } })),
+    ).toBe("abc");
     expect(bearerToken(new Request("http://x"))).toBe("");
   });
 
@@ -70,7 +92,11 @@ describe("تكامل Onyx — تطبيع البيانات", () => {
   });
 
   it("products: يستبعد الصفوف بدون SKU ويحوّل الأرقام", () => {
-    const out = normalizeOnyxRows("products", [{ sku: " A1 ", name: "زيت", price: "10" }, { name: "بدون" }], "b1");
+    const out = normalizeOnyxRows(
+      "products",
+      [{ sku: " A1 ", name: "زيت", price: "10" }, { name: "بدون" }],
+      "b1",
+    );
     expect(out).toEqual([
       { batch_id: "b1", sku: "A1", name: "زيت", unit: null, category: null, price: 10, cost: null },
     ]);
@@ -87,13 +113,23 @@ describe("تكامل Onyx — تطبيع البيانات", () => {
   });
 
   it("sales: يشترط SKU وتاريخ البيع معًا", () => {
-    const out = normalizeOnyxRows("sales", [{ sku: "A1", sale_date: "2026-01-01", quantity: 2, revenue: 20 }, { sku: "A2" }], "b1");
+    const out = normalizeOnyxRows(
+      "sales",
+      [{ sku: "A1", sale_date: "2026-01-01", quantity: 2, revenue: 20 }, { sku: "A2" }],
+      "b1",
+    );
     expect(out).toHaveLength(1);
     expect(out[0]).toMatchObject({ sku: "A1", quantity: 2, revenue: 20, customer_code: "" });
   });
 
   it("customers: يستبعد الصفوف بدون كود", () => {
-    const out = normalizeOnyxRows("customers", [{ code: "C1", name: "أحمد" }, { name: "بلا كود" }], "b1");
-    expect(out).toEqual([{ batch_id: "b1", code: "C1", name: "أحمد", phone: null, city: null, tier: null }]);
+    const out = normalizeOnyxRows(
+      "customers",
+      [{ code: "C1", name: "أحمد" }, { name: "بلا كود" }],
+      "b1",
+    );
+    expect(out).toEqual([
+      { batch_id: "b1", code: "C1", name: "أحمد", phone: null, city: null, tier: null },
+    ]);
   });
 });

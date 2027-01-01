@@ -1,18 +1,32 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
-  Home, Search, ShoppingCart, ClipboardList, User, Megaphone,
-  Plus, Minus, Trash2, ArrowRight, ShieldCheck, Copy, Check,
+  Home,
+  Search,
+  ShoppingCart,
+  ClipboardList,
+  User,
+  Megaphone,
+  Plus,
+  Minus,
+  Trash2,
+  ArrowRight,
+  ShieldCheck,
+  Copy,
+  Check,
 } from "lucide-react";
 import { toast, Toaster } from "sonner";
 
 export const Route = createFileRoute("/demo")({
   head: () => ({
     meta: [
-      { title: "عرض تجريبي — بوابة العامري" },
-      { name: "description", content: "وضع تجريبي آمن ومعزول لاستعراض تجربة المتجر دون بيانات حقيقية." },
+      { title: "عرض تجريبي — بوابة النقيب" },
+      {
+        name: "description",
+        content: "وضع تجريبي آمن ومعزول لاستعراض تجربة المتجر دون بيانات حقيقية.",
+      },
       { name: "robots", content: "noindex,nofollow" },
-      { property: "og:title", content: "عرض تجريبي — بوابة العامري" },
+      { property: "og:title", content: "عرض تجريبي — بوابة النقيب" },
       { property: "og:description", content: "بيئة معزولة لتقييم واجهات التطبيق فقط." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -22,7 +36,16 @@ export const Route = createFileRoute("/demo")({
 });
 
 // ---- Mock (anonymized) data — no DB, no secrets ----
-type DemoProduct = { id: string; name: string; sku: string; unit: string; price: number; stock: number; category: string; image: string };
+type DemoProduct = {
+  id: string;
+  name: string;
+  sku: string;
+  unit: string;
+  price: number;
+  stock: number;
+  category: string;
+  image: string;
+};
 const CATS = [
   { id: "grains", name: "حبوب وبقوليات" },
   { id: "oils", name: "زيوت وسمن" },
@@ -32,7 +55,13 @@ const CATS = [
   { id: "drinks", name: "مشروبات" },
 ];
 const P = (i: number, name: string, cat: string, price: number, unit = "كرتون"): DemoProduct => ({
-  id: `demo-${i}`, name, sku: `SKU-${1000 + i}`, unit, price, stock: 20 + (i * 7) % 80, category: cat,
+  id: `demo-${i}`,
+  name,
+  sku: `SKU-${1000 + i}`,
+  unit,
+  price,
+  stock: 20 + ((i * 7) % 80),
+  category: cat,
   image: `https://images.unsplash.com/photo-15${(10000000 + i * 137) % 90000000}?w=400&q=60&auto=format`,
 });
 const PRODUCTS: DemoProduct[] = [
@@ -67,7 +96,14 @@ const DEMO_ORDERS = [
 ];
 
 type Tab = "home" | "search" | "cart" | "orders" | "profile";
-type CartItem = { id: string; name: string; unit: string; price: number; qty: number; image: string };
+type CartItem = {
+  id: string;
+  name: string;
+  unit: string;
+  price: number;
+  qty: number;
+  image: string;
+};
 const fmt = (n: number) => new Intl.NumberFormat("ar-YE").format(n) + " ريال";
 
 function DemoApp() {
@@ -83,20 +119,25 @@ function DemoApp() {
     } catch {}
   }, []);
   useEffect(() => {
-    try { sessionStorage.setItem("demo_cart", JSON.stringify(cart)); } catch {}
+    try {
+      sessionStorage.setItem("demo_cart", JSON.stringify(cart));
+    } catch {}
   }, [cart]);
 
   const addToCart = (p: DemoProduct, qty = 1) => {
     setCart((prev) => {
       const ex = prev.find((x) => x.id === p.id);
-      if (ex) return prev.map((x) => x.id === p.id ? { ...x, qty: x.qty + qty } : x);
-      return [...prev, { id: p.id, name: p.name, unit: p.unit, price: p.price, qty, image: p.image }];
+      if (ex) return prev.map((x) => (x.id === p.id ? { ...x, qty: x.qty + qty } : x));
+      return [
+        ...prev,
+        { id: p.id, name: p.name, unit: p.unit, price: p.price, qty, image: p.image },
+      ];
     });
     toast.success("أُضيف إلى الطلب (تجريبي)");
   };
   const setQty = (id: string, qty: number) => {
     if (qty <= 0) return setCart((p) => p.filter((x) => x.id !== id));
-    setCart((p) => p.map((x) => x.id === id ? { ...x, qty } : x));
+    setCart((p) => p.map((x) => (x.id === id ? { ...x, qty } : x)));
   };
   const clearSession = () => {
     sessionStorage.removeItem("demo_cart");
@@ -127,13 +168,23 @@ function DemoApp() {
         <div className="max-w-4xl mx-auto px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4" />
-            <span>وضع العرض التجريبي — بيانات وهمية معزولة، لا تتصل بقاعدة البيانات ولا تُنفَّذ طلبات حقيقية.</span>
+            <span>
+              وضع العرض التجريبي — بيانات وهمية معزولة، لا تتصل بقاعدة البيانات ولا تُنفَّذ طلبات
+              حقيقية.
+            </span>
           </div>
           <div className="flex items-center gap-2">
-            <button onClick={shareLink} className="inline-flex items-center gap-1 bg-amber-950 text-amber-50 rounded-full px-3 py-1 hover:opacity-90">
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} مشاركة الرابط
+            <button
+              onClick={shareLink}
+              className="inline-flex items-center gap-1 bg-amber-950 text-amber-50 rounded-full px-3 py-1 hover:opacity-90"
+            >
+              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />} مشاركة
+              الرابط
             </button>
-            <button onClick={clearSession} className="inline-flex items-center gap-1 bg-white/60 rounded-full px-3 py-1 hover:bg-white/80">
+            <button
+              onClick={clearSession}
+              className="inline-flex items-center gap-1 bg-white/60 rounded-full px-3 py-1 hover:bg-white/80"
+            >
               <Trash2 className="w-3.5 h-3.5" /> مسح الجلسة
             </button>
           </div>
@@ -144,9 +195,12 @@ function DemoApp() {
       <header className="bg-hero-gradient text-primary-foreground sticky top-0 z-30 shadow-soft">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
           <button onClick={() => setTab("home")} className="font-extrabold text-lg">
-            بوابة العامري <span className="opacity-80 text-sm">— عرض تجريبي</span>
+            بوابة النقيب <span className="opacity-80 text-sm">— عرض تجريبي</span>
           </button>
-          <Link to="/" className="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1 inline-flex items-center gap-1">
+          <Link
+            to="/"
+            className="text-xs bg-white/15 hover:bg-white/25 rounded-full px-3 py-1 inline-flex items-center gap-1"
+          >
             الخروج <ArrowRight className="w-3.5 h-3.5" />
           </Link>
         </div>
@@ -159,7 +213,9 @@ function DemoApp() {
             <div className="flex-1 overflow-hidden">
               <div className="whitespace-nowrap animate-marquee font-extrabold text-sm inline-flex items-center gap-6">
                 {OFFERS.concat(OFFERS).map((o, i) => (
-                  <span key={i}>{o.label} — {fmt(o.price)}</span>
+                  <span key={i}>
+                    {o.label} — {fmt(o.price)}
+                  </span>
                 ))}
               </div>
             </div>
@@ -170,25 +226,38 @@ function DemoApp() {
       <main className="max-w-4xl mx-auto px-4 py-4">
         {tab === "home" && <HomeView onOpenCat={() => setTab("search")} onAdd={addToCart} />}
         {tab === "search" && <SearchView onAdd={addToCart} />}
-        {tab === "cart" && <CartView cart={cart} setQty={setQty} total={total} onCheckout={() => {
-          toast.info("هذا وضع تجريبي — لا تُنفَّذ طلبات حقيقية");
-        }} />}
+        {tab === "cart" && (
+          <CartView
+            cart={cart}
+            setQty={setQty}
+            total={total}
+            onCheckout={() => {
+              toast.info("هذا وضع تجريبي — لا تُنفَّذ طلبات حقيقية");
+            }}
+          />
+        )}
         {tab === "orders" && <OrdersView />}
         {tab === "profile" && <ProfileView onClear={clearSession} />}
       </main>
 
       <nav className="fixed bottom-0 inset-x-0 bg-card border-t z-30">
         <div className="max-w-4xl mx-auto grid grid-cols-5">
-          {([
-            { k: "home", label: "الرئيسية", Icon: Home },
-            { k: "search", label: "البحث", Icon: Search },
-            { k: "cart", label: "الطلب", Icon: ShoppingCart, badge: count },
-            { k: "orders", label: "طلباتي", Icon: ClipboardList },
-            { k: "profile", label: "حسابي", Icon: User },
-          ] as { k: Tab; label: string; Icon: typeof Home; badge?: number }[]).map(({ k, label, Icon, badge }) => {
+          {(
+            [
+              { k: "home", label: "الرئيسية", Icon: Home },
+              { k: "search", label: "البحث", Icon: Search },
+              { k: "cart", label: "الطلب", Icon: ShoppingCart, badge: count },
+              { k: "orders", label: "طلباتي", Icon: ClipboardList },
+              { k: "profile", label: "حسابي", Icon: User },
+            ] as { k: Tab; label: string; Icon: typeof Home; badge?: number }[]
+          ).map(({ k, label, Icon, badge }) => {
             const active = tab === k;
             return (
-              <button key={k} onClick={() => setTab(k)} className={`flex flex-col items-center py-2 gap-1 text-xs relative transition ${active ? "text-primary" : "text-muted-foreground"}`}>
+              <button
+                key={k}
+                onClick={() => setTab(k)}
+                className={`flex flex-col items-center py-2 gap-1 text-xs relative transition ${active ? "text-primary" : "text-muted-foreground"}`}
+              >
                 <div className="relative">
                   <Icon className="w-5 h-5" />
                   {badge ? (
@@ -207,7 +276,13 @@ function DemoApp() {
   );
 }
 
-function HomeView({ onOpenCat, onAdd }: { onOpenCat: () => void; onAdd: (p: DemoProduct) => void }) {
+function HomeView({
+  onOpenCat,
+  onAdd,
+}: {
+  onOpenCat: () => void;
+  onAdd: (p: DemoProduct) => void;
+}) {
   const featured = PRODUCTS.slice(0, 6);
   return (
     <div className="space-y-6">
@@ -215,7 +290,11 @@ function HomeView({ onOpenCat, onAdd }: { onOpenCat: () => void; onAdd: (p: Demo
         <h2 className="font-bold mb-2">التصنيفات</h2>
         <div className="grid grid-cols-3 gap-2">
           {CATS.map((c) => (
-            <button key={c.id} onClick={onOpenCat} className="rounded-xl bg-card border p-3 text-sm font-semibold hover:border-primary transition">
+            <button
+              key={c.id}
+              onClick={onOpenCat}
+              className="rounded-xl bg-card border p-3 text-sm font-semibold hover:border-primary transition"
+            >
               {c.name}
             </button>
           ))}
@@ -224,7 +303,9 @@ function HomeView({ onOpenCat, onAdd }: { onOpenCat: () => void; onAdd: (p: Demo
       <section>
         <h2 className="font-bold mb-2">مميزة اليوم</h2>
         <div className="grid grid-cols-2 gap-3">
-          {featured.map((p) => <ProductCard key={p.id} p={p} onAdd={onAdd} />)}
+          {featured.map((p) => (
+            <ProductCard key={p.id} p={p} onAdd={onAdd} />
+          ))}
         </div>
       </section>
     </div>
@@ -234,28 +315,45 @@ function HomeView({ onOpenCat, onAdd }: { onOpenCat: () => void; onAdd: (p: Demo
 function SearchView({ onAdd }: { onAdd: (p: DemoProduct) => void }) {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState<string | null>(null);
-  const list = useMemo(() => PRODUCTS.filter((p) =>
-    (!cat || p.category === cat) &&
-    (!q || p.name.includes(q) || p.sku.includes(q))
-  ), [q, cat]);
+  const list = useMemo(
+    () =>
+      PRODUCTS.filter(
+        (p) => (!cat || p.category === cat) && (!q || p.name.includes(q) || p.sku.includes(q)),
+      ),
+    [q, cat],
+  );
   return (
     <div className="space-y-3">
       <input
-        value={q} onChange={(e) => setQ(e.target.value)}
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
         placeholder="ابحث عن صنف أو SKU..."
         className="w-full rounded-xl border bg-card px-4 py-3 outline-none focus:border-primary"
       />
       <div className="flex gap-2 overflow-x-auto pb-1">
-        <button onClick={() => setCat(null)} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${!cat ? "bg-primary text-primary-foreground" : "bg-card"}`}>الكل</button>
+        <button
+          onClick={() => setCat(null)}
+          className={`shrink-0 rounded-full px-3 py-1 text-xs border ${!cat ? "bg-primary text-primary-foreground" : "bg-card"}`}
+        >
+          الكل
+        </button>
         {CATS.map((c) => (
-          <button key={c.id} onClick={() => setCat(c.id)} className={`shrink-0 rounded-full px-3 py-1 text-xs border ${cat === c.id ? "bg-primary text-primary-foreground" : "bg-card"}`}>
+          <button
+            key={c.id}
+            onClick={() => setCat(c.id)}
+            className={`shrink-0 rounded-full px-3 py-1 text-xs border ${cat === c.id ? "bg-primary text-primary-foreground" : "bg-card"}`}
+          >
             {c.name}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        {list.map((p) => <ProductCard key={p.id} p={p} onAdd={onAdd} />)}
-        {list.length === 0 && <div className="col-span-2 text-center text-sm text-muted-foreground py-8">لا نتائج</div>}
+        {list.map((p) => (
+          <ProductCard key={p.id} p={p} onAdd={onAdd} />
+        ))}
+        {list.length === 0 && (
+          <div className="col-span-2 text-center text-sm text-muted-foreground py-8">لا نتائج</div>
+        )}
       </div>
     </div>
   );
@@ -264,19 +362,37 @@ function SearchView({ onAdd }: { onAdd: (p: DemoProduct) => void }) {
 function ProductCard({ p, onAdd }: { p: DemoProduct; onAdd: (p: DemoProduct) => void }) {
   return (
     <div className="rounded-xl border bg-card p-3 flex flex-col">
-      <div className="aspect-square rounded-lg bg-muted mb-2 flex items-center justify-center text-3xl">🛒</div>
+      <div className="aspect-square rounded-lg bg-muted mb-2 flex items-center justify-center text-3xl">
+        🛒
+      </div>
       <div className="font-bold text-sm line-clamp-2 min-h-[2.5rem]">{p.name}</div>
-      <div className="text-xs text-muted-foreground mt-1">{p.unit} · {p.sku}</div>
+      <div className="text-xs text-muted-foreground mt-1">
+        {p.unit} · {p.sku}
+      </div>
       <div className="mt-1 font-extrabold text-primary">{fmt(p.price)}</div>
-      <button onClick={() => onAdd(p)} className="mt-2 inline-flex items-center justify-center gap-1 bg-primary text-primary-foreground rounded-lg py-2 text-sm font-bold hover:opacity-90">
+      <button
+        onClick={() => onAdd(p)}
+        className="mt-2 inline-flex items-center justify-center gap-1 bg-primary text-primary-foreground rounded-lg py-2 text-sm font-bold hover:opacity-90"
+      >
         <Plus className="w-4 h-4" /> إضافة
       </button>
     </div>
   );
 }
 
-function CartView({ cart, setQty, total, onCheckout }: { cart: CartItem[]; setQty: (id: string, q: number) => void; total: number; onCheckout: () => void }) {
-  if (cart.length === 0) return <div className="text-center text-muted-foreground py-16">الطلب فارغ</div>;
+function CartView({
+  cart,
+  setQty,
+  total,
+  onCheckout,
+}: {
+  cart: CartItem[];
+  setQty: (id: string, q: number) => void;
+  total: number;
+  onCheckout: () => void;
+}) {
+  if (cart.length === 0)
+    return <div className="text-center text-muted-foreground py-16">الطلب فارغ</div>;
   return (
     <div className="space-y-3">
       {cart.map((i) => (
@@ -284,12 +400,24 @@ function CartView({ cart, setQty, total, onCheckout }: { cart: CartItem[]; setQt
           <div className="w-12 h-12 rounded-lg bg-muted flex items-center justify-center">🛒</div>
           <div className="flex-1">
             <div className="font-bold text-sm">{i.name}</div>
-            <div className="text-xs text-muted-foreground">{fmt(i.price)} / {i.unit}</div>
+            <div className="text-xs text-muted-foreground">
+              {fmt(i.price)} / {i.unit}
+            </div>
           </div>
           <div className="flex items-center gap-1">
-            <button onClick={() => setQty(i.id, i.qty - 1)} className="w-8 h-8 rounded-full border flex items-center justify-center"><Minus className="w-3 h-3" /></button>
+            <button
+              onClick={() => setQty(i.id, i.qty - 1)}
+              className="w-8 h-8 rounded-full border flex items-center justify-center"
+            >
+              <Minus className="w-3 h-3" />
+            </button>
             <span className="w-8 text-center font-bold">{i.qty}</span>
-            <button onClick={() => setQty(i.id, i.qty + 1)} className="w-8 h-8 rounded-full border flex items-center justify-center"><Plus className="w-3 h-3" /></button>
+            <button
+              onClick={() => setQty(i.id, i.qty + 1)}
+              className="w-8 h-8 rounded-full border flex items-center justify-center"
+            >
+              <Plus className="w-3 h-3" />
+            </button>
           </div>
         </div>
       ))}
@@ -297,10 +425,15 @@ function CartView({ cart, setQty, total, onCheckout }: { cart: CartItem[]; setQt
         <span className="font-bold">الإجمالي</span>
         <span className="font-extrabold text-primary text-lg">{fmt(total)}</span>
       </div>
-      <button onClick={onCheckout} className="w-full bg-primary text-primary-foreground rounded-xl py-3 font-bold">
+      <button
+        onClick={onCheckout}
+        className="w-full bg-primary text-primary-foreground rounded-xl py-3 font-bold"
+      >
         إرسال الطلب (تجريبي — غير فعّال)
       </button>
-      <p className="text-xs text-center text-muted-foreground">لن يتم حفظ أو إرسال أي بيانات — هذا وضع عرض فقط.</p>
+      <p className="text-xs text-center text-muted-foreground">
+        لن يتم حفظ أو إرسال أي بيانات — هذا وضع عرض فقط.
+      </p>
     </div>
   );
 }
@@ -312,9 +445,13 @@ function OrdersView() {
         <div key={o.id} className="rounded-xl border bg-card p-4">
           <div className="flex items-center justify-between">
             <span className="font-extrabold">{o.id}</span>
-            <span className="text-xs bg-primary/10 text-primary rounded-full px-2 py-0.5 font-bold">{o.status}</span>
+            <span className="text-xs bg-primary/10 text-primary rounded-full px-2 py-0.5 font-bold">
+              {o.status}
+            </span>
           </div>
-          <div className="text-xs text-muted-foreground mt-1">{o.date} · {o.items} أصناف</div>
+          <div className="text-xs text-muted-foreground mt-1">
+            {o.date} · {o.items} أصناف
+          </div>
           <div className="mt-2 font-bold text-primary">{fmt(o.total)}</div>
         </div>
       ))}
@@ -338,7 +475,10 @@ function ProfileView({ onClear }: { onClear: () => void }) {
           <li>الجلسة تُحذف تلقائيًا عند إغلاق التبويب.</li>
         </ul>
       </div>
-      <button onClick={onClear} className="w-full rounded-xl border bg-card py-3 font-bold inline-flex items-center justify-center gap-2">
+      <button
+        onClick={onClear}
+        className="w-full rounded-xl border bg-card py-3 font-bold inline-flex items-center justify-center gap-2"
+      >
         <Trash2 className="w-4 h-4" /> مسح جلسة العرض الآن
       </button>
     </div>

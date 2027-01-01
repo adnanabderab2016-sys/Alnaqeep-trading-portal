@@ -15,11 +15,11 @@ def ksKeyPassword = keystoreProps['keyPassword'] ?: System.getenv('ANDROID_KEY_P
 def hasReleaseSigning = ksStoreFile != null && ksStorePassword != null && ksKeyAlias != null && ksKeyPassword != null
 
 android {
-    namespace = "com.alamri.portal"
+    namespace = "com.alnaqeep.portal"
     compileSdk = rootProject.ext.compileSdkVersion
 
     defaultConfig {
-        applicationId "com.alamri.portal"
+        applicationId "com.alnaqeep.portal"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 4

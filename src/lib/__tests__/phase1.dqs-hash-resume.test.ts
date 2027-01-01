@@ -7,7 +7,14 @@ import { evaluateDqs } from "@/lib/platform/dqs";
 import { decideImportGate, duplicateKey, type PriorJob } from "@/lib/platform/import-gate.logic";
 
 // ─────────────────── خادم رفع وهمي داخل الذاكرة (يحاكي دوال الخادم) ───────────────────
-type Session = { id: string; hash: string; size: number; chunkSize: number; total: number; status: string };
+type Session = {
+  id: string;
+  hash: string;
+  size: number;
+  chunkSize: number;
+  total: number;
+  status: string;
+};
 const sessions = new Map<string, Session>();
 const chunks = new Map<string, Map<number, Buffer>>();
 const byHash = new Map<string, string>();
@@ -31,7 +38,14 @@ vi.mock("@/lib/platform/upload-session.functions", () => ({
     }
     const id = `s${sessions.size + 1}`;
     const total = Math.max(1, Math.ceil(data.fileSize / data.chunkSize));
-    sessions.set(id, { id, hash: data.fileHash, size: data.fileSize, chunkSize: data.chunkSize, total, status: "active" });
+    sessions.set(id, {
+      id,
+      hash: data.fileHash,
+      size: data.fileSize,
+      chunkSize: data.chunkSize,
+      total,
+      status: "active",
+    });
     chunks.set(id, new Map());
     byHash.set(key, id);
     return { sessionId: id, confirmed: [], totalChunks: total, resumed: false, completed: false };
@@ -92,7 +106,9 @@ describe("تنفيذ البوابة في مسار الخادم", () => {
   const base = { humanApproved: false, hasHash: true, prior: [] as PriorJob[], action: null };
   it("يرفض <50 ولا يمكن تجاوزه بالاعتماد البشري", () => {
     expect(() => decideImportGate({ ...base, score: 40 })).toThrow(/DQS_REJECTED/);
-    expect(() => decideImportGate({ ...base, score: 40, humanApproved: true })).toThrow(/DQS_REJECTED/);
+    expect(() => decideImportGate({ ...base, score: 40, humanApproved: true })).toThrow(
+      /DQS_REJECTED/,
+    );
   });
   it("يوقف 50–74 حتى الاعتماد البشري", () => {
     expect(() => decideImportGate({ ...base, score: 60 })).toThrow(/DQS_HOLD/);
@@ -105,18 +121,24 @@ describe("تنفيذ البوابة في مسار الخادم", () => {
 });
 
 describe("كشف التكرار بـ SHA-256", () => {
-  const prior: PriorJob[] = [{ jobId: "j1", at: "2026-08-12", fileName: "a.xlsx", inserted: 10, updated: 2 }];
+  const prior: PriorJob[] = [
+    { jobId: "j1", at: "2026-08-12", fileName: "a.xlsx", inserted: 10, updated: 2 },
+  ];
   it("مفتاح التكرار = بصمة الملف + الجدول", () => {
     expect(duplicateKey("abc", "products")).toBe("abc:products");
   });
   it("الرفع الأول يمر ثم الثاني يُكتشف كمكرر", () => {
-    expect(decideImportGate({ score: 95, humanApproved: false, hasHash: true, prior: [], action: null }).duplicate).toBeNull();
+    expect(
+      decideImportGate({ score: 95, humanApproved: false, hasHash: true, prior: [], action: null })
+        .duplicate,
+    ).toBeNull();
     expect(() =>
       decideImportGate({ score: 95, humanApproved: false, hasHash: true, prior, action: null }),
     ).toThrow(/DUPLICATE_FILE/);
   });
   it("الخيارات الأربعة تعمل", () => {
-    const run = (action: any) => decideImportGate({ score: 95, humanApproved: false, hasHash: true, prior, action });
+    const run = (action: any) =>
+      decideImportGate({ score: 95, humanApproved: false, hasHash: true, prior, action });
     expect(run("ignore").proceed).toBe(false);
     expect(run("replace").proceed).toBe(true);
     expect(run("merge").proceed).toBe(true);

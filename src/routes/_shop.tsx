@@ -5,7 +5,17 @@ import { useCart } from "@/hooks/use-cart";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useRealtime } from "@/lib/realtime/channel";
-import { Home, Search, ClipboardList, User, Shield, Bell, Megaphone, RefreshCw, Tag } from "lucide-react";
+import {
+  Home,
+  Search,
+  ClipboardList,
+  User,
+  Shield,
+  Bell,
+  Megaphone,
+  RefreshCw,
+  Tag,
+} from "lucide-react";
 import InstallPrompt from "@/components/InstallPrompt";
 import Countdown from "@/components/Countdown";
 import { installOutboxListeners } from "@/lib/order-outbox";
@@ -69,13 +79,16 @@ function ShopLayout() {
     },
   });
 
-
   // Realtime: refresh unread badge instantly on new notifications
-  useRealtime(user ? `notif-badge-${user.id}` : null, [{ table: "notifications" }], () => {
-    qc.invalidateQueries({ queryKey: ["notif-count"] });
-    qc.invalidateQueries({ queryKey: ["order-updates-count"] });
-  }, [user?.id, qc]);
-
+  useRealtime(
+    user ? `notif-badge-${user.id}` : null,
+    [{ table: "notifications" }],
+    () => {
+      qc.invalidateQueries({ queryKey: ["notif-count"] });
+      qc.invalidateQueries({ queryKey: ["order-updates-count"] });
+    },
+    [user?.id, qc],
+  );
 
   const { data: settings } = useQuery({
     queryKey: ["public-settings"],
@@ -87,7 +100,12 @@ function ShopLayout() {
     queryFn: async () => {
       const [s, o] = await Promise.all([
         supabase.from("admin_settings").select("store_name,daily_offer").eq("id", 1).maybeSingle(),
-        (supabase as any).from("offer_items").select("id,label,price,expires_at").or("expires_at.is.null,expires_at.gt." + new Date().toISOString()).order("sort_order", { ascending: true }).order("created_at", { ascending: false }),
+        (supabase as any)
+          .from("offer_items")
+          .select("id,label,price,expires_at")
+          .or("expires_at.is.null,expires_at.gt." + new Date().toISOString())
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false }),
       ]);
       return { ...(s.data ?? {}), offer_items: o.data ?? [] } as any;
     },
@@ -97,7 +115,9 @@ function ShopLayout() {
     if (!loading && !user) nav({ to: "/auth", replace: true });
   }, [user, loading, nav]);
 
-  useEffect(() => { installOutboxListeners(); }, []);
+  useEffect(() => {
+    installOutboxListeners();
+  }, []);
 
   // One account = one device — re-verified on every shop session.
   useEffect(() => {
@@ -111,12 +131,17 @@ function ShopLayout() {
       toast.error("هذا الحساب مرتبط بجهاز آخر — تم إرسال طلب تغيير الجهاز للإدارة");
       nav({ to: "/auth", replace: true });
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [user, nav]);
 
-
   if (loading || !user) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">جارٍ التحميل...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        جارٍ التحميل...
+      </div>
+    );
   }
   if (profile && !profile.is_active) {
     return (
@@ -155,12 +180,22 @@ function ShopLayout() {
     <div className="min-h-screen bg-background pb-20" dir="rtl">
       <header className="bg-hero-gradient text-primary-foreground sticky top-0 z-30 shadow-soft">
         <div className="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
-          <Link to="/shop" className="font-extrabold text-lg">{(settings as any)?.store_name || "بوابة العامري لتجارة المواد الغذائية"}</Link>
+          <Link to="/shop" className="font-extrabold text-lg">
+            {(settings as any)?.store_name || "بوابة النقيب لتجارة المواد الغذائية"}
+          </Link>
           <div className="flex items-center gap-2">
-            <button onClick={handleRefresh} className="p-2 rounded-full bg-white/15 hover:bg-white/25 transition" title="تحديث">
+            <button
+              onClick={handleRefresh}
+              className="p-2 rounded-full bg-white/15 hover:bg-white/25 transition"
+              title="تحديث"
+            >
               <RefreshCw className="w-5 h-5" />
             </button>
-            <Link to="/shop/notifications" className="relative p-2 rounded-full bg-white/15 hover:bg-white/25 transition" title="الإشعارات">
+            <Link
+              to="/shop/notifications"
+              className="relative p-2 rounded-full bg-white/15 hover:bg-white/25 transition"
+              title="الإشعارات"
+            >
               <Bell className="w-5 h-5" />
               {(unreadCount ?? 0) > 0 && (
                 <span className="absolute -top-1 -left-1 bg-destructive text-destructive-foreground rounded-full min-w-4 h-4 px-1 flex items-center justify-center text-[10px] font-bold">
@@ -169,7 +204,11 @@ function ShopLayout() {
               )}
             </Link>
             {isAdmin && (
-              <Link to="/admin" className="p-2 rounded-full bg-white/15 hover:bg-white/25 transition" title="الإدارة">
+              <Link
+                to="/admin"
+                className="p-2 rounded-full bg-white/15 hover:bg-white/25 transition"
+                title="الإدارة"
+              >
                 <Shield className="w-5 h-5" />
               </Link>
             )}
@@ -191,7 +230,7 @@ function ShopLayout() {
                     ينتهي خلال <Countdown to={it.expires_at} />
                   </span>
                 )}
-              </span>
+              </span>,
             );
           });
           const separator = <span className="mx-3 text-primary/60">★</span>;
@@ -222,13 +261,16 @@ function ShopLayout() {
         <Outlet />
       </main>
 
-
       <nav className="fixed bottom-0 inset-x-0 bg-card border-t z-30">
         <div className="max-w-4xl mx-auto grid grid-cols-5">
           {tabs.map(({ to, label, icon: Icon, badge }) => {
             const active = loc.pathname === to || (to !== "/shop" && loc.pathname.startsWith(to));
             return (
-              <Link key={to} to={to as any} className={`flex flex-col items-center py-2 gap-1 text-xs relative transition ${active ? "text-primary" : "text-muted-foreground"}`}>
+              <Link
+                key={to}
+                to={to as any}
+                className={`flex flex-col items-center py-2 gap-1 text-xs relative transition ${active ? "text-primary" : "text-muted-foreground"}`}
+              >
                 <div className="relative">
                   {Icon ? <Icon className="w-5 h-5" /> : <span className="block w-5 h-5" />}
                   {badge ? (

@@ -1,9 +1,6 @@
 import type { MappingPlan, ParsedFile } from "./import.service";
 
-export type ReportAdvisorDecision =
-  | "ready_for_human_approval"
-  | "review_required"
-  | "quarantine";
+export type ReportAdvisorDecision = "ready_for_human_approval" | "review_required" | "quarantine";
 
 export type ReportAdvisorIssue = {
   severity: "critical" | "warning";

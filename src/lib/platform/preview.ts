@@ -10,7 +10,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { IMPORT_KEYS } from "@/lib/import-upsert";
-import { officialLabel } from "./fields";
+import { coerceValue, officialLabel } from "./fields";
 import { compositeKey, normalizeMatchKey } from "./match-key";
 import type { SandboxResult } from "./sandbox";
 
@@ -62,8 +62,14 @@ const looseKeyOf = (row: Record<string, unknown>, cols: readonly string[]) =>
 
 function differs(a: unknown, b: unknown): boolean {
   if (isEmpty(a) && isEmpty(b)) return false;
-  const na = Number(a), nb = Number(b);
-  if (Number.isFinite(na) && Number.isFinite(nb) && String(a).trim() !== "" && String(b).trim() !== "") {
+  const na = Number(a),
+    nb = Number(b);
+  if (
+    Number.isFinite(na) &&
+    Number.isFinite(nb) &&
+    String(a).trim() !== "" &&
+    String(b).trim() !== ""
+  ) {
     return Math.abs(na - nb) >= 0.005;
   }
   return String(a ?? "").trim() !== String(b ?? "").trim();
@@ -72,7 +78,9 @@ function differs(a: unknown, b: unknown): boolean {
 /** بناء معاينة الاعتماد بمقارنة صفوف المنطقة المؤقتة بالسجلات القائمة فعلًا. */
 export async function buildImportPreview(sandbox: SandboxResult): Promise<ImportPreview> {
   const table = sandbox.template.targetTable;
-  const keyCols = IMPORT_KEYS[table]?.cols ?? sandbox.template.columns.filter((c) => c.required).map((c) => c.field);
+  const keyCols =
+    IMPORT_KEYS[table]?.cols ??
+    sandbox.template.columns.filter((c) => c.required).map((c) => c.field);
   const rows = sandbox.rows as Record<string, unknown>[];
 
   const fieldSet = new Set<string>();
@@ -97,12 +105,12 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
 
   if (rows.length && keyCols.length) {
     const primary = keyCols[0]!;
-    const wanted = new Set(
-      rows.map((r) => normalizeMatchKey(r[primary])).filter(Boolean),
-    );
+    const wanted = new Set(rows.map((r) => normalizeMatchKey(r[primary])).filter(Boolean));
     // القيم كما وردت في الملف (نصًا) للاستعلام المباشر
     const values = [
-      ...new Set(rows.map((r) => (r[primary] == null ? "" : String(r[primary]).trim())).filter(Boolean)),
+      ...new Set(
+        rows.map((r) => (r[primary] == null ? "" : String(r[primary]).trim())).filter(Boolean),
+      ),
     ];
     try {
       for (let i = 0; i < values.length; i += 500) {
@@ -129,12 +137,10 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
           if (batch.length < 1000) break;
         }
       }
-
     } catch {
       comparisonAvailable = false;
       notes.push("تعذّر جلب السجلات القائمة للمقارنة — ستُعرض جميع الصفوف كقيم ستُكتب.");
     }
-
 
     // أسعار الفئات القائمة للأصناف
     if (comparisonAvailable && table === "products") {
@@ -145,7 +151,11 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
             .from("product_prices")
             .select("product_id, tier, price")
             .in("product_id", ids);
-          for (const p of (data ?? []) as unknown as { product_id: string; tier: string; price: number }[]) {
+          for (const p of (data ?? []) as unknown as {
+            product_id: string;
+            tier: string;
+            price: number;
+          }[]) {
             const cur = existingPrices.get(p.product_id) ?? {};
             cur[p.tier] = Number(p.price);
             existingPrices.set(p.product_id, cur);
@@ -175,6 +185,9 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
       for (const [f, v] of Object.entries(r)) {
         if (isEmpty(v) || keyCols.includes(f)) continue;
         const tier = PRICE_FIELDS[f];
+        // Zero is an explicit "unpriced" marker and is excluded from the pricing RPC.
+        // Do not preview it as a database change; the source value remains visible in the row.
+        if (tier && coerceValue(f, v) === 0) continue;
         const oldValue = tier ? prices[tier] : f === "category" ? undefined : prev[f];
         if (tier && oldValue === undefined) {
           changes.push({ field: f, label: officialLabel(f), oldValue: null, newValue: v });
@@ -185,7 +198,12 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
           continue;
         }
         if (differs(oldValue, v)) {
-          changes.push({ field: f, label: officialLabel(f), oldValue: oldValue ?? null, newValue: v });
+          changes.push({
+            field: f,
+            label: officialLabel(f),
+            oldValue: oldValue ?? null,
+            newValue: v,
+          });
         }
       }
       if (prev["deleted_at"]) warnings.push("السجل محذوف منطقيًا في النظام");

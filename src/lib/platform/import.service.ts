@@ -14,7 +14,13 @@ import { readAnyFile, type ReaderKind } from "./readers";
 import { loadLearnedMappings } from "./mapping-memory";
 import { loadCustomSynonyms, matchHeaders, officialLabel, type HeaderMatch } from "./fields";
 import { supabase } from "@/integrations/supabase/client";
-import { IMPORT_KEYS, runImportJob, type ImportProgress, type ImportControl } from "@/lib/import-upsert";
+import {
+  IMPORT_KEYS,
+  runImportJob,
+  type ImportJobResult,
+  type ImportProgress,
+  type ImportControl,
+} from "@/lib/import-upsert";
 import { looseMatchKey, normalizeMatchKey } from "./match-key";
 import {
   assertWriteAllowed,
@@ -33,21 +39,71 @@ import {
 } from "@/lib/config/system-config";
 import { checkRateLimit, inspectFile, type SecurityIssue } from "./security";
 import { sha256File } from "./resumable-upload";
-import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
+import {
+  evaluateImportGate,
+  type DuplicateAction,
+  type ImportGateResult,
+} from "./import-gate.functions";
+import {
+  findConflictingProductUnits,
+  formatProductUnitConflictMessage,
+  stageUnsafeNewProducts,
+  validateExistingStockImport,
+} from "./product-import-safety";
+import {
+  categoryIdentityKey,
+  validateProductCategoryPlan,
+  type ProductCategoryPlan,
+} from "./product-category-inference";
+import {
+  assertImportJobFullyWritten,
+  applyImportedProductPriceBatch,
+  hasExplicitSalePrice,
+  hasOnlyZeroSalePrice,
+  buildProductPriceInputs,
+  buildProductPriceImportPlan,
+  createProductPriceImportBatchId,
+  matchPriceImportSkusToExistingProducts,
+  resolveProductPriceInputs,
+  verifyProductPricesPersisted,
+} from "./product-prices";
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
 loadCustomSynonyms();
-import { runSandbox, type SandboxResult } from "./sandbox";
-import { buildAutoTemplate, detectTemplate, templatesRepo, type TemplateDef } from "./templates";
+import { canProceedWithImport, runSandbox, type SandboxResult } from "./sandbox";
+import {
+  applyTemplate,
+  buildAutoTemplate,
+  detectTemplate,
+  isPriceOnlyTemplate,
+  isStockBalanceTemplate,
+  mapGenericPriceHeadersToBase,
+  templatesRepo,
+  withProductPriceTierColumns,
+  type TemplateDef,
+} from "./templates";
+
+const PRIVATE_IMPORT_ERROR_MESSAGES: Readonly<Record<string, string>> = {
+  gate_failed: "تعذر التحقق من بوابة الاستيراد قبل البدء. لم تبدأ كتابة البيانات؛ راجع مرجع الدعم.",
+  category_update_failed: "تعذر تحديث أحد التصنيفات؛ راجع سجل الأخطاء قبل إعادة المحاولة.",
+  product_price_lookup_incomplete:
+    "تعذر التحقق من اكتمال أسعار البيع؛ ستبقى الأصناف غير المكتملة مخفية.",
+  no_rows_written: "لم تُحفظ صفوف الأصناف المطلوبة؛ راجع تقرير الأخطاء قبل إعادة المحاولة.",
+  product_price_apply_failed:
+    "تعذر اعتماد أسعار البيع بشكل آمن. لم يُعلن نجاح الاستيراد؛ راجع مرجع الدعم وسجل الأسعار.",
+};
 
 export class ImportPlatformError extends Error {
   readonly code: string;
   readonly issues: SecurityIssue[];
+  /** نص عربي آمن للعرض؛ التفاصيل التقنية تبقى في technical داخل سجل الدعم. */
+  readonly userMessage: string;
   constructor(code: string, message: string, issues: SecurityIssue[] = []) {
     super(message);
     this.name = "ImportPlatformError";
     this.code = code;
     this.issues = issues;
+    this.userMessage = PRIVATE_IMPORT_ERROR_MESSAGES[code] ?? message;
   }
 }
 
@@ -129,20 +185,43 @@ export function buildMappingPlan(
   headers: readonly string[],
   learned?: Readonly<Record<string, string>>,
 ): MappingPlan {
-  const allowed = template.columns.map((c) => c.field);
+  const mappingTemplate = withProductPriceTierColumns(template);
+  const allowed = mappingTemplate.columns.map((c) => c.field);
   const extraAliases: Record<string, string[]> = {};
-  for (const c of template.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
-  const { matches, map, unmatched } = matchHeaders(headers, { allowed, extraAliases, learned });
+  for (const c of mappingTemplate.columns) extraAliases[c.field] = [c.label, ...(c.aliases ?? [])];
+  const matched = matchHeaders(headers, { allowed, extraAliases, learned });
+  const map = mapGenericPriceHeadersToBase(headers, matched.map);
+  const unmatched = headers.filter((header) => !map[header]);
   const used = new Set(Object.values(map));
+  const matches = matched.matches.map((match) => {
+    const mappedField = map[match.header];
+    return mappedField && mappedField !== match.field
+      ? { ...match, field: mappedField, source: "alias" as const, score: 1 }
+      : match;
+  });
+  const priceFieldOrder = ["price_wholesale_wholesale", "price_wholesale", "price_retail"];
+  const visibleColumns = [...mappingTemplate.columns].sort((a, b) => {
+    const ai = priceFieldOrder.indexOf(a.field);
+    const bi = priceFieldOrder.indexOf(b.field);
+    if (ai < 0 && bi < 0) return 0;
+    if (ai < 0) return 1;
+    if (bi < 0) return -1;
+    return ai - bi;
+  });
   return {
-    template,
+    template: mappingTemplate,
     matches,
     map,
     unmatched,
-    missingRequired: template.columns.filter((c) => c.required && !used.has(c.field)).map((c) => c.field),
-    fields: template.columns.map((c) => ({
+    missingRequired: mappingTemplate.columns
+      .filter((c) => c.required && !used.has(c.field))
+      .map((c) => c.field),
+    fields: visibleColumns.map((c) => ({
       field: c.field,
-      label: officialLabel(c.field) || c.label,
+      label:
+        c.field === "price_wholesale_wholesale"
+          ? "السعر الأساسي — السعر المستورد"
+          : c.label || officialLabel(c.field) || c.field,
       required: !!c.required,
     })),
   };
@@ -169,21 +248,26 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
   const { parsed, templates, config, templateKey, policyOverride } = opts;
   const chosen = templateKey
     ? templates.find((t) => t.key === templateKey)
-    : detectTemplate(templates, parsed.headers, opts.learned)?.template
+    : (detectTemplate(templates, parsed.headers, opts.learned)?.template ??
       // القوالب اختيارية: عند عدم وجود مطابقة يُبنى قالب تلقائي من الأعمدة.
-      ?? buildAutoTemplate(templates, parsed.headers, opts.learned)
-      ?? undefined;
+      buildAutoTemplate(templates, parsed.headers, opts.learned) ??
+      undefined);
   if (!chosen) {
     throw new ImportPlatformError(
       "template_not_found",
       "تعذّر التعرف على أي حقل معروف داخل أعمدة الملف — راجع شاشة ربط الأعمدة واربط الأعمدة يدويًا.",
     );
   }
+  // Keep the visible mapping options and the sandbox's allowed fields identical,
+  // including all three price tiers for legacy/custom product stock templates.
+  const effectiveTemplate = withProductPriceTierColumns(chosen);
   const policy =
-    policyOverride ?? chosen.duplicatePolicy ?? duplicatePolicyFor(config, chosen.targetTable);
+    policyOverride ??
+    effectiveTemplate.duplicatePolicy ??
+    duplicatePolicyFor(config, effectiveTemplate.targetTable);
 
-  return runSandbox({
-    template: chosen,
+  const sandbox = runSandbox({
+    template: effectiveTemplate,
     headers: parsed.headers,
     rawRows: parsed.rows,
     policy,
@@ -193,6 +277,25 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
     mapping: opts.mapping,
     learned: opts.learned,
   });
+
+  // Inspect the original workbook rows before the sandbox's SKU duplicate
+  // policy collapses records with different package units into one product.
+  if (
+    effectiveTemplate.targetTable === "products" &&
+    Object.values(sandbox.headerMap).includes("unit")
+  ) {
+    const sourceRows = parsed.rows.map((row) =>
+      applyTemplate(effectiveTemplate, row, sandbox.headerMap),
+    );
+    const conflicts = findConflictingProductUnits(sourceRows);
+    if (conflicts.length) {
+      sandbox.blockers.push(formatProductUnitConflictMessage(conflicts));
+      sandbox.canApply = false;
+      sandbox.canApplyWithHumanApproval = false;
+    }
+  }
+
+  return sandbox;
 }
 
 export interface ApplyOptions {
@@ -214,6 +317,8 @@ export interface ApplyOptions {
   /** إعادة محاولة الشرائح الفاشلة فقط. */
   retryOffsets?: number[];
   onProgress?: (p: ImportProgress) => void;
+  /** Reviewed SKU-prefix category plan; persisted only after explicit approval. */
+  productCategoryPlan?: ProductCategoryPlan;
 }
 
 export interface ApplyResult {
@@ -231,6 +336,17 @@ export interface ApplyResult {
   gate?: ImportGateResult;
   /** تم تخطي الاستيراد لأن الملف مكرر والإجراء «تجاهل» */
   skipped?: boolean;
+  /** أصناف جديدة حُفظت كمسودات مخفية لنقص بيانات المخزون أو أسعار الفئات. */
+  stagedProducts?: number;
+  /** أصناف احتوت على رصيد مخزون صريح في الملف. */
+  stockKnownProducts?: number;
+  /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
+  publishedProducts?: number;
+  pricingRowsWritten?: number;
+  /** خلايا السعر الصفري المستبعدة دون تغيير الأسعار المخزنة. */
+  pricingRowsSkipped?: number;
+  pricingBatchIds?: string[];
+  pricingBatchesReplayed?: number;
 }
 
 /**
@@ -238,9 +354,52 @@ export interface ApplyResult {
  * تقسيم إلى دفعات، إعادة محاولة تصاعدية، واستئناف من آخر مؤشر.
  */
 export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
-  const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
-  if (!dryRun && !sandbox.canApply && !(opts.humanApproved && sandbox.dqs.requiresHumanReview && sandbox.blockers.length === 1)) {
+  const {
+    sandbox,
+    parsed,
+    config,
+    file,
+    userId,
+    source = "data_center",
+    notes,
+    dryRun,
+    signal,
+    control,
+    retryOffsets,
+    onProgress,
+  } = opts;
+
+  // Recheck the raw rows at the commit boundary; a caller cannot bypass the
+  // preview blocker and silently persist only one of multiple SKU units.
+  if (
+    !dryRun &&
+    sandbox.template.targetTable === "products" &&
+    Object.values(sandbox.headerMap).includes("unit")
+  ) {
+    const sourceRows = parsed.rows.map((row) =>
+      applyTemplate(sandbox.template, row, sandbox.headerMap),
+    );
+    const conflicts = findConflictingProductUnits(sourceRows);
+    if (conflicts.length) {
+      throw new ImportPlatformError(
+        "product_units_required",
+        formatProductUnitConflictMessage(conflicts),
+      );
+    }
+  }
+
+  if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
+  }
+  if (
+    sandbox.template.targetTable === "products" &&
+    !isStockBalanceTemplate(sandbox.template) &&
+    opts.productCategoryPlan
+  ) {
+    const categoryErrors = validateProductCategoryPlan(opts.productCategoryPlan, sandbox.rows);
+    if (categoryErrors.length) {
+      throw new ImportPlatformError("product_category_review_required", categoryErrors[0]!);
+    }
   }
 
   // ---- بوابة خادمية إلزامية قبل أي كتابة: DQS + كشف تكرار SHA-256 ----------
@@ -275,9 +434,16 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         file: parsed.fileName,
       }).catch(() => undefined);
       return {
-        jobId: null, inserted: 0, updated: 0, failed: 0, read: parsed.rows.length,
-        durationMs: 0, status: "duplicate_ignored", qualityScore: sandbox.quality.score,
-        gate, skipped: true,
+        jobId: null,
+        inserted: 0,
+        updated: 0,
+        failed: 0,
+        read: parsed.rows.length,
+        durationMs: 0,
+        status: "duplicate_ignored",
+        qualityScore: sandbox.quality.score,
+        gate,
+        skipped: true,
       };
     }
   }
@@ -288,7 +454,53 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   // ---- استيراد مركّب للأصناف: التصنيفات ثم الأصناف ثم الأسعار (مسار موحّد واحد)
   const targetTable = sandbox.template.targetTable;
   const isProducts = targetTable === "products";
+  let productPriceInputs: ReturnType<typeof buildProductPriceInputs> = [];
+  let zeroPriceCells: ReturnType<typeof buildProductPriceImportPlan>["zeroPriceCells"] = [];
+  let zeroPriceOnlyRows = 0;
+  let priceInputRows: Record<string, unknown>[] = sandbox.rows;
+  if (isProducts) {
+    try {
+      // Validate the original workbook rows before sandbox duplicate policy can
+      // collapse repeated SKUs. Identical SKU/tier prices dedupe safely; any
+      // conflicting amount is rejected before a catalog or price write.
+      if (isPriceOnlyTemplate(sandbox.template)) {
+        priceInputRows = parsed.rows.map((row) =>
+          applyTemplate(sandbox.template, row, sandbox.headerMap),
+        );
+      }
+      const pricePlan = buildProductPriceImportPlan(priceInputRows);
+      productPriceInputs = pricePlan.inputs;
+      zeroPriceCells = pricePlan.zeroPriceCells;
+      zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
+    } catch (error) {
+      throw new ImportPlatformError(
+        "invalid_product_price",
+        error instanceof Error ? error.message : "قيمة سعر غير صالحة؛ لم يتم اعتماد الاستيراد.",
+      );
+    }
+  }
   let rowsToWrite = sandbox.rows as Record<string, any>[];
+  if (targetTable === "ai_stock_snapshot") {
+    const missingQuantity = rowsToWrite.some((row) => {
+      const value = row.quantity;
+      return (
+        value === null || value === undefined || value === "" || !Number.isFinite(Number(value))
+      );
+    });
+    if (missingQuantity) {
+      throw new ImportPlatformError(
+        "stock_snapshot_quantity_required",
+        "لا يمكن اعتماد لقطة مخزون تحتوي على كمية مفقودة أو غير رقمية؛ لن تُحوَّل الكمية المجهولة إلى صفر.",
+      );
+    }
+  }
+  let stagedProductCount = 0;
+  let stockKnownProductCount = 0;
+  let readyProductSkus: string[] = [];
+  let publishedProductCount = 0;
+  let pricingRowsWritten = 0;
+  let pricingBatchesReplayed = 0;
+  const pricingBatchIds: string[] = [];
 
   // ---- بوابة SSOT (المرحلة 2): عزل المسارات + المفاتيح القياسية + السلامة الزمنية
   try {
@@ -307,32 +519,529 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       `كل الصفوف تحمل تواريخ مستقبلية (${temporalRejected} صف) — رُفضت لحماية السلامة الزمنية.`,
     );
   // تثبيت إصدار الـ Profile مع الدفعة لضمان ثبات النتائج التاريخية.
-  const pinnedProfile = pinProfile(
-    sandbox.template,
-    IMPORT_KEYS[targetTable]?.cols ?? [],
-  );
+  const pinnedProfile = pinProfile(sandbox.template, IMPORT_KEYS[targetTable]?.cols ?? []);
 
+  // Price-only workbooks resolve every SKU to an existing product, then commit
+  // the entire file through one idempotent atomic pricing transaction. No
+  // product, category, unit, or stock data is written by this path.
+  if (isPriceOnlyTemplate(sandbox.template)) {
+    if (!productPriceInputs.length) {
+      throw new ImportPlatformError(
+        "price_only_empty",
+        "لم يتم العثور على سعر بيع موجب. قيم الصفر تُستبعد ولا تُحفظ كسعر؛ أضف سعراً موجباً قبل اعتماد ملف الأسعار فقط.",
+      );
+    }
+    if (sandbox.rejected.length > 0) {
+      throw new ImportPlatformError(
+        "price_only_rows_rejected",
+        `ملف الأسعار يحتوي على ${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الصفوف المرفوضة قبل الاعتماد.`,
+      );
+    }
+
+    // Identical duplicate SKU/tier values are safely deduplicated by
+    // buildProductPriceInputs; conflicting values fail before this branch.
+    const missingPriceRows = priceInputRows.filter(
+      (row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row),
+    );
+    if (missingPriceRows.length) {
+      throw new ImportPlatformError(
+        "price_only_missing_prices",
+        `يوجد ${missingPriceRows.length} صفوف بلا قيمة سعر. لا يمكن تخطي الخلية الفارغة؛ أكمل السعر أو أدخل صفراً صريحاً لتمييز الصنف بلا سعر.`,
+      );
+    }
+
+    const skuValues = [...new Set(productPriceInputs.map((row) => row.sku))];
+    const existingProducts: { id: string; sku: string | null }[] = [];
+    for (let offset = 0; offset < 100000; offset += 1000) {
+      const { data: productsPage, error: productLookupError } = await supabase
+        .from("products")
+        .select("id,sku")
+        .is("deleted_at", null)
+        .order("sku")
+        .range(offset, offset + 999);
+      if (productLookupError) {
+        throw new ImportPlatformError(
+          "price_only_catalog_lookup_failed",
+          "تعذر قراءة فهرس الأصناف للتحقق من أرقام الملف؛ لم تُكتب أي أسعار.",
+        );
+      }
+      existingProducts.push(...(productsPage ?? []));
+      if ((productsPage ?? []).length < 1000) break;
+      if (offset === 99000) {
+        throw new ImportPlatformError(
+          "price_only_catalog_limit",
+          "تجاوز فهرس الأصناف حد القراءة الآمن؛ أوقفنا الاعتماد دون كتابة.",
+        );
+      }
+    }
+
+    const { productIdsBySku, missingSkus } = matchPriceImportSkusToExistingProducts(
+      skuValues,
+      existingProducts,
+    );
+    if (missingSkus.length) {
+      throw new ImportPlatformError(
+        "price_only_unknown_skus",
+        `أرقام الأصناف التالية غير موجودة في الكتالوج (${missingSkus.length}): ${missingSkus.slice(0, 20).join("، ")}. لم يتم اعتماد أي سعر؛ هذا القالب يحدّث الأصناف الموجودة فقط.`,
+      );
+    }
+
+    let priceRows: ReturnType<typeof resolveProductPriceInputs>;
+    try {
+      priceRows = resolveProductPriceInputs(productPriceInputs, productIdsBySku);
+    } catch (error) {
+      throw new ImportPlatformError(
+        "product_price_lookup_incomplete",
+        error instanceof Error ? error.message : "تعذر ربط كل أسعار البيع بالأصناف الموجودة.",
+      );
+    }
+    if (priceRows.length > 2000) {
+      throw new ImportPlatformError(
+        "price_only_batch_too_large",
+        `يحتوي الملف على ${priceRows.length} قيمة سعر. الحد الآمن للدفعة الذرية الواحدة هو 2000 قيمة؛ قسّم الملف إلى ملفات أصغر دون تغيير أرقام الأصناف.`,
+      );
+    }
+    const distinctProducts = new Set(priceRows.map((row) => row.product_id));
+    if (dryRun) {
+      return {
+        gate,
+        jobId: null,
+        inserted: 0,
+        updated: 0,
+        failed: 0,
+        read: parsed.rows.length,
+        durationMs: 0,
+        status: "dry_run",
+        qualityScore: sandbox.quality.score,
+        failedChunkOffsets: [],
+        stagedProducts: 0,
+        stockKnownProducts: 0,
+        publishedProducts: 0,
+        pricingRowsWritten: 0,
+        pricingRowsSkipped: zeroPriceCells.length,
+        pricingBatchIds: [],
+        pricingBatchesReplayed: 0,
+      };
+    }
+
+    const jobStartedAt = Date.now();
+    const jobMeta = {
+      notes: notes ?? "استيراد أسعار بيع فقط — لا تغيير في بيانات الأصناف أو المخزون",
+      template: {
+        key: sandbox.template.key,
+        version: sandbox.template.version,
+        erp: sandbox.template.erpSource,
+      },
+      quality: sandbox.quality,
+      dqs: sandbox.dqs,
+      file_hash: parsed.hash,
+      explicit_price_rows: priceRows.length,
+      zero_price_cells_skipped: zeroPriceCells.length,
+      zero_price_only_rows: zeroPriceOnlyRows,
+      products_matched: distinctProducts.size,
+      pricing_mode: "existing_products_only",
+    };
+    const { data: priceJob, error: priceJobError } = await supabase
+      .from("import_jobs")
+      .insert({
+        user_id: userId ?? null,
+        source,
+        table_name: "product_prices",
+        file_name: parsed.fileName,
+        file_size: parsed.size,
+        file_hash: parsed.hash,
+        status: "running",
+        mode: "apply",
+        strict: true,
+        chunk_size: priceRows.length,
+        rows_read: parsed.rows.length,
+        rows_skipped: sandbox.rejected.length + zeroPriceOnlyRows,
+        rows_duplicated: sandbox.duplicates,
+        started_at: new Date().toISOString(),
+        meta: jobMeta as any,
+      })
+      .select("id")
+      .single();
+    if (priceJobError || !priceJob?.id) {
+      throw new ImportPlatformError(
+        "price_only_job_create_failed",
+        "تعذر إنشاء سجل مهمة استيراد الأسعار؛ لم يتم تنفيذ أي كتابة.",
+      );
+    }
+
+    try {
+      // One idempotent database transaction covers the complete file.
+      const batchId = await createProductPriceImportBatchId(parsed.hash, 1, 0, priceRows);
+      const batchResult = await applyImportedProductPriceBatch(
+        supabase,
+        batchId,
+        priceRows,
+        `استيراد أسعار بيع فقط من ${parsed.fileName}`,
+      );
+      if (batchResult.applied !== priceRows.length) {
+        throw new Error("لم تؤكد قاعدة البيانات اعتماد كل قيم الأسعار في الملف.");
+      }
+      await verifyProductPricesPersisted(supabase, priceRows);
+
+      const durationMs = Date.now() - jobStartedAt;
+      const { error: jobFinalizeError } = await supabase
+        .from("import_jobs")
+        .update({
+          status: "completed",
+          finished_at: new Date().toISOString(),
+          duration_ms: durationMs,
+          rows_updated: distinctProducts.size,
+          rows_inserted: 0,
+          rows_failed: 0,
+          error_summary: null,
+          meta: {
+            ...jobMeta,
+            pricing_rows_verified: batchResult.applied,
+            pricing_batch_id: batchId,
+            pricing_batch_replayed: batchResult.replayed,
+          } as any,
+        })
+        .eq("id", priceJob.id);
+      if (jobFinalizeError) {
+        throw new Error(`تم حفظ الأسعار لكن تعذر إنهاء سجل المهمة: ${jobFinalizeError.message}`);
+      }
+
+      await logAudit("import.prices_only.apply", "import_jobs", priceJob.id, {
+        file: parsed.fileName,
+        products_updated: distinctProducts.size,
+        price_rows_verified: batchResult.applied,
+        zero_price_cells_skipped: zeroPriceCells.length,
+        zero_price_only_rows: zeroPriceOnlyRows,
+        batch_id: batchId,
+        batch_replayed: batchResult.replayed,
+        no_catalog_or_stock_writes: true,
+      }).catch(() => undefined);
+
+      return {
+        gate,
+        jobId: priceJob.id,
+        inserted: 0,
+        updated: distinctProducts.size,
+        failed: 0,
+        read: parsed.rows.length,
+        durationMs,
+        status: "completed",
+        qualityScore: sandbox.quality.score,
+        failedChunkOffsets: [],
+        stagedProducts: 0,
+        stockKnownProducts: 0,
+        publishedProducts: 0,
+        pricingRowsWritten: batchResult.applied,
+        pricingRowsSkipped: zeroPriceCells.length,
+        pricingBatchIds: [batchId],
+        pricingBatchesReplayed: batchResult.replayed ? 1 : 0,
+      };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      await supabase
+        .from("import_jobs")
+        .update({
+          status: "failed",
+          finished_at: new Date().toISOString(),
+          duration_ms: Date.now() - jobStartedAt,
+          rows_failed: priceRows.length,
+          error_summary: message.slice(0, 1800),
+          meta: { ...jobMeta, error: message.slice(0, 1800) } as any,
+        })
+        .eq("id", priceJob.id);
+      throw new ImportPlatformError("product_price_apply_failed", message);
+    }
+  }
 
   if (isProducts) {
-    const names = Array.from(
-      new Set(rowsToWrite.map((r) => String(r.category ?? "").trim()).filter(Boolean)),
+    // Resolve existing SKUs before staging. A lookup failure must stop the import:
+    // treating existing products as new could accidentally hide or deactivate them.
+    const skuValues = Array.from(
+      new Set(rowsToWrite.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
     );
-    if (names.length && !dryRun) {
-      await runImportJob({
+    const existingProducts = new Map<
+      string,
+      { is_active: boolean; is_customer_visible: boolean }
+    >();
+    const lookupBatchSize = 100;
+    for (let offset = 0; offset < skuValues.length; offset += lookupBatchSize) {
+      const batch = skuValues.slice(offset, offset + lookupBatchSize);
+      const { data: existingRows, error: lookupError } = await supabase
+        .from("products")
+        .select("sku,is_active,is_customer_visible")
+        .in("sku", batch)
+        .is("deleted_at", null);
+      if (lookupError) {
+        throw new ImportPlatformError(
+          "product_catalog_lookup_failed",
+          "تعذر التحقق من الأصناف الموجودة بأمان؛ أُوقف الاستيراد دون محاولة الكتابة.",
+        );
+      }
+      for (const product of existingRows ?? []) {
+        if (!product.sku) continue;
+        if (
+          typeof product.is_active !== "boolean" ||
+          typeof product.is_customer_visible !== "boolean"
+        ) {
+          throw new ImportPlatformError(
+            "product_catalog_flags_invalid",
+            `تعذر قراءة حالة النشر الحالية للصنف ${product.sku}؛ أوقفنا الاستيراد دون كتابة.`,
+          );
+        }
+        existingProducts.set(String(product.sku).trim(), {
+          is_active: product.is_active,
+          is_customer_visible: product.is_customer_visible,
+        });
+      }
+    }
+    const existingSkus = new Set(existingProducts.keys());
+
+    if (isStockBalanceTemplate(sandbox.template)) {
+      const stockCheck = validateExistingStockImport(rowsToWrite, existingSkus);
+      if (stockCheck.invalidRows > 0) {
+        throw new ImportPlatformError(
+          "stock_balance_required",
+          `ملف أرصدة المخزون يحتوي على ${stockCheck.invalidRows} صفوف بلا رقم صنف أو برصيد مفقود/غير رقمي/سالب؛ لم تُكتب بيانات.`,
+        );
+      }
+      if (stockCheck.unknownSkus.length > 0) {
+        throw new ImportPlatformError(
+          "stock_new_products_blocked",
+          `قالب أرصدة المخزون يحدّث أصنافًا موجودة فقط. ${stockCheck.unknownSkus.length} رقم صنف غير موجود؛ استخدم قالب الأصناف أولًا. لم تُكتب بيانات.`,
+        );
+      }
+    }
+
+    const safety = stageUnsafeNewProducts(rowsToWrite, existingProducts);
+    rowsToWrite = safety.rows as Record<string, any>[];
+    stagedProductCount = safety.stagedSkus.length;
+    stockKnownProductCount = safety.stockKnownCount;
+    readyProductSkus = safety.readyToPublishSkus;
+
+    const explicitCategoryNames = Array.from(
+      new Set(rowsToWrite.map((row) => String(row.category ?? "").trim()).filter(Boolean)),
+    );
+    if (explicitCategoryNames.length && !dryRun) {
+      const categoryResult = await runImportJob({
         client: supabase,
         table: "categories",
-        rows: names.map((name) => ({ name })),
+        rows: explicitCategoryNames.map((name) => ({ name })),
         userId: userId ?? null,
         source,
-        notes: `تصنيفات مستوردة مع ${parsed.fileName}`,
+        notes: `تصنيفات صريحة مستوردة مع ${parsed.fileName}`,
+        strict: true,
       });
+      assertImportJobFullyWritten(
+        categoryResult,
+        explicitCategoryNames.length,
+        "اعتماد التصنيفات الصريحة",
+      );
     }
-    const { data: cats } = await supabase.from("categories").select("id,name");
-    const catMap = new Map((cats ?? []).map((c: any) => [String(c.name).trim(), c.id]));
-    rowsToWrite = rowsToWrite.map((r) => {
-      const { category, price_wholesale_wholesale, price_wholesale, price_retail, ...rest } = r;
-      const cat = String(category ?? "").trim();
-      return { ...rest, ...(cat ? { category_id: catMap.get(cat) ?? null } : {}) };
+
+    const { data: categoriesData, error: categoriesError } = await supabase
+      .from("categories")
+      .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key");
+    if (categoriesError) {
+      throw new ImportPlatformError(
+        "category_lookup_failed",
+        "تعذر قراءة التصنيفات الحالية؛ أُوقف الاستيراد قبل كتابة المنتجات.",
+      );
+    }
+    const categories = (categoriesData ?? []).map((category) => ({
+      id: category.id,
+      name: category.name,
+      parent_id: category.parent_id,
+      sort_order: category.sort_order,
+      sku_prefix: category.sku_prefix,
+      sku_category_key: category.sku_category_key,
+    }));
+    const categoryIdsByName = new Map(
+      categories.map((category) => [String(category.name).trim(), category.id]),
+    );
+    const inferredPlan =
+      !isStockBalanceTemplate(sandbox.template) && opts.productCategoryPlan?.enabled
+        ? opts.productCategoryPlan
+        : null;
+    const inferredCategoryIds = new Map<string, string>();
+
+    if (inferredPlan) {
+      for (const node of inferredPlan.nodes) {
+        const parentId = node.parentKey ? (inferredCategoryIds.get(node.parentKey) ?? null) : null;
+        if (node.parentKey && !parentId) {
+          throw new ImportPlatformError(
+            "category_parent_unresolved",
+            `تعذر ربط التصنيف الفرعي ${node.skuPrefix} بالمجموعة الأب؛ لم تُكتب الأصناف.`,
+          );
+        }
+
+        const previewExisting = node.existingId
+          ? categories.find((category) => category.id === node.existingId)
+          : undefined;
+        if (node.existingId && !previewExisting) {
+          throw new ImportPlatformError(
+            "category_preview_stale",
+            "تغيّر التصنيف " + node.skuPrefix + " منذ المعاينة؛ حدّث المعاينة قبل الاعتماد.",
+          );
+        }
+        const existing =
+          previewExisting ??
+          categories.find((category) => category.sku_category_key === categoryIdentityKey(node)) ??
+          categories.find(
+            (category) =>
+              (category.parent_id ?? null) === parentId &&
+              normalizeMatchKey(category.name) === normalizeMatchKey(node.name),
+          );
+        if (existing && (existing.parent_id ?? null) !== parentId) {
+          throw new ImportPlatformError(
+            "category_parent_conflict",
+            "التصنيف " +
+              node.skuPrefix +
+              " محفوظ تحت مجموعة أب مختلفة؛ أوقفنا الاستيراد لحماية تسلسل التصنيفات.",
+          );
+        }
+        if (
+          node.existingId &&
+          existing?.id === node.existingId &&
+          node.existingName &&
+          existing.name !== node.existingName
+        ) {
+          throw new ImportPlatformError(
+            "category_preview_stale",
+            "تغيّر اسم التصنيف " + node.skuPrefix + " منذ المعاينة؛ حدّث المعاينة قبل الاعتماد.",
+          );
+        }
+        const duplicateName = categories.find(
+          (category) =>
+            normalizeMatchKey(category.name) === normalizeMatchKey(node.name) &&
+            category.id !== existing?.id,
+        );
+        if (!existing && duplicateName) {
+          throw new ImportPlatformError(
+            "category_name_conflict",
+            `اسم التصنيف «${node.name}» مستخدم بالفعل. عدّل الاسم في المعاينة قبل الاعتماد.`,
+          );
+        }
+
+        if (dryRun) {
+          if (existing) inferredCategoryIds.set(node.key, existing.id);
+          continue;
+        }
+
+        const payload = {
+          name: node.name.trim(),
+          parent_id: parentId,
+          sort_order: Number(node.skuPrefix),
+          sku_prefix: node.skuPrefix,
+          sku_category_key: categoryIdentityKey(node),
+        };
+        let categoryId: string;
+        if (existing) {
+          const { data: updated, error } = await supabase
+            .from("categories")
+            .update(payload)
+            .eq("id", existing.id)
+            .select("id")
+            .single();
+          if (error || !updated?.id) {
+            throw new ImportPlatformError(
+              "category_update_failed",
+              `تعذر التحقق من تحديث التصنيف ${node.skuPrefix}: ${error?.message ?? "لم تُرجع قاعدة البيانات الصف المحدّث"}`,
+            );
+          }
+          categoryId = updated.id;
+          existing.name = payload.name;
+          existing.parent_id = payload.parent_id;
+          existing.sort_order = payload.sort_order;
+          existing.sku_prefix = payload.sku_prefix;
+          existing.sku_category_key = payload.sku_category_key;
+        } else {
+          const creationResult = await runImportJob({
+            client: supabase,
+            table: "categories",
+            rows: [payload],
+            userId: userId ?? null,
+            source,
+            notes: `إنشاء تصنيف مستخرج من رقم الصنف — ${node.skuPrefix}`,
+            strict: true,
+          });
+          if (
+            creationResult.status !== "completed" ||
+            creationResult.read !== 1 ||
+            creationResult.failed !== 0 ||
+            creationResult.written !== 1
+          ) {
+            throw new ImportPlatformError(
+              "category_create_failed",
+              `لم يكتمل إنشاء التصنيف ${node.skuPrefix} عبر محرك الاستيراد الموحد.`,
+            );
+          }
+          const { data: createdRows, error: createdLookupError } = await supabase
+            .from("categories")
+            .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key")
+            .eq("sku_category_key", categoryIdentityKey(node))
+            .limit(2);
+          const created = createdRows?.length === 1 ? createdRows[0] : null;
+          if (createdLookupError || !created) {
+            throw new ImportPlatformError(
+              "category_create_verification_failed",
+              `لم يتم التحقق من حفظ التصنيف ${node.skuPrefix} في قاعدة البيانات.`,
+            );
+          }
+          categoryId = created.id;
+          categories.push(created);
+        }
+        inferredCategoryIds.set(node.key, categoryId);
+      }
+
+      if (!dryRun && inferredPlan.nodes.length) {
+        await logAudit(
+          "import.product_categories_inferred",
+          "categories",
+          inferredCategoryIds.get(inferredPlan.nodes[0]!.key),
+          {
+            file: parsed.fileName,
+            nodes: inferredPlan.nodes.length,
+            products: inferredPlan.assignments.length,
+            levels:
+              inferredPlan.settings.groupEnabled && inferredPlan.settings.subcategoryEnabled
+                ? ["group", "subcategory"]
+                : inferredPlan.settings.groupEnabled
+                  ? ["group"]
+                  : ["subcategory"],
+          },
+        );
+      }
+    }
+
+    const assignmentsBySku = new Map(
+      inferredPlan?.assignments.map((assignment) => [assignment.sku, assignment.nodeKey]) ?? [],
+    );
+    rowsToWrite = rowsToWrite.map((row) => {
+      const { category, price_wholesale_wholesale, price_wholesale, price_retail, ...rest } = row;
+      const explicitName = String(category ?? "").trim();
+      const sku = String(row.sku ?? "").trim();
+      let categoryId: string | undefined;
+      if (explicitName) {
+        categoryId = categoryIdsByName.get(explicitName);
+        if (!categoryId && !dryRun) {
+          throw new ImportPlatformError(
+            "category_explicit_unresolved",
+            `تعذر ربط التصنيف الصريح «${explicitName}»؛ أُوقف الاستيراد قبل كتابة المنتجات.`,
+          );
+        }
+      } else if (inferredPlan) {
+        const nodeKey = assignmentsBySku.get(sku);
+        if (nodeKey) {
+          categoryId = inferredCategoryIds.get(nodeKey);
+          if (!categoryId && !dryRun) {
+            throw new ImportPlatformError(
+              "category_assignment_unresolved",
+              `لم يُحفظ التصنيف المستخرج للصنف ${sku}؛ أُوقف الاستيراد قبل كتابة المنتجات.`,
+            );
+          }
+        }
+      }
+      return { ...rest, ...(categoryId ? { category_id: categoryId } : {}) };
     });
     // مطابقة مرنة: الصفوف بلا «رقم الصنف» تُربط بصنف قائم عبر الباركود ثم الاسم.
     const needsKey = rowsToWrite.some((r) => !String(r.sku ?? "").trim());
@@ -381,62 +1090,202 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
   for (let attempt = 0; attempt <= lf.retryAttempts; attempt++) {
     try {
-      const res = await runImportJob({
-        client: supabase,
-        table: targetTable,
-        rows: rowsToWrite,
-        file: file ?? null,
-        userId: userId ?? null,
-        source,
-        notes:
-          notes ??
-          `مركز البيانات الموحّد — قالب ${sandbox.template.name} v${sandbox.template.version} (${parsed.fileName})`,
-        chunkSize: customerWriter ? Math.min(lf.chunkSize, 50) : lf.chunkSize,
-        dryRun: !!dryRun,
-        signal,
-        control,
-        retryOffsets,
-        onProgress,
-        writer: customerWriter,
-      });
+      let res: ImportJobResult;
+      try {
+        res = await runImportJob({
+          client: supabase,
+          table: targetTable,
+          rows: rowsToWrite,
+          file: file ?? null,
+          userId: userId ?? null,
+          source,
+          notes:
+            notes ??
+            `مركز البيانات الموحّد — قالب ${sandbox.template.name} v${sandbox.template.version} (${parsed.fileName})`,
+          chunkSize: customerWriter ? Math.min(lf.chunkSize, 50) : lf.chunkSize,
+          strict: isProducts && !isPriceOnlyTemplate(sandbox.template),
+          dryRun: !!dryRun,
+          signal,
+          control,
+          retryOffsets,
+          onProgress,
+          writer: customerWriter,
+        });
+      } catch (error) {
+        if (isProducts && !isPriceOnlyTemplate(sandbox.template) && !dryRun) {
+          throw new ImportPlatformError(
+            "product_write_failed",
+            `تعذر حفظ دفعة الأصناف والمخزون؛ لم نبدأ حفظ الأسعار. ${error instanceof Error ? error.message : String(error)}`,
+          );
+        }
+        throw error;
+      }
 
+      // A mixed catalog/stock/price import must prove every product row was
+      // persisted before the separate atomic pricing batch is allowed to run.
+      if (isProducts && !isPriceOnlyTemplate(sandbox.template) && !dryRun) {
+        try {
+          assertImportJobFullyWritten(res, rowsToWrite.length, "حفظ الأصناف والمخزون");
+        } catch (error) {
+          throw new ImportPlatformError(
+            "product_rows_not_fully_written",
+            error instanceof Error
+              ? error.message
+              : "لم يتم تأكيد حفظ جميع الأصناف؛ أوقفنا اعتماد الأسعار.",
+          );
+        }
+      }
 
-      // أسعار الفئات الثلاث تُكتب عبر نفس المحرك بعد اعتماد الأصناف.
-      if (isProducts && !dryRun) {
-        const TIERS: Record<string, string> = {
-          price_wholesale_wholesale: "wholesale_wholesale",
-          price_wholesale: "wholesale",
-          price_retail: "retail",
-        };
-        const priced = (sandbox.rows as Record<string, any>[]).filter((r) =>
-          Object.keys(TIERS).some((k) => r[k] != null && r[k] !== ""),
-        );
-        if (priced.length) {
-          const { data: prods } = await supabase
+      // Persist only the tier explicitly selected in the mapping screen.
+      // A generic "السعر" column is never copied into every customer tier.
+      if (isProducts && !dryRun && productPriceInputs.length) {
+        const skuValues = Array.from(new Set(productPriceInputs.map((row) => row.sku)));
+        const skuToId = new Map<string, string>();
+        for (let offset = 0; offset < skuValues.length; offset += 100) {
+          const batch = skuValues.slice(offset, offset + 100);
+          const { data: prods, error: productLookupError } = await supabase
             .from("products")
             .select("id, sku")
-            .not("sku", "is", null);
-          const skuToId = new Map((prods ?? []).map((pr: any) => [String(pr.sku), pr.id]));
-          const priceRows: Record<string, any>[] = [];
-          for (const r of priced) {
-            const pid = skuToId.get(String(r.sku ?? "").trim());
-            if (!pid) continue;
-            for (const [col, tier] of Object.entries(TIERS)) {
-              const v = r[col];
-              if (v == null || v === "") continue;
-              const n = Number(v);
-              if (Number.isFinite(n)) priceRows.push({ product_id: pid, tier, price: n });
+            .in("sku", batch)
+            .is("deleted_at", null);
+          if (productLookupError) {
+            throw new ImportPlatformError(
+              "product_price_lookup_failed",
+              "تعذر ربط أسعار البيع بالأصناف المحفوظة.",
+            );
+          }
+          for (const product of prods ?? []) {
+            if (product.sku) skuToId.set(String(product.sku).trim(), product.id);
+          }
+        }
+
+        let priceRows: ReturnType<typeof resolveProductPriceInputs>;
+        try {
+          priceRows = resolveProductPriceInputs(productPriceInputs, skuToId);
+        } catch (error) {
+          throw new ImportPlatformError(
+            "product_price_lookup_incomplete",
+            error instanceof Error ? error.message : "تعذر مطابقة كل أسعار البيع بالأصناف.",
+          );
+        }
+
+        const priceChunkSize = 500;
+        const priceImportReason = "استيراد أسعار الأصناف من مركز البيانات";
+        for (
+          let offset = 0, batchIndex = 0;
+          offset < priceRows.length;
+          offset += priceChunkSize, batchIndex += 1
+        ) {
+          const batchRows = priceRows.slice(offset, offset + priceChunkSize);
+          const batchId = await createProductPriceImportBatchId(
+            parsed.hash,
+            gate?.version ?? 1,
+            batchIndex,
+            batchRows,
+          );
+          try {
+            const batchResult = await applyImportedProductPriceBatch(
+              supabase,
+              batchId,
+              batchRows,
+              priceImportReason,
+            );
+            pricingBatchIds.push(batchId);
+            pricingRowsWritten += batchResult.applied;
+            if (batchResult.replayed) pricingBatchesReplayed += 1;
+          } catch (error) {
+            throw new ImportPlatformError(
+              "product_price_apply_failed",
+              `فشل حفظ دفعة أسعار البيع ${batchIndex + 1} (الصفوف ${offset + 1}–${offset + batchRows.length}): ${error instanceof Error ? error.message : String(error)}`,
+            );
+          }
+        }
+        await verifyProductPricesPersisted(supabase, priceRows);
+      }
+
+      // Verify the persisted database state, not the spreadsheet preview, before
+      // publishing any new product. A positive base tier is required; explicit
+      // wholesale/retail overrides are optional and belong to Pricing Engine.
+      if (readyProductSkus.length) {
+        const candidates: { id: string; sku: string | null }[] = [];
+        for (let offset = 0; offset < readyProductSkus.length; offset += 100) {
+          const batch = readyProductSkus.slice(offset, offset + 100);
+          const { data, error } = await supabase
+            .from("products")
+            .select("id,sku,stock_known")
+            .in("sku", batch)
+            .eq("stock_known", true)
+            .is("deleted_at", null);
+          if (error) {
+            throw new ImportPlatformError(
+              "product_publish_verification_failed",
+              "تعذر التحقق من رصيد المخزون المحفوظ؛ ستبقى الأصناف مخفية.",
+            );
+          }
+          candidates.push(
+            ...(data ?? [])
+              .filter((product) => product.sku)
+              .map((product) => ({ id: product.id, sku: product.sku })),
+          );
+        }
+
+        const completeProductIds: string[] = [];
+        for (let offset = 0; offset < candidates.length; offset += 100) {
+          const batch = candidates.slice(offset, offset + 100);
+          const ids = batch.map((product) => product.id);
+          const { data, error } = await supabase
+            .from("product_prices")
+            .select("product_id,tier,price")
+            .in("product_id", ids);
+          if (error) {
+            throw new ImportPlatformError(
+              "product_price_verification_failed",
+              "تعذر التحقق من أسعار الفئات المخزنة؛ ستبقى الأصناف مخفية.",
+            );
+          }
+          const tiersByProduct = new Map<string, Set<string>>();
+          for (const price of data ?? []) {
+            if (!Number.isFinite(Number(price.price)) || Number(price.price) <= 0) continue;
+            const tiers = tiersByProduct.get(price.product_id) ?? new Set<string>();
+            tiers.add(String(price.tier));
+            tiersByProduct.set(price.product_id, tiers);
+          }
+          for (const product of batch) {
+            const tiers = tiersByProduct.get(product.id);
+            if (tiers?.has("wholesale_wholesale")) {
+              completeProductIds.push(product.id);
             }
           }
-          if (priceRows.length) {
-            await runImportJob({
-              client: supabase,
-              table: "product_prices",
-              rows: priceRows,
-              userId: userId ?? null,
-              source,
-              notes: `أسعار الفئات من ${parsed.fileName}`,
-            });
+        }
+
+        const verifiedCount = completeProductIds.length;
+        const readyCount = readyProductSkus.length;
+        if (verifiedCount < readyCount) {
+          stagedProductCount += readyCount - verifiedCount;
+        }
+
+        if (verifiedCount) {
+          const verifiedCandidates = candidates.filter((product) =>
+            completeProductIds.includes(product.id),
+          );
+          const publishResult = await runImportJob({
+            client: supabase,
+            table: "products",
+            rows: verifiedCandidates.map((product) => ({
+              sku: product.sku,
+              is_active: true,
+              is_customer_visible: true,
+            })),
+            userId: userId ?? null,
+            source,
+            notes: `نشر أصناف بعد التحقق من المخزون والسعر الأساسي — ${parsed.fileName}`,
+          });
+          publishedProductCount = publishResult.inserted + publishResult.updated;
+          if (publishResult.failed > 0 || publishedProductCount !== verifiedCount) {
+            throw new ImportPlatformError(
+              "product_publish_failed",
+              "تعذر نشر جميع الأصناف التي اجتازت التحقق؛ راجع سجل المهمة، وتبقى الأصناف غير المكتملة مخفية.",
+            );
           }
         }
       }
@@ -455,7 +1304,6 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
             (firstFail?.reason ? ` السبب: ${firstFail.reason}` : ""),
         );
       }
-
 
       // تسليم كلمات المرور المؤقتة للحسابات الجديدة كملف واحد للإدارة (مرة واحدة فقط).
       if (!dryRun && newCredentials.length) {
@@ -481,7 +1329,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           .update({
             meta: {
               notes: notes ?? null,
-              template: { key: sandbox.template.key, version: sandbox.template.version, erp: sandbox.template.erpSource },
+              template: {
+                key: sandbox.template.key,
+                version: sandbox.template.version,
+                erp: sandbox.template.erpSource,
+              },
               policy: sandbox.policy,
               quality: sandbox.quality as unknown as any,
               dqs: sandbox.dqs as unknown as any,
@@ -493,6 +1345,16 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               // ثبات النتائج التاريخية: نسخة مجمّدة من الـ Profile وقت التنفيذ.
               pinned_profile: pinnedProfile as unknown as any,
               temporal_rejected: temporalRejected,
+              staged_products: stagedProductCount,
+              stock_known_products: stockKnownProductCount,
+              published_products: publishedProductCount,
+              product_price_import: {
+                rows_verified: pricingRowsWritten,
+                zero_price_cells_skipped: zeroPriceCells.length,
+                zero_price_only_rows: zeroPriceOnlyRows,
+                batch_ids: pricingBatchIds,
+                batches_replayed: pricingBatchesReplayed,
+              },
             } as unknown as any,
           })
           .eq("id", res.jobId);
@@ -511,6 +1373,14 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           rejected: sandbox.rejected.length,
           quality: sandbox.quality.score,
           file: parsed.fileName,
+          staged_products: stagedProductCount,
+          stock_known_products: stockKnownProductCount,
+          published_products: publishedProductCount,
+          pricing_rows_verified: pricingRowsWritten,
+          zero_price_cells_skipped: zeroPriceCells.length,
+          zero_price_only_rows: zeroPriceOnlyRows,
+          pricing_batches: pricingBatchIds.length,
+          pricing_batches_replayed: pricingBatchesReplayed,
         },
       ).catch(() => undefined);
 
@@ -525,6 +1395,13 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         status: res.status,
         qualityScore: sandbox.quality.score,
         failedChunkOffsets: res.failedChunkOffsets ?? [],
+        stagedProducts: stagedProductCount,
+        stockKnownProducts: stockKnownProductCount,
+        publishedProducts: publishedProductCount,
+        pricingRowsWritten,
+        pricingRowsSkipped: zeroPriceCells.length,
+        pricingBatchIds,
+        pricingBatchesReplayed,
       };
     } catch (e) {
       lastErr = e;

@@ -46,10 +46,18 @@ export async function loadLearnedMappings(targetTable: string): Promise<LearnedM
       .in("target_table", ["*", targetTable]);
     if (error) throw error;
     const remote: LearnedMap = {};
-    for (const r of (data ?? []) as unknown as { target_table: string; header_key: string; field: string }[]) {
+    for (const r of (data ?? []) as unknown as {
+      target_table: string;
+      header_key: string;
+      field: string;
+    }[]) {
       if (r.target_table === "*") remote[r.header_key] = r.field;
     }
-    for (const r of (data ?? []) as unknown as { target_table: string; header_key: string; field: string }[]) {
+    for (const r of (data ?? []) as unknown as {
+      target_table: string;
+      header_key: string;
+      field: string;
+    }[]) {
       if (r.target_table === targetTable) remote[r.header_key] = r.field;
     }
     return { ...remote, ...local };
@@ -66,12 +74,24 @@ export async function rememberMapping(
 ): Promise<void> {
   const key = normalizeKey(header);
   if (!key || !field) return;
+  // A generic "price" header is ambiguous: do not learn a tier assignment
+  // across unrelated files, where the same column name may mean another tier.
+  const genericPriceHeaders = new Set(
+    ["السعر", "سعر", "price", "selling price", "sale price", "unit price"].map(normalizeKey),
+  );
+  if (targetTable === "products" && field.startsWith("price_") && genericPriceHeaders.has(key))
+    return;
   const all = localAll();
   all[targetTable] = { ...(all[targetTable] ?? {}), [key]: field };
   localSave(all);
   try {
     await supabase.from("import_field_mappings" as never).upsert(
-      { target_table: targetTable, header_key: key, header_sample: String(header).slice(0, 180), field } as never,
+      {
+        target_table: targetTable,
+        header_key: key,
+        header_sample: String(header).slice(0, 180),
+        field,
+      } as never,
       { onConflict: "target_table,header_key" },
     );
   } catch {

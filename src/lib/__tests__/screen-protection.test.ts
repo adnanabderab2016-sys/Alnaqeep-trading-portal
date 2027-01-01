@@ -12,9 +12,19 @@ describe("الإعداد المركزي لحماية الشاشة", () => {
 
   it("كل الشاشات الحساسة محمية", () => {
     for (const r of [
-      "/admin", "/admin/ai", "/admin/pricing", "/admin/catalog", "/admin/orders",
-      "/admin/customers", "/admin/reports", "/admin/users", "/admin/audit",
-      "/admin/settings", "/shop", "/shop/cart", "/shop/order/12",
+      "/admin",
+      "/admin/ai",
+      "/admin/pricing",
+      "/admin/catalog",
+      "/admin/orders",
+      "/admin/customers",
+      "/admin/reports",
+      "/admin/users",
+      "/admin/audit",
+      "/admin/settings",
+      "/shop",
+      "/shop/cart",
+      "/shop/order/12",
     ]) {
       expect(isProtectedRoute(r)).toBe(true);
     }
@@ -29,7 +39,7 @@ describe("الإعداد المركزي لحماية الشاشة", () => {
 
 describe("الطبقة الأصلية Android", () => {
   it("FLAG_SECURE مطبّق مركزيًا ويُعاد عند الاستئناف", () => {
-    const base = "android/app/src/main/java/com/alamri/portal";
+    const base = "android/app/src/main/java/com/alnaqeep/portal";
     expect(existsSync(`${base}/ScreenProtection.java`)).toBe(true);
     const central = readFileSync(`${base}/ScreenProtection.java`, "utf8");
     expect(central).toContain("FLAG_SECURE");

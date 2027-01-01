@@ -1,4 +1,4 @@
-package com.alamri.portal;
+package com.alnaqeep.portal;
 
 import android.app.Activity;
 import android.view.WindowManager;

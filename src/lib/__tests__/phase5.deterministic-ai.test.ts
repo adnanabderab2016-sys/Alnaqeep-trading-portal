@@ -1,9 +1,20 @@
 import { describe, it, expect } from "vitest";
 import {
-  buildDeterministicMetrics, verifyNumericGrounding, extractStructuredRecommendations,
-  pickModel, deterministicAnswer, collectNumbers, NUMERIC_BAN_DIRECTIVE,
+  buildDeterministicMetrics,
+  verifyNumericGrounding,
+  extractStructuredRecommendations,
+  pickModel,
+  deterministicAnswer,
+  collectNumbers,
+  NUMERIC_BAN_DIRECTIVE,
 } from "@/lib/ai/deterministic";
-import { sanitizeUntrusted, routeAiRequest, classifySensitivity, forecastGate, FORECAST_UNAVAILABLE } from "@/lib/ai/sanitize";
+import {
+  sanitizeUntrusted,
+  routeAiRequest,
+  classifySensitivity,
+  forecastGate,
+  FORECAST_UNAVAILABLE,
+} from "@/lib/ai/sanitize";
 
 describe("Phase 5 — خط التنقية وكشف الحقن", () => {
   it("يحيّد تعليمات الحقن العربية والإنجليزية", () => {
@@ -46,7 +57,9 @@ describe("Phase 5 — التوجيه الديناميكي والنموذج ال�
 
   it("الخارجي يتطلب موافقة صريحة", () => {
     expect(routeAiRequest({ label: "عام" }).allowExternal).toBe(false);
-    expect(routeAiRequest({ label: "عام" }, { explicitExternalConsent: true }).allowExternal).toBe(true);
+    expect(routeAiRequest({ label: "عام" }, { explicitExternalConsent: true }).allowExternal).toBe(
+      true,
+    );
   });
 });
 

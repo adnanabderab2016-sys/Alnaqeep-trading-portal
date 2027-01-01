@@ -76,7 +76,7 @@ const MESSAGES: Record<Exclude<AppErrorKind, "validation" | "unknown">, string> 
 };
 
 function recordOf(error: unknown): Record<string, unknown> {
-  return error && typeof error === "object" ? error as Record<string, unknown> : {};
+  return error && typeof error === "object" ? (error as Record<string, unknown>) : {};
 }
 
 function textValue(value: unknown): string {
@@ -116,17 +116,15 @@ export function classifyAppError(
     textValue(record.error_description),
     textValue(record.details),
     typeof error === "string" ? error : "",
-  ].filter(Boolean).join(" ").toLowerCase();
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
   const referenceId = context.referenceId || newSupportReferenceId();
   const online =
-    context.online ??
-    (typeof navigator === "undefined" ? true : navigator.onLine !== false);
+    context.online ?? (typeof navigator === "undefined" ? true : navigator.onLine !== false);
 
-  const result = (
-    kind: AppErrorKind,
-    message: string,
-    retryable: boolean,
-  ): ClassifiedAppError => ({
+  const result = (kind: AppErrorKind, message: string, retryable: boolean): ClassifiedAppError => ({
     kind,
     message,
     referenceId,
@@ -136,6 +134,22 @@ export function classifyAppError(
   });
 
   if (!online) return result("offline", MESSAGES.offline, true);
+
+  // رسائل التطبيق المعلّمة صراحةً بأنها آمنة تتقدم على تحليل نص الخطأ التقني.
+  const safe = record.userMessage;
+  const withReference = (message: string) =>
+    /مرجع الدعم\s*[:：]/.test(message) ? message : `${message} — مرجع الدعم: ${referenceId}`;
+  if (typeof safe === "string" && safe.trim()) {
+    return result("unknown", withReference(safe.trim()), false);
+  }
+  if (typeof safe === "function") {
+    try {
+      const value = String((safe as () => unknown)());
+      if (value.trim()) return result("unknown", withReference(value.trim()), false);
+    } catch {
+      // نعود إلى التصنيف التقني الآمن.
+    }
+  }
 
   if (
     code === "maintenance" ||
@@ -245,25 +259,7 @@ export function classifyAppError(
     );
   }
 
-  // رسائل التطبيق المعلّمة صراحةً بأنها آمنة للعرض.
-  const safe = record.userMessage;
-  if (typeof safe === "string" && safe.trim()) {
-    return result("unknown", safe.trim(), false);
-  }
-  if (typeof safe === "function") {
-    try {
-      const value = String((safe as () => unknown)());
-      if (value.trim()) return result("unknown", value.trim(), false);
-    } catch {
-      // نعود إلى الرسالة الآمنة العامة.
-    }
-  }
-
-  return result(
-    "unknown",
-    `تعذّر إكمال العملية — مرجع الدعم: ${referenceId}`,
-    false,
-  );
+  return result("unknown", `تعذّر إكمال العملية — مرجع الدعم: ${referenceId}`, false);
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {

@@ -53,11 +53,21 @@ function replaceExt(name: string, ext: string) {
   return `${base}.${ext}`;
 }
 
-async function loadBitmap(source: Blob | string): Promise<{ w: number; h: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void; close: () => void }> {
+async function loadBitmap(source: Blob | string): Promise<{
+  w: number;
+  h: number;
+  draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  close: () => void;
+}> {
   const blob = typeof source === "string" ? await (await fetch(source)).blob() : source;
   if (typeof createImageBitmap === "function") {
     const bmp = await createImageBitmap(blob);
-    return { w: bmp.width, h: bmp.height, draw: (ctx, w, h) => ctx.drawImage(bmp, 0, 0, w, h), close: () => bmp.close?.() };
+    return {
+      w: bmp.width,
+      h: bmp.height,
+      draw: (ctx, w, h) => ctx.drawImage(bmp, 0, 0, w, h),
+      close: () => bmp.close?.(),
+    };
   }
   const url = URL.createObjectURL(blob);
   const img = await new Promise<HTMLImageElement>((res, rej) => {
@@ -66,23 +76,43 @@ async function loadBitmap(source: Blob | string): Promise<{ w: number; h: number
     el.onerror = rej;
     el.src = url;
   });
-  return { w: img.naturalWidth, h: img.naturalHeight, draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h), close: () => URL.revokeObjectURL(url) };
+  return {
+    w: img.naturalWidth,
+    h: img.naturalHeight,
+    draw: (ctx, w, h) => ctx.drawImage(img, 0, 0, w, h),
+    close: () => URL.revokeObjectURL(url),
+  };
 }
 
-async function encode(bmp: { w: number; h: number; draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void }, targetW: number, targetH: number, mime: string, quality: number): Promise<Blob> {
+async function encode(
+  bmp: {
+    w: number;
+    h: number;
+    draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
+  },
+  targetW: number,
+  targetH: number,
+  mime: string,
+  quality: number,
+): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = targetW;
   canvas.height = targetH;
   const ctx = canvas.getContext("2d", { alpha: mime !== "image/jpeg" })!;
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = "high";
-  if (mime === "image/jpeg") { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, targetW, targetH); }
+  if (mime === "image/jpeg") {
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, targetW, targetH);
+  }
   bmp.draw(ctx, targetW, targetH);
-  return await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode failed"))), mime, quality));
+  return await new Promise<Blob>((res, rej) =>
+    canvas.toBlob((b) => (b ? res(b) : rej(new Error("encode failed"))), mime, quality),
+  );
 }
 
 export interface OptimizedResult {
-  file: File;              // main optimized image
+  file: File; // main optimized image
   thumbnail?: File | null; // small preview
   mime: string;
   width: number;
@@ -91,7 +121,10 @@ export interface OptimizedResult {
   optimizedBytes: number;
 }
 
-export async function optimizeImage(input: File | Blob, opts: OptimizeOptions = {}): Promise<OptimizedResult> {
+export async function optimizeImage(
+  input: File | Blob,
+  opts: OptimizeOptions = {},
+): Promise<OptimizedResult> {
   const o = { ...DEFAULTS, ...opts };
   const originalBytes = input.size;
   const originalName = input instanceof File ? input.name : "image";
@@ -116,17 +149,30 @@ export async function optimizeImage(input: File | Blob, opts: OptimizeOptions = 
       const ttw = Math.max(1, Math.round(w * tr));
       const tth = Math.max(1, Math.round(h * tr));
       const tBlob = await encode(bmp, ttw, tth, mime, t.quality ?? 0.7);
-      thumb = new File([tBlob], replaceExt(`thumb-${originalName}`, extForMime(mime)), { type: mime });
+      thumb = new File([tBlob], replaceExt(`thumb-${originalName}`, extForMime(mime)), {
+        type: mime,
+      });
     }
 
-    return { file, thumbnail: thumb, mime, width: tw, height: th, originalBytes, optimizedBytes: finalBlob.size };
+    return {
+      file,
+      thumbnail: thumb,
+      mime,
+      width: tw,
+      height: th,
+      originalBytes,
+      optimizedBytes: finalBlob.size,
+    };
   } finally {
     bmp.close();
   }
 }
 
 // Helper: turn a URL into an optimized File (used for batch re-processing existing images).
-export async function optimizeFromUrl(url: string, opts: OptimizeOptions = {}): Promise<OptimizedResult> {
+export async function optimizeFromUrl(
+  url: string,
+  opts: OptimizeOptions = {},
+): Promise<OptimizedResult> {
   const res = await fetch(url, { mode: "cors" });
   if (!res.ok) throw new Error(`fetch ${res.status}`);
   const blob = await res.blob();
@@ -171,10 +217,22 @@ export async function normalizeSquareFromUrl(
     ctx.setTransform(1, 0, 0, 1, 0, 0);
 
     const out = await new Promise<Blob>((ok, bad) =>
-      canvas.toBlob((b) => (b ? ok(b) : bad(new Error("encode failed"))), mime, opts.quality ?? 0.85),
+      canvas.toBlob(
+        (b) => (b ? ok(b) : bad(new Error("encode failed"))),
+        mime,
+        opts.quality ?? 0.85,
+      ),
     );
     const file = new File([out], `square-${size}.${extForMime(mime)}`, { type: mime });
-    return { file, thumbnail: null, mime, width: size, height: size, originalBytes, optimizedBytes: out.size };
+    return {
+      file,
+      thumbnail: null,
+      mime,
+      width: size,
+      height: size,
+      originalBytes,
+      optimizedBytes: out.size,
+    };
   } finally {
     bmp.close();
   }

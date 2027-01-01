@@ -3,7 +3,12 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
-import { toggleOnyxEnabled, rotateOnyxApiKey, getOnyxHealth, getOnyxReconciliation } from "@/lib/onyx-admin.functions";
+import {
+  toggleOnyxEnabled,
+  rotateOnyxApiKey,
+  getOnyxHealth,
+  getOnyxReconciliation,
+} from "@/lib/onyx-admin.functions";
 import { ONYX_HEALTH_LABEL } from "@/lib/integrations/onyx/onyx.service";
 import { FRESHNESS_LABEL } from "@/lib/ai/thresholds";
 import { toast } from "sonner";
@@ -11,9 +16,17 @@ import { Copy, KeyRound, Power, RefreshCcw, ShieldCheck, Link2 } from "lucide-re
 import { OnyxSandbox } from "@/components/onyx/OnyxSandbox";
 
 export const Route = createFileRoute("/admin/onyx")({
-  head: () => ({ meta: [{ title: "ربط Onyx | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "ربط Onyx | بوابة النقيب" }] }),
   component: OnyxPage,
 });
+
+const RECONCILE_STATUS_LABEL: Record<string, string> = {
+  matched: "مطابق",
+  different: "مختلف",
+  missing_in_portal: "غير موجود بالبوابة",
+  missing_in_onyx: "غير موجود في Onyx",
+  unknown_in_onyx: "كمية Onyx غير محددة",
+};
 
 function OnyxPage() {
   const qc = useQueryClient();
@@ -38,7 +51,9 @@ function OnyxPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("onyx_sync_log")
-        .select("id, dataset, status, rows_received, rows_written, source_ip, error_message, created_at")
+        .select(
+          "id, dataset, status, rows_received, rows_written, source_ip, error_message, created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(50);
       if (error) throw error;
@@ -50,7 +65,11 @@ function OnyxPage() {
   const healthFn = useServerFn(getOnyxHealth);
   const reconcileFn = useServerFn(getOnyxReconciliation);
 
-  const health = useQuery({ queryKey: ["onyx-health"], queryFn: () => healthFn(), refetchInterval: 60000 });
+  const health = useQuery({
+    queryKey: ["onyx-health"],
+    queryFn: () => healthFn(),
+    refetchInterval: 60000,
+  });
   const reconcile = useQuery({ queryKey: ["onyx-reconcile"], queryFn: () => reconcileFn() });
 
   const rotateFn = useServerFn(rotateOnyxApiKey);
@@ -113,7 +132,9 @@ function OnyxPage() {
       <div className="rounded-xl border bg-card p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Power className={`w-5 h-5 ${enabled ? "text-emerald-600" : "text-muted-foreground"}`} />
+            <Power
+              className={`w-5 h-5 ${enabled ? "text-emerald-600" : "text-muted-foreground"}`}
+            />
             <div>
               <div className="font-bold">حالة الربط</div>
               <div className="text-xs text-muted-foreground">
@@ -125,7 +146,9 @@ function OnyxPage() {
             onClick={() => toggle.mutate(!enabled)}
             disabled={toggle.isPending || cfg.isLoading}
             className={`px-4 h-10 rounded-lg font-semibold text-sm ${
-              enabled ? "bg-destructive text-destructive-foreground" : "bg-primary text-primary-foreground"
+              enabled
+                ? "bg-destructive text-destructive-foreground"
+                : "bg-primary text-primary-foreground"
             }`}
           >
             {enabled ? "إيقاف الربط" : "تفعيل الربط"}
@@ -189,7 +212,9 @@ function OnyxPage() {
           <div>
             <div className="text-xs text-muted-foreground mb-1">Endpoint (POST)</div>
             <div className="flex items-center gap-2">
-              <code className="flex-1 text-xs bg-muted rounded p-2 break-all font-mono">{ingestUrl}</code>
+              <code className="flex-1 text-xs bg-muted rounded p-2 break-all font-mono">
+                {ingestUrl}
+              </code>
               <button
                 onClick={() => copy(ingestUrl)}
                 className="px-3 h-9 rounded-lg bg-muted text-xs flex items-center gap-1"
@@ -205,9 +230,12 @@ Content-Type: application/json`}</pre>
           </div>
           <div>
             <div className="text-xs text-muted-foreground mb-1">مثال payload</div>
-            <pre className="text-xs bg-muted rounded p-2 overflow-x-auto font-mono">{samplePayload}</pre>
+            <pre className="text-xs bg-muted rounded p-2 overflow-x-auto font-mono">
+              {samplePayload}
+            </pre>
             <div className="text-xs text-muted-foreground mt-1">
-              القيم المسموحة لـ <code>dataset</code>: products, stock, sales, customers — حد أقصى 20,000 صف لكل طلب.
+              القيم المسموحة لـ <code>dataset</code>: products, stock, sales, customers — حد أقصى
+              20,000 صف لكل طلب.
             </div>
           </div>
         </div>
@@ -231,7 +259,9 @@ Content-Type: application/json`}</pre>
               >
                 {ONYX_HEALTH_LABEL[health.data.state]}
               </span>
-              <span className="text-xs text-muted-foreground">{health.data.reasons.join(" — ")}</span>
+              <span className="text-xs text-muted-foreground">
+                {health.data.reasons.join(" — ")}
+              </span>
             </div>
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               {health.data.datasets.map((d) => (
@@ -257,13 +287,14 @@ Content-Type: application/json`}</pre>
           <div className="text-sm text-muted-foreground">جارٍ الحساب...</div>
         ) : reconcile.data ? (
           <>
-            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
               {[
                 ["أصناف Onyx", reconcile.data.onyx_skus],
                 ["أصناف البوابة", reconcile.data.portal_skus],
                 ["مطابق", reconcile.data.matched],
                 ["مختلف", reconcile.data.different],
                 ["غير موجود بالبوابة", reconcile.data.missing_in_portal],
+                ["كمية غير محددة", reconcile.data.unknown_in_onyx],
               ].map(([label, value]) => (
                 <div key={String(label)} className="rounded-lg border p-2">
                   <div className="text-muted-foreground">{label}</div>
@@ -287,10 +318,10 @@ Content-Type: application/json`}</pre>
                     {reconcile.data.rows.slice(0, 100).map((r) => (
                       <tr key={`${r.sku}-${r.status}`} className="border-t">
                         <td className="p-2 font-mono">{r.sku}</td>
-                        <td className="p-2">{r.onyx_qty}</td>
+                        <td className="p-2">{r.onyx_qty ?? "غير محدد"}</td>
                         <td className="p-2">{r.portal_qty ?? "—"}</td>
                         <td className="p-2">{r.diff ?? "—"}</td>
-                        <td className="p-2">{r.status}</td>
+                        <td className="p-2">{RECONCILE_STATUS_LABEL[r.status] ?? r.status}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -327,7 +358,9 @@ Content-Type: application/json`}</pre>
               <tbody>
                 {logs.data!.map((l) => (
                   <tr key={l.id} className="border-t">
-                    <td className="p-2 whitespace-nowrap">{new Date(l.created_at).toLocaleString("ar")}</td>
+                    <td className="p-2 whitespace-nowrap">
+                      {new Date(l.created_at).toLocaleString("ar")}
+                    </td>
                     <td className="p-2">{l.dataset}</td>
                     <td className="p-2">
                       <span

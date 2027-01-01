@@ -32,8 +32,8 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://github.com/${SOURCE_REPO}/releases/download/${SOURCE_RELEASE_TAG}"
-          ARCHIVE="$RUNNER_TEMP/alameri-standalone-source.zip"
-          CHECKSUM="$RUNNER_TEMP/alameri-standalone-source.zip.sha256"
+          ARCHIVE="$RUNNER_TEMP/alnaqeep-standalone-source.zip"
+          CHECKSUM="$RUNNER_TEMP/alnaqeep-standalone-source.zip.sha256"
           curl --fail --location --retry 5 --retry-all-errors "$BASE/alameri-standalone-source.zip" -o "$ARCHIVE"
           curl --fail --location --retry 5 --retry-all-errors "$BASE/alameri-standalone-source.zip.sha256" -o "$CHECKSUM"
           EXPECTED="$(awk '{print $1}' "$CHECKSUM")"
@@ -46,9 +46,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STAGE="$RUNNER_TEMP/alameri-source"
+          STAGE="$RUNNER_TEMP/alnaqeep-source"
           mkdir -p "$STAGE"
-          unzip -q "$RUNNER_TEMP/alameri-standalone-source.zip" -d "$STAGE"
+          unzip -q "$ARCHIVE" -d "$STAGE"
           test -f "$STAGE/package.json"
           test -f "$STAGE/bun.lock"
           test -f "$STAGE/vite.config.ts"
@@ -64,7 +64,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          STAGE="$RUNNER_TEMP/alameri-source"
+          STAGE="$RUNNER_TEMP/alnaqeep-source"
           if [[ -d "$STAGE/.github/workflows" ]]; then
             mkdir -p "$GITHUB_WORKSPACE/.github/reference-workflows"
             rsync -a "$STAGE/.github/workflows/" "$GITHUB_WORKSPACE/.github/reference-workflows/"

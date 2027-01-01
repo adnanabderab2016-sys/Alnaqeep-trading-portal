@@ -11,9 +11,76 @@ import {
   coerceValue,
 } from "@/lib/platform/fields";
 import { aoaToTable } from "@/lib/platform/readers";
-import { BUILTIN_TEMPLATES, mapHeaders } from "@/lib/platform/templates";
+import {
+  BUILTIN_TEMPLATES,
+  mapHeaders,
+  applyTemplate,
+  withProductPriceTierColumns,
+} from "@/lib/platform/templates";
 
 describe("قاموس الحقول الرسمي", () => {
+  it("يوفر قالب أرصدة المخزون خيارات ربط واضحة لفئات السعر", () => {
+    const stock = BUILTIN_TEMPLATES.find((t) => t.key === "onyx.stock")!;
+    const fields = stock.columns.map((column) => column.field);
+    expect(stock.version).toBe(5);
+    expect(fields).toContain("price_wholesale_wholesale");
+    expect(fields).toContain("price_wholesale");
+    expect(fields).toContain("price_retail");
+
+    const headers = ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"];
+    const priceTemplate = withProductPriceTierColumns(stock);
+    const { map, unmatched } = mapHeaders(priceTemplate, headers);
+    expect(map["رقم الصنف"]).toBe("sku");
+    expect(map["الرصيد"]).toBe("stock");
+    const priceMapping = map;
+    expect(priceMapping["السعر"]).toBe("price_wholesale_wholesale");
+    expect(unmatched).not.toContain("السعر");
+    const staleLearned = mapHeaders(priceTemplate, headers, {
+      [normalizeKey("السعر")]: "price_wholesale",
+    }).map;
+    expect(staleLearned["السعر"]).toBe("price_wholesale_wholesale");
+
+    const mapped = applyTemplate(
+      priceTemplate,
+      { "رقم الصنف": "A-114", السعر: "١١٤٠٠" },
+      priceMapping,
+    );
+    expect(mapped.price_wholesale_wholesale).toBe(11400);
+    expect(mapped.price_wholesale).toBeUndefined();
+    expect(mapped.price_retail).toBeUndefined();
+
+    const explicitlyTiered = mapHeaders(priceTemplate, [
+      "رقم الصنف",
+      "سعر الجملة",
+      "سعر التجزئة",
+    ]).map;
+    expect(explicitlyTiered["سعر الجملة"]).toBe("price_wholesale");
+    expect(explicitlyTiered["سعر التجزئة"]).toBe("price_retail");
+  });
+
+  it("adds the three price choices to legacy product stock templates and maps 11,400 only to the selected tier", () => {
+    const stock = BUILTIN_TEMPLATES.find((t) => t.key === "onyx.stock")!;
+    const legacyTemplate = {
+      ...stock,
+      columns: stock.columns.filter((column) => !column.field.startsWith("price_")),
+    };
+    const normalized = withProductPriceTierColumns(legacyTemplate);
+    const fields = normalized.columns.map((column) => column.field);
+
+    expect(fields).toContain("price_wholesale_wholesale");
+    expect(fields).toContain("price_wholesale");
+    expect(fields).toContain("price_retail");
+
+    const headers = ["رقم الصنف", "السعر"];
+    const mapping = mapHeaders(normalized, headers).map;
+    expect(mapping["السعر"]).toBe("price_wholesale_wholesale");
+    const mapped = applyTemplate(normalized, { "رقم الصنف": "10101010", السعر: "١١٤٠٠" }, mapping);
+    expect(mapped.sku).toBe("10101010");
+    expect(mapped.price_wholesale_wholesale).toBe(11400);
+    expect(mapped.price_wholesale).toBeUndefined();
+    expect(mapped.price_retail).toBeUndefined();
+  });
+
   it("لا توجد معرّفات مكررة", () => {
     const ids = FIELD_DICTIONARY.map((f) => f.field);
     expect(new Set(ids).size).toBe(ids.length);

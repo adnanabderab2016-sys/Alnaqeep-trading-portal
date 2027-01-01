@@ -27,7 +27,9 @@ describe("تعافي عميل PWA قديم", () => {
     const unregister = vi.fn(async () => true);
     await expect(
       unregisterLegacyWorkers({
-        getRegistrations: vi.fn(async () => [{ unregister }] as unknown as ServiceWorkerRegistration[]),
+        getRegistrations: vi.fn(
+          async () => [{ unregister }] as unknown as ServiceWorkerRegistration[],
+        ),
       }),
     ).resolves.toBe(true);
     expect(unregister).toHaveBeenCalledOnce();

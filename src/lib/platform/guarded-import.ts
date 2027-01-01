@@ -11,10 +11,7 @@ import {
   type ReportAdvisorPreflight,
 } from "./report-advisor-preflight";
 
-function planWithApprovedMapping(
-  template: TemplateDef,
-  opts: ValidateOptions,
-): MappingPlan {
+function planWithApprovedMapping(template: TemplateDef, opts: ValidateOptions): MappingPlan {
   const plan = buildMappingPlan(template, opts.parsed.headers, opts.learned);
   if (!opts.mapping) return plan;
 
@@ -39,9 +36,9 @@ function planWithApprovedMapping(
 export function reportAdvisorForImport(opts: ValidateOptions): ReportAdvisorPreflight {
   const chosen = opts.templateKey
     ? opts.templates.find((template) => template.key === opts.templateKey)
-    : detectTemplate(opts.templates, opts.parsed.headers, opts.learned)?.template
-      ?? buildAutoTemplate(opts.templates, opts.parsed.headers, opts.learned)
-      ?? undefined;
+    : (detectTemplate(opts.templates, opts.parsed.headers, opts.learned)?.template ??
+      buildAutoTemplate(opts.templates, opts.parsed.headers, opts.learned) ??
+      undefined);
 
   const plan = chosen ? planWithApprovedMapping(chosen, opts) : null;
   return buildReportAdvisorPreflight(opts.parsed, plan);

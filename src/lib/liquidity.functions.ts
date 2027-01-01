@@ -17,7 +17,6 @@ type Decision = {
   reasoning: string;
 };
 
-
 async function assertAdmin(ctx: any) {
   await requirePermission(ctx, "ai.view", "liquidity");
 }
@@ -68,7 +67,7 @@ export const generateDailyLiquidityDecisions = createServerFn({ method: "POST" }
     }
 
     const systemPrompt = [
-      "أنت مستشار مالي تنفيذي لإدارة السيولة في بوابة العامري.",
+      "أنت مستشار مالي تنفيذي لإدارة السيولة في بوابة النقيب.",
       "المصدر الوحيد للأرقام: JSON المرفق (بيانات مالية فقط: سيولة، ذمم عملاء، التزامات موردين، صرافون).",
       "ممنوع تمامًا اقتراح أي قرار يتعلق بالمخزون أو الأصناف أو المشتريات السلعية — القرارات مالية بحتة.",
       "المطلوب: بالضبط 5 قرارات تنفيذية اليوم لتحسين السيولة وتقليل المخاطر المالية.",
@@ -81,7 +80,6 @@ export const generateDailyLiquidityDecisions = createServerFn({ method: "POST" }
       "5) عند نقص بيانات فئة معينة، وزّع القرارات على ما هو متاح.",
       `البيانات (JSON): ${JSON.stringify(compact)}`,
     ].join("\n");
-
 
     const res = await fetch(aiChatCompletionsUrl(), {
       method: "POST",
@@ -102,7 +100,11 @@ export const generateDailyLiquidityDecisions = createServerFn({ method: "POST" }
     const j = await res.json();
     const raw = j.choices?.[0]?.message?.content ?? "{}";
     let parsed: { decisions?: Decision[] } = {};
-    try { parsed = JSON.parse(raw); } catch { parsed = {}; }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = {};
+    }
     const decisions = (parsed.decisions ?? []).slice(0, 5);
 
     // Store in ai_tasks (isolated audit trail)

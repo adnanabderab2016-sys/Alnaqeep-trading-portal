@@ -68,17 +68,21 @@ export function ImportRunner({
     const rows = data ?? [];
     const csv = buildCsv(
       ["row_index", "kind", "reason", "raw"],
-      rows.map((r: any) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
+      rows.map((r: any) => [
+        r.row_index,
+        r.kind,
+        JSON.stringify(r.reason),
+        JSON.stringify(r.raw ?? {}),
+      ]),
     );
     downloadCsv(`import-errors-${result.jobId}.csv`, csv);
   };
 
-  const pct = progress && progress.total
-    ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
-    : 0;
-  const eta = progress?.etaMs
-    ? `${Math.ceil(progress.etaMs / 1000)} ث`
-    : "—";
+  const pct =
+    progress && progress.total
+      ? Math.min(100, Math.round((progress.processed / progress.total) * 100))
+      : 0;
+  const eta = progress?.etaMs ? `${Math.ceil(progress.etaMs / 1000)} ث` : "—";
 
   return (
     <div className="space-y-2">
@@ -95,7 +99,9 @@ export function ImportRunner({
       {state === "running" && !progress && (
         <div className="border rounded-lg p-3 bg-amber-50 text-amber-900 text-sm flex items-center gap-2">
           <Loader2 className="w-4 h-4 animate-spin" />
-          <span className="font-semibold">جاري قراءة الملف والتحقق من البيانات، يرجى الانتظار...</span>
+          <span className="font-semibold">
+            جاري قراءة الملف والتحقق من البيانات، يرجى الانتظار...
+          </span>
         </div>
       )}
 
@@ -114,13 +120,12 @@ export function ImportRunner({
             </button>
           </div>
           <div className="h-2 bg-white rounded-full overflow-hidden border">
-            <div
-              className="h-full bg-primary transition-all"
-              style={{ width: `${pct}%` }}
-            />
+            <div className="h-full bg-primary transition-all" style={{ width: `${pct}%` }} />
           </div>
           <div className="text-xs text-muted-foreground grid grid-cols-2 md:grid-cols-4 gap-2">
-            <span>مُنجز: {progress?.processed ?? 0} / {progress?.total ?? 0}</span>
+            <span>
+              مُنجز: {progress?.processed ?? 0} / {progress?.total ?? 0}
+            </span>
             <span>مُضاف: {progress?.inserted ?? 0}</span>
             <span>مُحدَّث: {progress?.updated ?? 0}</span>
             <span>الوقت المتبقي: {eta}</span>
@@ -130,7 +135,6 @@ export function ImportRunner({
           </div>
         </div>
       )}
-
 
       {state === "done" && result && (
         <div className="border rounded-lg p-3 bg-emerald-50 space-y-2">
@@ -155,7 +159,11 @@ export function ImportRunner({
             </button>
           )}
           <button
-            onClick={() => { setState("idle"); setResult(null); setProgress(null); }}
+            onClick={() => {
+              setState("idle");
+              setResult(null);
+              setProgress(null);
+            }}
             className="text-xs underline text-emerald-800"
           >
             إخفاء
@@ -167,10 +175,7 @@ export function ImportRunner({
         <div className="border rounded-lg p-3 bg-red-50 text-sm text-red-800 space-y-2">
           <div className="font-semibold">فشل الاستيراد</div>
           <div className="text-xs">{error}</div>
-          <button
-            onClick={() => setState("idle")}
-            className="text-xs underline"
-          >
+          <button onClick={() => setState("idle")} className="text-xs underline">
             رجوع
           </button>
         </div>

@@ -5,25 +5,28 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRealtime } from "@/lib/realtime/channel";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { playBeep, showDesktopNotification, requestNotificationPermission, getDesktopEnabled } from "@/lib/admin-alerts";
+import {
+  playBeep,
+  showDesktopNotification,
+  requestNotificationPermission,
+  getDesktopEnabled,
+} from "@/lib/admin-alerts";
 import { ArrowRight } from "lucide-react";
 import { AdminGlobalSearch } from "@/components/AdminGlobalSearch";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { QuickActions } from "@/components/admin/QuickActions";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useOutboxWorker } from "@/lib/platform/use-outbox-worker";
-
-
+import { claimAdminOrderNotification, readAdminOrderInsert } from "@/lib/admin-order-events";
 
 export const Route = createFileRoute("/admin")({
-  head: () => ({ meta: [{ title: "لوحة التحكم | بوابة العامري" }] }),
+  head: () => ({ meta: [{ title: "لوحة التحكم | بوابة النقيب" }] }),
   component: AdminLayout,
 });
 
 function AdminLayout() {
   const { user, isAdmin, isStaff, canManageCustomers, loading } = useAuth();
   const { navGroups } = usePermissions();
-
 
   // عامل الطوابير: يستهلك صندوق الأحداث الموحد أثناء جلسة الموظف
   useOutboxWorker(!!user && !!isStaff);
@@ -81,7 +84,9 @@ function AdminLayout() {
   // Ask for desktop notification permission once if enabled
   useEffect(() => {
     if (!isAdmin) return;
-    if (getDesktopEnabled()) { void requestNotificationPermission(); }
+    if (getDesktopEnabled()) {
+      void requestNotificationPermission();
+    }
   }, [isAdmin]);
 
   // الطباعة مسموحة داخل لوحة الإدارة فقط (الفواتير)، وممنوعة على شاشات العميل.
@@ -91,35 +96,53 @@ function AdminLayout() {
       setPrintAllowed(true);
       off = () => setPrintAllowed(false);
     });
-    return () => { off?.(); };
+    return () => {
+      off?.();
+    };
   }, []);
 
-
   // Realtime: new order → toast + sound + desktop notification + refresh counts
-  useRealtime(isAdmin ? "admin-live" : null, [
-    { event: "INSERT", table: "orders" },
-    { table: "notifications" },
-  ], (payload) => {
-    const row = (payload as { table?: string; new?: Record<string, unknown> } | undefined)?.new;
-    const table = (payload as { table?: string } | undefined)?.table;
-    if (table === "notifications") {
-      qc.invalidateQueries({ queryKey: ["admin-unread"] });
-      return;
-    }
-    const code = (row?.["order_code"] as string) || "#" + String(row?.["order_number"] ?? "");
-    toast.success(`طلب جديد ${code}`);
-    playBeep();
-    showDesktopNotification(
-      "طلب جديد",
-      `وصل طلب جديد ${code} — اضغط لعرض التفاصيل`,
-      () => { window.location.href = `/admin/order/${row?.["id"]}`; },
-    );
-    qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
-    qc.invalidateQueries({ queryKey: ["admin-orders"] });
-  }, [isAdmin, qc]);
+  useRealtime(
+    isAdmin ? "admin-live" : null,
+    [{ event: "INSERT", table: "orders" }, { table: "notifications" }],
+    (payload) => {
+      const event = payload as { table?: string; source?: string } | null | undefined;
+      if (event?.table === "notifications") {
+        qc.invalidateQueries({ queryKey: ["admin-unread"] });
+        return;
+      }
+      const order = readAdminOrderInsert(payload);
+      if (!order) {
+        if (!payload || event?.source === "polling") {
+          qc.invalidateQueries({ queryKey: ["admin-unread"] });
+          qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
+          qc.invalidateQueries({ queryKey: ["admin-orders"] });
+        }
+        return;
+      }
+      if (!claimAdminOrderNotification(order.id)) {
+        qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
+        qc.invalidateQueries({ queryKey: ["admin-orders"] });
+        return;
+      }
+      const code = order.code || (order.number ? `#${order.number}` : "طلب جديد");
+      toast.success(`طلب جديد ${code}`);
+      playBeep();
+      showDesktopNotification("طلب جديد", `وصل طلب جديد ${code} — اضغط لعرض التفاصيل`, () => {
+        window.location.href = `/admin/order/${order.id}`;
+      });
+      qc.invalidateQueries({ queryKey: ["admin-pending-orders"] });
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+    },
+    [isAdmin, qc],
+  );
 
   if (loading || !user || !isStaff) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">جارٍ التحقق...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        جارٍ التحقق...
+      </div>
+    );
   }
 
   // القائمة الجانبية مبنية تلقائيًا من سجل الوحدات/الصفحات المركزي + الصلاحيات المركزية.
@@ -139,7 +162,10 @@ function AdminLayout() {
           <h1 className="font-extrabold text-lg tracking-tight">لوحة التحكم</h1>
           <div className="flex items-center gap-2">
             <AdminGlobalSearch />
-            <Link to="/shop" className="text-sm bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full flex items-center gap-1">
+            <Link
+              to="/shop"
+              className="text-sm bg-white/15 hover:bg-white/25 px-3 py-1.5 rounded-full flex items-center gap-1"
+            >
               <ArrowRight className="w-4 h-4" /> عودة للمتجر
             </Link>
           </div>
@@ -152,7 +178,10 @@ function AdminLayout() {
             {navGroups.map((group) => {
               const groupActive = group.pages.some((p) => isActive(p.route, p.exact));
               const GroupIcon = group.module.icon;
-              const groupBadge = group.pages.reduce((s, p) => s + (p.badge ? badges[p.badge] ?? 0 : 0), 0);
+              const groupBadge = group.pages.reduce(
+                (s, p) => s + (p.badge ? (badges[p.badge] ?? 0) : 0),
+                0,
+              );
               return (
                 <section
                   key={group.module.id}
@@ -168,10 +197,14 @@ function AdminLayout() {
                   {/* عنوان الوحدة — عرض كامل */}
                   <header
                     className={`flex w-full items-center justify-end gap-3 px-4 py-3 ${
-                      groupActive ? "bg-hero-gradient text-primary-foreground" : "bg-muted/50 text-brand-900"
+                      groupActive
+                        ? "bg-hero-gradient text-primary-foreground"
+                        : "bg-muted/50 text-brand-900"
                     }`}
                   >
-                    <span className="min-w-0 truncate text-base font-extrabold tracking-tight">{group.module.name}</span>
+                    <span className="min-w-0 truncate text-base font-extrabold tracking-tight">
+                      {group.module.name}
+                    </span>
                     <span
                       className={`shrink-0 w-10 h-10 rounded-full flex items-center justify-center ${
                         groupActive ? "bg-white/20 text-primary-foreground" : "bg-card text-primary"
@@ -186,7 +219,7 @@ function AdminLayout() {
                     {group.pages.map((p) => {
                       const active = isActive(p.route, p.exact);
                       const Icon = p.icon;
-                      const badge = p.badge ? badges[p.badge] ?? 0 : 0;
+                      const badge = p.badge ? (badges[p.badge] ?? 0) : 0;
                       return (
                         <Link
                           key={p.route}
@@ -199,7 +232,9 @@ function AdminLayout() {
                           }`}
                         >
                           {badge > 0 && (
-                            <span className={`shrink-0 text-[10px] font-bold rounded-full px-1.5 min-w-5 h-5 flex items-center justify-center ${active ? "bg-white/25 text-white" : "bg-destructive text-destructive-foreground"}`}>
+                            <span
+                              className={`shrink-0 text-[10px] font-bold rounded-full px-1.5 min-w-5 h-5 flex items-center justify-center ${active ? "bg-white/25 text-white" : "bg-destructive text-destructive-foreground"}`}
+                            >
                               {badge > 99 ? "99+" : badge}
                             </span>
                           )}
@@ -217,12 +252,12 @@ function AdminLayout() {
 
         <main className="flex-1 min-w-0">
           <AdminBreadcrumb />
-          <div className="mb-3"><QuickActions /></div>
+          <div className="mb-3">
+            <QuickActions />
+          </div>
           <Outlet />
         </main>
-
       </div>
     </div>
   );
-
 }

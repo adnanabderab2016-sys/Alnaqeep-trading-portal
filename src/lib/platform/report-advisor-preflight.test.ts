@@ -45,7 +45,9 @@ describe("buildReportAdvisorPreflight", () => {
     );
     expect(result.decision).toBe("quarantine");
     expect(result.quality.status).toBe("blocked");
-    expect(result.quality.issues.some((issue) => issue.code === "MISSING_REQUIRED_FIELDS")).toBe(true);
+    expect(result.quality.issues.some((issue) => issue.code === "MISSING_REQUIRED_FIELDS")).toBe(
+      true,
+    );
   });
 
   it("يطلب مراجعة عند وجود أعمدة غير مربوطة دون السماح بالكتابة", () => {

@@ -20,7 +20,7 @@
 | --- | --- | --- | --- |
 | `id` | integer | NO | `1` |
 | `whatsapp_number` | text | NO | `''::text` |
-| `store_name` | text | NO | `'محلات العامري'::text` |
+| `store_name` | text | NO | `'محلات النقيب'::text` |
 | `currency_code` | text | NO | `'SAR'::text` |
 | `currency_symbol` | text | NO | `'ر.س'::text` |
 | `currency_decimals` | integer | NO | `2` |

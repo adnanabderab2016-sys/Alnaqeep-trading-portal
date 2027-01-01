@@ -20,37 +20,52 @@ function OrderInvoicePage() {
 
   const { data: order, isLoading } = useQuery({
     queryKey: ["order-invoice", id],
-    queryFn: async () => (await supabase
-      .from("orders")
-      .select("id,order_number,order_code,status,total,notes,statement,items_modified,created_at,rating,feedback,order_items(product_id,product_name,product_name_snapshot,item_code,unit_snapshot,quantity,approved_quantity,unit_price,line_total,subtotal,products(unit,sku,barcode)),order_status_history(status,created_at,note)")
-      .eq("id", id)
-      .maybeSingle()).data,
+    queryFn: async () =>
+      (
+        await supabase
+          .from("orders")
+          .select(
+            "id,order_number,order_code,status,total,notes,statement,items_modified,created_at,rating,feedback,order_items(product_id,product_name,product_name_snapshot,item_code,unit_snapshot,quantity,approved_quantity,unit_price,line_total,subtotal,products(unit,sku,barcode)),order_status_history(status,created_at,note)",
+          )
+          .eq("id", id)
+          .maybeSingle()
+      ).data,
   });
 
   // فتح الطلب يُعلّم تحديثات حالته كمقروءة (تختفي شارة «طلباتي»).
   useEffect(() => {
     (async () => {
-      await supabase.from("notifications").update({ read_at: new Date().toISOString() })
-        .eq("order_id", id).is("read_at", null);
+      await supabase
+        .from("notifications")
+        .update({ read_at: new Date().toISOString() })
+        .eq("order_id", id)
+        .is("read_at", null);
       qc.invalidateQueries({ queryKey: ["order-updates"] });
       qc.invalidateQueries({ queryKey: ["order-updates-count"] });
     })();
   }, [id, qc]);
 
   // Realtime: update this order + timeline instantly
-  useRealtime(`order-${id}`, [
-    { table: "orders", filter: `id=eq.${id}` },
-    { table: "order_status_history", filter: `order_id=eq.${id}` },
-  ], () => {
-    qc.invalidateQueries({ queryKey: ["order-invoice", id] });
-  }, [id, qc]);
+  useRealtime(
+    `order-${id}`,
+    [
+      { table: "orders", filter: `id=eq.${id}` },
+      { table: "order_status_history", filter: `order_id=eq.${id}` },
+    ],
+    () => {
+      qc.invalidateQueries({ queryKey: ["order-invoice", id] });
+    },
+    [id, qc],
+  );
 
-
-  if (isLoading) return <div className="text-center py-16 text-muted-foreground">جارٍ التحميل...</div>;
+  if (isLoading)
+    return <div className="text-center py-16 text-muted-foreground">جارٍ التحميل...</div>;
   if (!order) return <div className="text-center py-16 text-muted-foreground">الطلب غير موجود</div>;
 
   // بعد التأكيد تُعرض «الكمية المعتمدة» فقط بدلاً من الكمية المطلوبة.
-  const isConfirmed = ["confirmed", "preparing", "out_for_delivery", "delivered"].includes(order.status as string);
+  const isConfirmed = ["confirmed", "preparing", "out_for_delivery", "delivered"].includes(
+    order.status as string,
+  );
 
   // العرض يعتمد لقطة السطر المثبَّتة وقت الإنشاء لا قائمة الأسعار الحالية.
   const items = (order.order_items || []).map((it: any) => ({
@@ -75,12 +90,13 @@ function OrderInvoicePage() {
     return { note };
   })();
 
-
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <Link to="/shop/orders" className="text-sm text-primary flex items-center gap-1 hover:underline">
+        <Link
+          to="/shop/orders"
+          className="text-sm text-primary flex items-center gap-1 hover:underline"
+        >
           <ArrowRight className="w-4 h-4" /> رجوع للطلبات
         </Link>
       </div>
@@ -89,7 +105,9 @@ function OrderInvoicePage() {
       <div className="bg-card border rounded-2xl p-4 shadow-card">
         <div className="flex items-center justify-between mb-3">
           <div className="font-bold">متابعة الطلب</div>
-          <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_BADGE[order.status] || ""}`}>
+          <span
+            className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_BADGE[order.status] || ""}`}
+          >
             {STATUS_LABEL[order.status] || order.status}
           </span>
         </div>
@@ -99,16 +117,38 @@ function OrderInvoicePage() {
       {/* Invoice */}
       <div className="bg-card border rounded-2xl overflow-hidden shadow-card">
         <div className="p-4 bg-hero-gradient text-primary-foreground">
-          <div className="font-extrabold text-lg">فاتورة الطلب {order.order_code || `#${order.order_number}`}</div>
-          <div className="text-xs opacity-90">بوابة العامري لتجارة المواد الغذائية</div>
+          <div className="font-extrabold text-lg">
+            فاتورة الطلب {order.order_code || `#${order.order_number}`}
+          </div>
+          <div className="text-xs opacity-90">بوابة النقيب لتجارة المواد الغذائية</div>
         </div>
         <div className="p-4 text-sm space-y-1 border-b">
-          <div><span className="font-bold">العميل:</span> {profile?.full_name}</div>
-          {profile?.customer_code && <div><span className="font-bold">رقم العميل:</span> <span dir="ltr">{profile.customer_code}</span></div>}
-          {profile?.shop_name && <div><span className="font-bold">المحل:</span> {profile.shop_name}</div>}
-          <div><span className="font-bold">الهاتف:</span> <span dir="ltr">{profile?.phone}</span></div>
-          <div><span className="font-bold">التاريخ:</span> {new Date(order.created_at).toLocaleString("ar")}</div>
-          <div><span className="font-bold">البيان:</span> {(order as any).statement || `طلب ${order.order_code || `#${order.order_number}`} — ${profile?.full_name ?? ""}`}</div>
+          <div>
+            <span className="font-bold">العميل:</span> {profile?.full_name}
+          </div>
+          {profile?.customer_code && (
+            <div>
+              <span className="font-bold">رقم العميل:</span>{" "}
+              <span dir="ltr">{profile.customer_code}</span>
+            </div>
+          )}
+          {profile?.shop_name && (
+            <div>
+              <span className="font-bold">المحل:</span> {profile.shop_name}
+            </div>
+          )}
+          <div>
+            <span className="font-bold">الهاتف:</span> <span dir="ltr">{profile?.phone}</span>
+          </div>
+          <div>
+            <span className="font-bold">التاريخ:</span>{" "}
+            {new Date(order.created_at).toLocaleString("ar")}
+          </div>
+          <div>
+            <span className="font-bold">البيان:</span>{" "}
+            {(order as any).statement ||
+              `طلب ${order.order_code || `#${order.order_number}`} — ${profile?.full_name ?? ""}`}
+          </div>
         </div>
 
         {returnedForEdit && (
@@ -124,7 +164,8 @@ function OrderInvoicePage() {
           <div className="mx-4 mt-4 rounded-xl border-2 border-teal-400 bg-teal-50 p-3 text-teal-900 flex items-start gap-2">
             <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
             <div className="font-extrabold text-sm leading-6">
-              تنبيه: تم تعديل الأصناف/الكميات بحسب الكميات المتوفرة. يُرجى مراجعة الكميات المعتمدة أدناه.
+              تنبيه: تم تعديل الأصناف/الكميات بحسب الكميات المتوفرة. يُرجى مراجعة الكميات المعتمدة
+              أدناه.
             </div>
           </div>
         )}
@@ -162,12 +203,18 @@ function OrderInvoicePage() {
                 </div>
                 <div className="rounded-lg bg-muted/50 p-2">
                   <div className="text-muted-foreground">إجمالي الكميات</div>
-                  <div className="font-extrabold text-base">{items.reduce((s, i) => s + Number(i.quantity || 0), 0)}</div>
+                  <div className="font-extrabold text-base">
+                    {items.reduce((s, i) => s + Number(i.quantity || 0), 0)}
+                  </div>
                 </div>
               </div>
             </>
           )}
-          {order.notes && <div className="mt-3 p-2 bg-accent/20 rounded text-xs"><span className="font-bold">ملاحظات:</span> {order.notes}</div>}
+          {order.notes && (
+            <div className="mt-3 p-2 bg-accent/20 rounded text-xs">
+              <span className="font-bold">ملاحظات:</span> {order.notes}
+            </div>
+          )}
 
           {isConfirmed && (
             <div className="mt-4 rounded-xl border-2 border-primary/40 bg-primary/5 p-3 flex items-start gap-2">
@@ -179,13 +226,14 @@ function OrderInvoicePage() {
             </div>
           )}
         </div>
-
       </div>
 
       {/* سجل حالات الطلب مخفي عن العميل — تُعرض مراحل المتابعة فقط أعلى الصفحة. */}
 
-
-      <RatingBlock order={order} onSaved={() => qc.invalidateQueries({ queryKey: ["order-invoice", id] })} />
+      <RatingBlock
+        order={order}
+        onSaved={() => qc.invalidateQueries({ queryKey: ["order-invoice", id] })}
+      />
     </div>
   );
 }
@@ -199,7 +247,14 @@ function RatingBlock({ order, onSaved }: { order: any; onSaved: () => void }) {
   const save = async () => {
     if (!rating) return toast.error("اختر تقييماً من 1 إلى 5");
     setBusy(true);
-    const { error } = await supabase.from("orders").update({ rating, feedback: feedback.trim() || null, rated_at: new Date().toISOString() } as any).eq("id", order.id);
+    const { error } = await supabase
+      .from("orders")
+      .update({
+        rating,
+        feedback: feedback.trim() || null,
+        rated_at: new Date().toISOString(),
+      } as any)
+      .eq("id", order.id);
     setBusy(false);
     if (error) return toast.error(error.message);
     toast.success("شكراً لتقييمك");
@@ -211,8 +266,16 @@ function RatingBlock({ order, onSaved }: { order: any; onSaved: () => void }) {
       <div className="text-sm font-bold mb-2">استطلاع رأي / تقييم الطلب</div>
       <div className="flex items-center gap-1 mb-2">
         {[1, 2, 3, 4, 5].map((n) => (
-          <button key={n} type="button" onClick={() => !saved && setRating(n)} disabled={saved} title={`${n}`}>
-            <Star className={`w-6 h-6 ${n <= rating ? "fill-gold text-gold" : "text-muted-foreground"}`} />
+          <button
+            key={n}
+            type="button"
+            onClick={() => !saved && setRating(n)}
+            disabled={saved}
+            title={`${n}`}
+          >
+            <Star
+              className={`w-6 h-6 ${n <= rating ? "fill-gold text-gold" : "text-muted-foreground"}`}
+            />
           </button>
         ))}
         {saved && <span className="text-xs text-muted-foreground mr-2">تم الإرسال</span>}
@@ -225,7 +288,11 @@ function RatingBlock({ order, onSaved }: { order: any; onSaved: () => void }) {
         className="w-full min-h-16 rounded-lg border bg-background p-2 text-sm disabled:opacity-70"
       />
       {!saved && (
-        <button disabled={busy} onClick={save} className="mt-2 h-9 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm disabled:opacity-60">
+        <button
+          disabled={busy}
+          onClick={save}
+          className="mt-2 h-9 px-4 rounded-lg bg-primary text-primary-foreground font-semibold text-sm disabled:opacity-60"
+        >
           {busy ? "..." : "إرسال التقييم"}
         </button>
       )}

@@ -46,18 +46,24 @@ function AdminQueues() {
           <Activity className="w-5 h-5 text-primary" /> الأحداث والطوابير
         </h2>
         <div className="flex items-center gap-2">
-          <button onClick={runRecovery} className="h-9 px-3 rounded-md border hover:bg-muted flex items-center gap-1 text-sm">
+          <button
+            onClick={runRecovery}
+            className="h-9 px-3 rounded-md border hover:bg-muted flex items-center gap-1 text-sm"
+          >
             <Timer className="w-4 h-4" /> تعافي الأحداث العالقة
           </button>
-          <button onClick={() => refetch()} className="h-9 px-3 rounded-md border hover:bg-muted flex items-center gap-1 text-sm">
+          <button
+            onClick={() => refetch()}
+            className="h-9 px-3 rounded-md border hover:bg-muted flex items-center gap-1 text-sm"
+          >
             <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث
           </button>
         </div>
       </div>
 
       <p className="text-sm text-muted-foreground">
-        كل حدث يُكتب داخل نفس معاملة العملية (Transactional Outbox)، ويُسلَّم مرة واحدة على الأقل مع تحصين
-        المستهلكين ضد التكرار — أي نتيجة أعمال فعلية مرة واحدة تمامًا.
+        كل حدث يُكتب داخل نفس معاملة العملية (Transactional Outbox)، ويُسلَّم مرة واحدة على الأقل مع
+        تحصين المستهلكين ضد التكرار — أي نتيجة أعمال فعلية مرة واحدة تمامًا.
       </p>
 
       {totalDead > 0 && (
@@ -73,7 +79,9 @@ function AdminQueues() {
             <tr>
               <th className="p-2 text-right">الطابور</th>
               {Object.keys(STATUS_LABEL).map((s) => (
-                <th key={s} className="p-2 text-center">{STATUS_LABEL[s]}</th>
+                <th key={s} className="p-2 text-center">
+                  {STATUS_LABEL[s]}
+                </th>
               ))}
               <th className="p-2 text-center">ميزانية الموارد</th>
             </tr>
@@ -85,12 +93,16 @@ function AdminQueues() {
                 <tr key={q} className="border-t">
                   <td className="p-2 font-semibold">{q}</td>
                   {Object.keys(STATUS_LABEL).map((s) => (
-                    <td key={s} className={`p-2 text-center ${s === "dead" && get(q, s) > 0 ? "text-destructive font-bold" : ""}`}>
+                    <td
+                      key={s}
+                      className={`p-2 text-center ${s === "dead" && get(q, s) > 0 ? "text-destructive font-bold" : ""}`}
+                    >
                       {get(q, s)}
                     </td>
                   ))}
                   <td className="p-2 text-center text-xs text-muted-foreground">
-                    دفعة {b.batchSize} · مهلة {b.timeoutMs / 1000}ث · ذاكرة {b.maxMemoryMB}م.ب · محاولات {b.maxAttempts}
+                    دفعة {b.batchSize} · مهلة {b.timeoutMs / 1000}ث · ذاكرة {b.maxMemoryMB}م.ب ·
+                    محاولات {b.maxAttempts}
                   </td>
                 </tr>
               );

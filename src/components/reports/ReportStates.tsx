@@ -6,7 +6,13 @@ import type { ReactNode } from "react";
 import { AlertTriangle, Inbox, Loader2, RefreshCw, ShieldAlert } from "lucide-react";
 import { userMessage } from "@/lib/errors/app-error";
 
-export function ReportLoading({ label = "جارٍ تحميل البيانات…", rows = 6 }: { label?: string; rows?: number }) {
+export function ReportLoading({
+  label = "جارٍ تحميل البيانات…",
+  rows = 6,
+}: {
+  label?: string;
+  rows?: number;
+}) {
   return (
     <div className="space-y-3" role="status" aria-live="polite">
       <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -64,7 +70,9 @@ export function ReportDenied({ permission }: { permission?: string }) {
     <div className="flex flex-col items-center justify-center gap-2 py-12 text-center">
       <ShieldAlert className="w-9 h-9 text-muted-foreground" />
       <p className="font-semibold">لا تملك صلاحية عرض هذا التقرير</p>
-      {permission && <p className="text-xs text-muted-foreground">الصلاحية المطلوبة: {permission}</p>}
+      {permission && (
+        <p className="text-xs text-muted-foreground">الصلاحية المطلوبة: {permission}</p>
+      )}
     </div>
   );
 }
@@ -102,6 +110,11 @@ export function ReportState({
   if (isLoading) return <ReportLoading />;
   if (error) return <ReportError error={error} {...(onRetry ? { onRetry } : {})} />;
   if (isEmpty)
-    return <ReportEmpty {...(emptyTitle ? { title: emptyTitle } : {})} {...(emptyHint ? { hint: emptyHint } : {})} />;
+    return (
+      <ReportEmpty
+        {...(emptyTitle ? { title: emptyTitle } : {})}
+        {...(emptyHint ? { hint: emptyHint } : {})}
+      />
+    );
   return <>{children}</>;
 }

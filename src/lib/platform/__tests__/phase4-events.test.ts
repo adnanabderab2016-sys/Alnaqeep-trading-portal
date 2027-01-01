@@ -47,10 +47,19 @@ describe("حماية الكاش", () => {
   beforeEach(() => _clearCache());
 
   it("المفتاح يفصل بين المؤسسات والإصدارات واللقطات", () => {
-    expect(cacheKey({ organizationId: "org1", entity: "orders", entityId: "1", version: 2, snapshotId: "s" }))
-      .toBe("org1:orders:1:2:s");
+    expect(
+      cacheKey({
+        organizationId: "org1",
+        entity: "orders",
+        entityId: "1",
+        version: 2,
+        snapshotId: "s",
+      }),
+    ).toBe("org1:orders:1:2:s");
     expect(cacheKey({ entity: "orders" })).toBe("default:orders:-:-:-");
-    expect(cacheKey({ organizationId: "a", entity: "x" })).not.toBe(cacheKey({ organizationId: "b", entity: "x" }));
+    expect(cacheKey({ organizationId: "a", entity: "x" })).not.toBe(
+      cacheKey({ organizationId: "b", entity: "x" }),
+    );
   });
 
   it("Jitter يبقى ضمن النطاق المتوقع", () => {

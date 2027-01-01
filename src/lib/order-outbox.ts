@@ -2,7 +2,10 @@
 import { enqueue, flushSyncQueue, getSyncQueue, installSyncEngine } from "@/lib/offline/sync-queue";
 import { registerOfflineHandlers } from "@/lib/offline/handlers";
 
-export function queueOrder(items: { product_id: string; quantity: number }[], notes?: string | null) {
+export function queueOrder(
+  items: { product_id: string; quantity: number }[],
+  notes?: string | null,
+) {
   registerOfflineHandlers();
   enqueue({
     type: "order.create",

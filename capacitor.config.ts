@@ -1,13 +1,13 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
- * إعداد التطبيق الأصلي (Android / iOS) لبوابة العامري الذكية.
+ * إعداد التطبيق الأصلي (Android / iOS) لبوابة النقيب التجارية.
  * الحماية ضد التقاط الشاشة تُدار عبر src/lib/security/screen-protection.ts
  * وتُنفَّذ في الطبقة الأصلية عبر FLAG_SECURE (Android).
  */
 const config: CapacitorConfig = {
-  appId: "com.alamri.portal",
-  appName: "بوابة العامري الذكية",
+  appId: "com.alnaqeep.portal",
+  appName: "بوابة النقيب التجارية",
   webDir: "dist/client",
   // مخطط ثابت وصريح: الملفات تُخدَم محليًا من داخل الحزمة عبر https://localhost
   // (أصل آمن، لا يحتاج أي اتصال شبكي لعرض الواجهة الأولى).
@@ -24,6 +24,5 @@ const config: CapacitorConfig = {
     contentInset: "always",
   },
 };
-
 
 export default config;

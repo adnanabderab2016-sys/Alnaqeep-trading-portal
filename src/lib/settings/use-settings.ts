@@ -12,7 +12,7 @@ import { setCurrencyConfig } from "@/lib/format";
 
 export interface AppSettings {
   store_name: string;
-  
+
   whatsapp_number: string;
   daily_offer: string | null;
   currency_code: string;

@@ -4,12 +4,17 @@ import { supabase } from "@/integrations/supabase/client";
 import { normalizePhone, phoneToEmail } from "@/lib/tiers";
 import type { Tier } from "@/hooks/use-auth";
 import { toast } from "sonner";
-import { claimPasswordFingerprint, PASSWORD_REUSED_MESSAGE } from "@/lib/password-uniqueness.functions";
+import { claimPasswordFingerprint } from "@/lib/password-uniqueness.functions";
 
 const VALID_TIERS: Tier[] = ["wholesale_wholesale", "wholesale", "retail"];
 
 export const Route = createFileRoute("/join/$tier")({
-  head: () => ({ meta: [{ title: "تسجيل حساب جديد | بوابة العامري" }] }),
+  head: () => ({
+    meta: [
+      { title: "تسجيل حساب جديد | بوابة النقيب" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   component: JoinPage,
 });
 
@@ -34,7 +39,9 @@ function JoinPage() {
         <div className="max-w-sm text-center">
           <h1 className="text-xl font-bold">رابط دعوة غير صالح</h1>
           <p className="text-muted-foreground mt-2">تواصل مع الإدارة للحصول على رابط تسجيل صحيح.</p>
-          <Link to="/auth" className="mt-4 inline-block text-primary hover:underline">تسجيل الدخول</Link>
+          <Link to="/auth" className="mt-4 inline-block text-primary hover:underline">
+            تسجيل الدخول
+          </Link>
         </div>
       </div>
     );
@@ -48,13 +55,18 @@ function JoinPage() {
     if (password.length < 6) return toast.error("كلمة المرور 6 أحرف على الأقل");
 
     setBusy(true);
-    // REQ-SEC-PASS-001 — التحقق الخادمي من عدم تكرار كلمة المرور قبل إنشاء الحساب.
+
     try {
+      // REQ-SEC-PASS-001 — التحقق الخادمي من عدم تكرار كلمة المرور قبل إنشاء الحساب.
       await claimPasswordFingerprint({ data: { password, subject: p } });
     } catch (err: any) {
       setBusy(false);
       const msg = String(err?.message ?? "");
-      return toast.error(msg.includes("PASSWORD_REUSED") ? PASSWORD_REUSED_MESSAGE : "تعذّر التحقق من كلمة المرور");
+      return toast.error(
+        msg.includes("PASSWORD_REUSED")
+          ? "كلمة المرور هذه مستخدمة بالفعل، يرجى اختيار كلمة مرور أخرى أكثر أماناً."
+          : "تعذّر التحقق من كلمة المرور",
+      );
     }
     const { error } = await supabase.auth.signUp({
       email: phoneToEmail(p),
@@ -66,7 +78,8 @@ function JoinPage() {
     });
     setBusy(false);
     if (error) {
-      if (error.message.toLowerCase().includes("registered")) return toast.error("رقم الهاتف مسجل سابقاً");
+      if (error.message.toLowerCase().includes("registered"))
+        return toast.error("رقم الهاتف مسجل سابقاً");
       return toast.error(error.message);
     }
     toast.success("تم إنشاء الحساب");
@@ -74,27 +87,42 @@ function JoinPage() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-gradient-to-b from-secondary to-background" dir="rtl">
+    <div
+      className="min-h-screen flex flex-col bg-gradient-to-b from-secondary to-background"
+      dir="rtl"
+    >
       <div className="bg-hero-gradient text-primary-foreground py-12 px-6 shadow-soft">
         <div className="max-w-md mx-auto text-center">
           <h1 className="text-2xl font-extrabold">إنشاء حساب جديد</h1>
-          <p className="mt-2 text-sm opacity-90">بوابة العامري لتجارة المواد الغذائية</p>
+          <p className="mt-2 text-sm opacity-90">بوابة النقيب لتجارة المواد الغذائية</p>
         </div>
-
       </div>
       <div className="flex-1 flex items-start justify-center px-4 -mt-6">
         <div className="w-full max-w-md bg-card rounded-2xl shadow-card p-6 border">
           <form onSubmit={submit} className="space-y-4">
             <Field label="الاسم الكامل" value={fullName} onChange={setFullName} />
             <Field label="اسم المحل (اختياري)" value={shopName} onChange={setShopName} />
-            <Field label="رقم الهاتف" value={phone} onChange={setPhone} type="tel" dir="ltr" placeholder="704229518" />
+            <Field
+              label="رقم الهاتف"
+              value={phone}
+              onChange={setPhone}
+              type="tel"
+              dir="ltr"
+              placeholder="704229518"
+            />
             <Field label="كلمة المرور" value={password} onChange={setPassword} type="password" />
-            <button disabled={busy} className="w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-60">
+            <button
+              disabled={busy}
+              className="w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 disabled:opacity-60"
+            >
               {busy ? "..." : "إنشاء الحساب"}
             </button>
           </form>
           <div className="mt-4 text-sm text-muted-foreground text-center">
-            لديك حساب؟ <Link to="/auth" className="text-primary font-semibold hover:underline">تسجيل الدخول</Link>
+            لديك حساب؟{" "}
+            <Link to="/auth" className="text-primary font-semibold hover:underline">
+              تسجيل الدخول
+            </Link>
           </div>
         </div>
       </div>
@@ -102,15 +130,30 @@ function JoinPage() {
   );
 }
 
-function Field({ label, value, onChange, type = "text", dir, placeholder }: {
-  label: string; value: string; onChange: (v: string) => void; type?: string; dir?: string; placeholder?: string;
+function Field({
+  label,
+  value,
+  onChange,
+  type = "text",
+  dir,
+  placeholder,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  type?: string;
+  dir?: string;
+  placeholder?: string;
 }) {
   return (
     <div>
       <label className="text-sm font-medium">{label}</label>
       <input
-        type={type} dir={dir as any} placeholder={placeholder}
-        value={value} onChange={(e) => onChange(e.target.value)}
+        type={type}
+        dir={dir as any}
+        placeholder={placeholder}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
         className="mt-1 w-full h-11 rounded-lg border border-input bg-background px-3 focus:outline-none focus:ring-2 focus:ring-ring"
       />
     </div>

@@ -10,10 +10,15 @@ import { requirePermission } from "@/lib/rbac-guard";
 
 export interface QuotaStatus {
   organization_id: string;
-  daily_cost: number; daily_limit: number; daily_pct: number;
-  monthly_cost: number; monthly_limit: number; monthly_pct: number;
+  daily_cost: number;
+  daily_limit: number;
+  daily_pct: number;
+  monthly_cost: number;
+  monthly_limit: number;
+  monthly_pct: number;
   per_request_token_limit: number;
-  blocked: boolean; requests_today: number;
+  blocked: boolean;
+  requests_today: number;
 }
 
 export const getAiGovernance = createServerFn({ method: "POST" })
@@ -25,7 +30,9 @@ export const getAiGovernance = createServerFn({ method: "POST" })
       context.supabase.rpc("ai_quota_status", { _org: "default" }),
       context.supabase
         .from("ai_usage_ledger")
-        .select("ledger_id,request_id,feature,model_name,input_tokens,output_tokens,estimated_cost,execution_time_ms,status,routing_tier,created_at")
+        .select(
+          "ledger_id,request_id,feature,model_name,input_tokens,output_tokens,estimated_cost,execution_time_ms,status,routing_tier,created_at",
+        )
         .order("created_at", { ascending: false })
         .limit(100),
       context.supabase

@@ -43,9 +43,7 @@ describe("Registry integrity (Phase 02 — ERP navigation)", () => {
       .readdirSync(ROUTES_DIR)
       .filter((f) => f.startsWith("admin.") && f.endsWith(".tsx"));
     const registered = new Set(PAGES.map((p) => p.route));
-    const missing = files
-      .map(fileToRoute)
-      .filter((r) => !registered.has(r));
+    const missing = files.map(fileToRoute).filter((r) => !registered.has(r));
     expect(missing).toEqual([]);
   });
 });

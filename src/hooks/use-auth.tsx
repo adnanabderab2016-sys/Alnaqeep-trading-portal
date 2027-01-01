@@ -5,7 +5,16 @@ import { claimActiveSession, isSessionStillActive } from "@/lib/single-session";
 import { toast } from "sonner";
 
 export type Tier = "wholesale_wholesale" | "wholesale" | "retail";
-export type AppRole = "customer" | "admin" | "system_admin" | "manager" | "warehouse" | "accountant" | "customer_manager" | "sales" | "developer";
+export type AppRole =
+  | "customer"
+  | "admin"
+  | "system_admin"
+  | "manager"
+  | "warehouse"
+  | "accountant"
+  | "customer_manager"
+  | "sales"
+  | "developer";
 
 export interface Profile {
   id: string;
@@ -50,7 +59,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       supabase.from("user_roles").select("role").eq("user_id", uid),
     ]);
     setProfile((p as Profile | null) ?? null);
-    setRoles(((rs ?? []).map((r: any) => r.role)) as AppRole[]);
+    setRoles((rs ?? []).map((r: any) => r.role) as AppRole[]);
   };
 
   useEffect(() => {
@@ -69,15 +78,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRoles([]);
       }
     });
-    supabase.auth.getSession().then(({ data }) => {
-      if (!active) return;
-      setSession(data.session);
-      setUser(data.session?.user ?? null);
-      if (data.session?.user) loadProfile(data.session.user.id).finally(() => setLoading(false));
-      else setLoading(false);
-    }).catch(() => {
-      if (active) setLoading(false);
-    }).finally(() => window.clearTimeout(bootstrapTimeout));
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        if (!active) return;
+        setSession(data.session);
+        setUser(data.session?.user ?? null);
+        if (data.session?.user) loadProfile(data.session.user.id).finally(() => setLoading(false));
+        else setLoading(false);
+      })
+      .catch(() => {
+        if (active) setLoading(false);
+      })
+      .finally(() => window.clearTimeout(bootstrapTimeout));
     return () => {
       active = false;
       window.clearTimeout(bootstrapTimeout);
@@ -96,7 +109,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
       const ok = await isSessionStillActive(user.id);
-      if (ok) { misses = 0; return; }
+      if (ok) {
+        misses = 0;
+        return;
+      }
       misses += 1;
       if (misses < 2 || stopped) return;
       stopped = true;
@@ -104,11 +120,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await supabase.auth.signOut();
     };
     const t = setInterval(check, 120_000);
-    return () => { stopped = true; clearInterval(t); };
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
   }, [user?.id]);
 
-  const signOut = async () => { await supabase.auth.signOut(); };
-  const refreshProfile = async () => { if (user) await loadProfile(user.id); };
+  const signOut = async () => {
+    await supabase.auth.signOut();
+  };
+  const refreshProfile = async () => {
+    if (user) await loadProfile(user.id);
+  };
 
   const has = (r: AppRole) => roles.includes(r);
   const isSystemAdmin = has("system_admin");
@@ -121,12 +144,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const canViewReports = isStaff;
 
   return (
-    <Ctx.Provider value={{
-      user, session, profile, roles,
-      isAdmin, isSystemAdmin, isStaff,
-      canEditPrices, canEditStock, canManageOrders, canManageCustomers, canViewReports,
-      loading, signOut, refreshProfile,
-    }}>
+    <Ctx.Provider
+      value={{
+        user,
+        session,
+        profile,
+        roles,
+        isAdmin,
+        isSystemAdmin,
+        isStaff,
+        canEditPrices,
+        canEditStock,
+        canManageOrders,
+        canManageCustomers,
+        canViewReports,
+        loading,
+        signOut,
+        refreshProfile,
+      }}
+    >
       {children}
     </Ctx.Provider>
   );

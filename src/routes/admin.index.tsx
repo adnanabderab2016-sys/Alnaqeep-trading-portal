@@ -5,15 +5,28 @@ import { supabase } from "@/integrations/supabase/client";
 import { formatMoney } from "@/lib/tiers";
 import { usePermissions } from "@/hooks/use-permissions";
 import { QuickEditPanel } from "@/components/admin/QuickEditPanel";
-import { readUsage, sortByUsage, trackUsage, adaptiveOrderEnabled, setAdaptiveOrderEnabled } from "@/lib/ux/usage-stats";
 import {
-  Users, Package, ClipboardList, DollarSign, Boxes, Bell, Brain, ArrowLeft, BellRing,
+  readUsage,
+  sortByUsage,
+  trackUsage,
+  adaptiveOrderEnabled,
+  setAdaptiveOrderEnabled,
+} from "@/lib/ux/usage-stats";
+import {
+  Users,
+  Package,
+  ClipboardList,
+  DollarSign,
+  Boxes,
+  Bell,
+  Brain,
+  ArrowLeft,
+  BellRing,
 } from "lucide-react";
 
 export const Route = createFileRoute("/admin/")({
   component: AdminDash,
 });
-
 
 /**
  * Executive Dashboard — الصفحة الرئيسية للوحة التحكم.
@@ -25,26 +38,39 @@ function AdminDash() {
   // Smart Adaptive Dashboard — إعادة ترتيب الوحدات والصفحات حسب الاستخدام الفعلي.
   const usage = useMemo(() => readUsage(), []);
   const [adaptive, setAdaptive] = useState(true);
-  useEffect(() => { setAdaptive(adaptiveOrderEnabled()); }, []);
-  const baseGroups = useMemo(() => navGroups.filter((g) => g.module.id !== "dashboard"), [navGroups]);
+  useEffect(() => {
+    setAdaptive(adaptiveOrderEnabled());
+  }, []);
+  const baseGroups = useMemo(
+    () => navGroups.filter((g) => g.module.id !== "dashboard"),
+    [navGroups],
+  );
   const adaptiveGroups = useMemo(
     () => (adaptive ? sortByUsage(baseGroups, (g) => `module:${g.module.id}`, usage) : baseGroups),
     [baseGroups, usage, adaptive],
   );
 
-
-
   const { data: stats } = useQuery({
     queryKey: ["admin-stats"],
     queryFn: async () => {
-      const [{ count: customersCount }, { count: productsCount }, { count: ordersCount }, { data: revData }] = await Promise.all([
+      const [
+        { count: customersCount },
+        { count: productsCount },
+        { count: ordersCount },
+        { data: revData },
+      ] = await Promise.all([
         supabase.from("profiles").select("*", { count: "exact", head: true }),
         supabase.from("products").select("*", { count: "exact", head: true }),
         supabase.from("orders").select("*", { count: "exact", head: true }),
         supabase.from("orders").select("total"),
       ]);
       const revenue = (revData ?? []).reduce((s: number, r: any) => s + Number(r.total), 0);
-      return { customersCount: customersCount ?? 0, productsCount: productsCount ?? 0, ordersCount: ordersCount ?? 0, revenue };
+      return {
+        customersCount: customersCount ?? 0,
+        productsCount: productsCount ?? 0,
+        ordersCount: ordersCount ?? 0,
+        revenue,
+      };
     },
   });
 
@@ -53,9 +79,20 @@ function AdminDash() {
     refetchInterval: 60000,
     queryFn: async () => {
       const [pending, lowStock, unread] = await Promise.all([
-        supabase.from("orders").select("id", { count: "exact", head: true }).in("status", ["pending", "reviewing"]),
-        supabase.from("products").select("id", { count: "exact", head: true }).lte("stock", 5),
-        supabase.from("notifications").select("id", { count: "exact", head: true }).eq("audience", "admin").is("read_at", null),
+        supabase
+          .from("orders")
+          .select("id", { count: "exact", head: true })
+          .in("status", ["pending", "reviewing"]),
+        supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .eq("stock_known", true)
+          .lte("stock", 5),
+        supabase
+          .from("notifications")
+          .select("id", { count: "exact", head: true })
+          .eq("audience", "admin")
+          .is("read_at", null),
       ]);
       return {
         pending: pending.count ?? 0,
@@ -85,7 +122,6 @@ function AdminDash() {
     },
   });
 
-
   const { data: aiAlerts } = useQuery({
     queryKey: ["admin-exec-ai-alerts"],
     enabled: can("ai.view"),
@@ -101,11 +137,16 @@ function AdminDash() {
 
   const { data: recent } = useQuery({
     queryKey: ["recent-orders"],
-    queryFn: async () => (await supabase
-      .from("orders")
-      .select("id,order_number,total,status,created_at,profiles!orders_user_id_profiles_fkey(full_name,shop_name)")
-      .order("created_at", { ascending: false })
-      .limit(10)).data ?? [],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("orders")
+          .select(
+            "id,order_number,total,status,created_at,profiles!orders_user_id_profiles_fkey(full_name,shop_name)",
+          )
+          .order("created_at", { ascending: false })
+          .limit(10)
+      ).data ?? [],
   });
 
   return (
@@ -144,9 +185,10 @@ function AdminDash() {
           icon={<ClipboardList className="w-4 h-4 text-primary" />}
           to="/admin/orders"
         >
-          {(recent ?? []).length === 0
-            ? <Empty label="لا توجد طلبات" />
-            : (recent ?? []).map((o: any) => (
+          {(recent ?? []).length === 0 ? (
+            <Empty label="لا توجد طلبات" />
+          ) : (
+            (recent ?? []).map((o: any) => (
               <Link
                 key={o.id}
                 to="/admin/order/$id"
@@ -154,14 +196,19 @@ function AdminDash() {
                 className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 hover:bg-muted/50 transition"
               >
                 <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold">#{o.order_number} — {o.profiles?.full_name}</div>
+                  <div className="truncate text-[13px] font-semibold">
+                    #{o.order_number} — {o.profiles?.full_name}
+                  </div>
                   <div className="truncate text-[11px] text-muted-foreground">
                     {o.profiles?.shop_name || "-"} · {new Date(o.created_at).toLocaleString("ar")}
                   </div>
                 </div>
-                <div className="shrink-0 text-[13px] font-bold text-primary">{formatMoney(o.total)}</div>
+                <div className="shrink-0 text-[13px] font-bold text-primary">
+                  {formatMoney(o.total)}
+                </div>
               </Link>
-            ))}
+            ))
+          )}
         </Panel>
 
         {can("ai.view") && (
@@ -170,16 +217,18 @@ function AdminDash() {
             icon={<Brain className="w-4 h-4 text-primary" />}
             to="/admin/ai/alerts"
           >
-            {(aiAlerts ?? []).length === 0
-              ? <Empty label="لا توجد تنبيهات" />
-              : (aiAlerts ?? []).map((a: any) => (
+            {(aiAlerts ?? []).length === 0 ? (
+              <Empty label="لا توجد تنبيهات" />
+            ) : (
+              (aiAlerts ?? []).map((a: any) => (
                 <div key={a.id} className="p-3">
                   <div className="truncate text-[13px] font-semibold">{a.title}</div>
                   <div className="text-[11px] text-muted-foreground">
                     {a.severity} · {new Date(a.created_at).toLocaleDateString("ar")}
                   </div>
                 </div>
-              ))}
+              ))
+            )}
           </Panel>
         )}
 
@@ -192,14 +241,65 @@ function AdminDash() {
 
       {/* 3) المربعات الإحصائية المصغرة */}
       <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2">
-        <Link to="/admin/customers"><Stat label="العملاء" value={stats?.customersCount ?? 0} icon={<Users className="w-4 h-4" />} /></Link>
-        <Link to="/admin/catalog"><Stat label="المنتجات" value={stats?.productsCount ?? 0} icon={<Package className="w-4 h-4" />} /></Link>
-        <Link to="/admin/orders"><Stat label="الطلبات" value={stats?.ordersCount ?? 0} icon={<ClipboardList className="w-4 h-4" />} /></Link>
-        <Link to="/admin/reports"><Stat label="المبيعات" value={formatMoney(stats?.revenue ?? 0)} icon={<DollarSign className="w-4 h-4" />} /></Link>
-        <Link to="/admin/orders"><Stat label="طلبات قيد المعالجة" value={ops?.pending ?? 0} icon={<ClipboardList className="w-4 h-4" />} tone="warn" /></Link>
-        <Link to="/admin/catalog"><Stat label="أصناف منخفضة المخزون" value={ops?.lowStock ?? 0} icon={<Boxes className="w-4 h-4" />} tone="warn" /></Link>
-        <Link to="/admin/orders" hash="today-orders"><Stat label="طلبات جديدة غير مقروءة" value={newOrders?.unread ?? 0} icon={<BellRing className="w-4 h-4" />} tone="warn" /></Link>
-        <Link to="/admin/notifications"><Stat label="رسائل غير مقروءة" value={ops?.unread ?? 0} icon={<Bell className="w-4 h-4" />} /></Link>
+        <Link to="/admin/customers">
+          <Stat
+            label="العملاء"
+            value={stats?.customersCount ?? 0}
+            icon={<Users className="w-4 h-4" />}
+          />
+        </Link>
+        <Link to="/admin/catalog">
+          <Stat
+            label="المنتجات"
+            value={stats?.productsCount ?? 0}
+            icon={<Package className="w-4 h-4" />}
+          />
+        </Link>
+        <Link to="/admin/orders">
+          <Stat
+            label="الطلبات"
+            value={stats?.ordersCount ?? 0}
+            icon={<ClipboardList className="w-4 h-4" />}
+          />
+        </Link>
+        <Link to="/admin/reports">
+          <Stat
+            label="المبيعات"
+            value={formatMoney(stats?.revenue ?? 0)}
+            icon={<DollarSign className="w-4 h-4" />}
+          />
+        </Link>
+        <Link to="/admin/orders">
+          <Stat
+            label="طلبات قيد المعالجة"
+            value={ops?.pending ?? 0}
+            icon={<ClipboardList className="w-4 h-4" />}
+            tone="warn"
+          />
+        </Link>
+        <Link to="/admin/catalog">
+          <Stat
+            label="أصناف منخفضة المخزون"
+            value={ops?.lowStock ?? 0}
+            icon={<Boxes className="w-4 h-4" />}
+            tone="warn"
+          />
+        </Link>
+        <Link to="/admin/orders" hash="today-orders">
+          <Stat
+            label="طلبات جديدة غير مقروءة"
+            value={newOrders?.unread ?? 0}
+            icon={<BellRing className="w-4 h-4" />}
+            tone="warn"
+          />
+        </Link>
+        <Link to="/admin/notifications">
+          <Stat
+            label="رسائل غير مقروءة"
+            value={ops?.unread ?? 0}
+            icon={<Bell className="w-4 h-4" />}
+          />
+        </Link>
       </div>
 
       {/* 4) تصنيفات الأقسام الرئيسية — مع خيار إعادة الترتيب التلقائي */}
@@ -208,10 +308,16 @@ function AdminDash() {
           <h2 className="truncate text-sm font-bold">أقسام النظام</h2>
           <button
             type="button"
-            onClick={() => { const v = !adaptive; setAdaptive(v); setAdaptiveOrderEnabled(v); }}
+            onClick={() => {
+              const v = !adaptive;
+              setAdaptive(v);
+              setAdaptiveOrderEnabled(v);
+            }}
             aria-pressed={adaptive}
             className={`shrink-0 rounded-full border px-3 min-h-9 text-[11px] font-bold transition ${
-              adaptive ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-muted"
+              adaptive
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card hover:bg-muted"
             }`}
           >
             الترتيب حسب الأكثر استخدامًا: {adaptive ? "مفعّل" : "متوقف"}
@@ -223,7 +329,9 @@ function AdminDash() {
             const pages = adaptive ? sortByUsage(g.pages, (p) => p.route, usage) : g.pages;
             return (
               <div key={g.module.id} className="bg-card border rounded-2xl p-4">
-                <div className="font-bold flex items-center gap-2 mb-2"><Icon className="w-4 h-4 text-primary" /> {g.module.name}</div>
+                <div className="font-bold flex items-center gap-2 mb-2">
+                  <Icon className="w-4 h-4 text-primary" /> {g.module.name}
+                </div>
                 <div className="flex flex-wrap gap-1.5">
                   {pages.map((p) => (
                     <Link
@@ -247,13 +355,27 @@ function AdminDash() {
 
 /** بطاقة جدول مصغّرة — صفّان مرئيان مع شريط تمرير داخلي. */
 function Panel({
-  title, icon, to, children,
-}: { title: string; icon: React.ReactNode; to: string; children: React.ReactNode }) {
+  title,
+  icon,
+  to,
+  children,
+}: {
+  title: string;
+  icon: React.ReactNode;
+  to: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="bg-card border rounded-2xl overflow-hidden flex flex-col">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 border-b p-3">
-        <span className="min-w-0 truncate text-sm font-bold flex items-center gap-2">{icon}{title}</span>
-        <Link to={to as any} className="shrink-0 text-[11px] font-semibold text-primary flex items-center gap-1">
+        <span className="min-w-0 truncate text-sm font-bold flex items-center gap-2">
+          {icon}
+          {title}
+        </span>
+        <Link
+          to={to as any}
+          className="shrink-0 text-[11px] font-semibold text-primary flex items-center gap-1"
+        >
           عرض الكل <ArrowLeft className="w-3.5 h-3.5" />
         </Link>
       </div>
@@ -266,12 +388,28 @@ function Empty({ label }: { label: string }) {
   return <div className="p-6 text-center text-muted-foreground text-xs">{label}</div>;
 }
 
-function Stat({ label, value, icon, tone }: { label: string; value: React.ReactNode; icon: React.ReactNode; tone?: "warn" }) {
+function Stat({
+  label,
+  value,
+  icon,
+  tone,
+}: {
+  label: string;
+  value: React.ReactNode;
+  icon: React.ReactNode;
+  tone?: "warn";
+}) {
   return (
     <div className="bg-card border rounded-xl p-2.5 shadow-card h-full hover:shadow-lg hover:border-primary/40 transition">
-      <div className="text-muted-foreground text-[11px] flex items-center gap-1.5 min-w-0"><span className="shrink-0">{icon}</span><span className="truncate">{label}</span></div>
-      <div className={`text-lg font-extrabold mt-0.5 truncate ${tone === "warn" ? "text-amber-600" : "text-primary"}`}>{value}</div>
+      <div className="text-muted-foreground text-[11px] flex items-center gap-1.5 min-w-0">
+        <span className="shrink-0">{icon}</span>
+        <span className="truncate">{label}</span>
+      </div>
+      <div
+        className={`text-lg font-extrabold mt-0.5 truncate ${tone === "warn" ? "text-amber-600" : "text-primary"}`}
+      >
+        {value}
+      </div>
     </div>
   );
 }
-

@@ -40,13 +40,17 @@ describe("الفاتورة المصدَّرة", () => {
   it("إجمالي الصنف يؤخذ من اللقطة لا من إعادة حساب محلية", async () => {
     const tampered = [{ ...items[0]!, price: 999, lineTotal: 30 }];
     const wb = await buildOrderWorkbook(tampered as any, meta, { withPrices: true });
-    const rows = (await import("xlsx")).utils.sheet_to_json<any[]>(wb.Sheets["أصناف الطلب"]!, { header: 1 });
+    const rows = (await import("xlsx")).utils.sheet_to_json<any[]>(wb.Sheets["أصناف الطلب"]!, {
+      header: 1,
+    });
     expect(rows[1]![rows[0]!.length - 1]).toBe(30);
   });
 
   it("تصدير العميل يبقى بدون أسعار", async () => {
     const wb = await buildOrderWorkbook(items, meta);
-    const rows = (await import("xlsx")).utils.sheet_to_json<any[]>(wb.Sheets["أصناف الطلب"]!, { header: 1 });
+    const rows = (await import("xlsx")).utils.sheet_to_json<any[]>(wb.Sheets["أصناف الطلب"]!, {
+      header: 1,
+    });
     expect(rows[0]).not.toContain("إجمالي الصنف");
     expect(rows[1]![6] ?? "").toBe("");
   });

@@ -67,8 +67,14 @@ export async function readOnyxReconciliation(supabaseAdmin: Admin): Promise<Reco
 
   if (!batch) {
     return {
-      onyx_skus: 0, portal_skus: 0, matched: 0, different: 0,
-      missing_in_portal: 0, missing_in_onyx: 0, rows: [],
+      onyx_skus: 0,
+      portal_skus: 0,
+      matched: 0,
+      different: 0,
+      missing_in_portal: 0,
+      missing_in_onyx: 0,
+      unknown_in_onyx: 0,
+      rows: [],
     };
   }
 
@@ -85,7 +91,14 @@ export async function readOnyxReconciliation(supabaseAdmin: Admin): Promise<Reco
     .limit(20000);
 
   return reconcileStock(
-    (onyxRows ?? []).map((r: any) => ({ sku: String(r.sku), quantity: Number(r.quantity ?? 0) })),
-    (portalRows ?? []).map((r: any) => ({ sku: r.sku, barcode: r.barcode, stock: Number(r.stock ?? 0) })),
+    (onyxRows ?? []).map((r: any) => ({
+      sku: String(r.sku),
+      quantity: r.quantity == null ? null : Number(r.quantity),
+    })),
+    (portalRows ?? []).map((r: any) => ({
+      sku: r.sku,
+      barcode: r.barcode,
+      stock: Number(r.stock ?? 0),
+    })),
   );
 }

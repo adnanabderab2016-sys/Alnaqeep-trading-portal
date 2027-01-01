@@ -162,10 +162,10 @@ describe("ثبات النتائج التاريخية", () => {
 
 describe("وحدة مطابقة المخزون", () => {
   const products = [
-    { id: "p1", sku: "007120", name: "سكر", stock: 5 },
-    { id: "p2", sku: "8000", name: "أرز", stock: 12 },
-    { id: "p3", sku: "DUP-1", name: "زيت أ", stock: 1 },
-    { id: "p4", sku: " dup-1 ", name: "زيت ب", stock: 2 },
+    { id: "p1", sku: "007120", name: "سكر", stock: 5, stock_known: true },
+    { id: "p2", sku: "8000", name: "أرز", stock: 12, stock_known: true },
+    { id: "p3", sku: "DUP-1", name: "زيت أ", stock: 1, stock_known: true },
+    { id: "p4", sku: " dup-1 ", name: "زيت ب", stock: 2, stock_known: true },
   ];
 
   it("يطابق بالمفتاح القياسي ويحسب الفروق فقط", () => {
@@ -208,7 +208,7 @@ describe("وحدة مطابقة المخزون", () => {
       products,
     );
     expect(r.ambiguous).toEqual([{ sku: "DUP-1", qty: 7, products: 2 }]);
-    expect(r.unmatched).toEqual([{ sku: "NOPE", qty: 1 }]);
+    expect(r.unmatched).toEqual([{ sku: "NOPE", qty: 1, reason: "product_not_found" }]);
     expect(r.changes).toHaveLength(0);
   });
 

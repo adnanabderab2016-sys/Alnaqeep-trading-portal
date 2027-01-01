@@ -2,28 +2,35 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/hooks/use-cart";
-import {
-  Package, Search as SearchIcon,
-  ChevronLeft, Tag, Flame,
-} from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Package, Search as SearchIcon, ChevronLeft, Tag, Flame } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useVisibility, filterVisible } from "@/lib/visibility";
 import { useLowStockSettings, getStockStatus } from "@/lib/stock-status";
 import { useCategoryStrip } from "@/lib/ux/category-strip";
+import { belongsToShopSkuGroup, buildShopSkuGroups } from "@/lib/ux/shop-sku-groups";
+import { getShopOrderBlockReason } from "@/lib/ux/shop-order-eligibility";
+import type { ExistingProductCategory } from "@/lib/platform/product-category-inference";
 import { readPending, writePending, flushPending, PENDING_QTY_MESSAGE } from "@/lib/ux/pending-qty";
-
 
 export const Route = createFileRoute("/_shop/shop/")({
   component: ShopHome,
 });
 
 export interface ProductRow {
-  id: string; name: string; sku?: string | null; barcode?: string | null; image_url: string | null; stock: number; unit: string | null;
-  is_featured: boolean; category_id: string | null; is_customer_visible?: boolean | null;
+  id: string;
+  name: string;
+  sku?: string | null;
+  barcode?: string | null;
+  image_url: string | null;
+  stock: number;
+  stock_known: boolean;
+  unit: string | null;
+  is_featured: boolean;
+  category_id: string | null;
+  is_customer_visible?: boolean | null;
   product_prices: { price: number }[];
 }
-
 
 function ShopHome() {
   const nav = useNavigate();
@@ -31,86 +38,96 @@ function ShopHome() {
   const { add } = useCart();
   const visibility = useVisibility();
 
-  // Main categories only — subcategories stay internal (admin ordering) and are never shown.
-  const { data: cats } = useQuery({
-    queryKey: ["main-categories"],
-    staleTime: 5 * 60_000,
-    queryFn: async () =>
-      (await supabase.from("categories").select("id,name,sort_order").is("parent_id", null).order("sort_order")).data ?? [],
-  });
-
-  // Map of every category -> its main parent + internal sort weight, used to order products
-  // by subcategory priority without ever exposing subcategory names to the customer.
-  const { data: catIndex } = useQuery({
-    queryKey: ["category-index"],
-    staleTime: 5 * 60_000,
-    queryFn: async () => {
-      const { data } = await supabase.from("categories").select("id,parent_id,sort_order");
-      const rows = data ?? [];
-      const order = new Map<string, number>();
-      for (const c of rows as any[]) if (!c.parent_id) order.set(c.id, c.sort_order ?? 0);
-      const map = new Map<string, { root: string; rootOrder: number; weight: number }>();
-      for (const c of rows as any[]) {
-        const root = c.parent_id ?? c.id;
-        map.set(c.id, {
-          root,
-          rootOrder: order.get(root) ?? 999,
-          weight: c.parent_id ? (c.sort_order ?? 0) + 1 : 0,
-        });
-      }
-      return map;
-    },
-  });
-
-  // شريط المجموعات: الافتراضي من إعداد النظام + استعادة آخر اختيار (المرحلة السابعة).
-  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats as any);
-
-  const catIds = useMemo(() => {
-    if (!activeCat || !catIndex) return null;
-    return [...catIndex.entries()].filter(([, v]) => v.root === activeCat).map(([id]) => id);
-  }, [activeCat, catIndex]);
-
-  const { data: products, isFetching } = useQuery({
-    queryKey: ["shop-products", activeCat, visibility, catIds?.length],
-    enabled: !!catIndex,
+  // مصدر واحد لمجموعات المتجر والأصناف: التجميع حسب بادئة SKU وليس category_id.
+  const { data: catalog, isFetching } = useQuery({
+    queryKey: ["shop-catalog", visibility],
     staleTime: 60_000,
-    placeholderData: (prev) => prev,
+    placeholderData: (previous) => previous,
     queryFn: async () => {
-      let query = supabase
-        .from("products")
-        .select("id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
-        .eq("is_active", true)
-        .is("deleted_at", null);
-      if (catIds) query = query.in("category_id", catIds.length ? catIds : ["00000000-0000-0000-0000-000000000000"]);
-      const { data } = await query.order("sku", { ascending: true, nullsFirst: false }).limit(600);
-      const rows = filterVisible((data as ProductRow[]) ?? [], visibility);
-      // شبكة موحّدة: ترتيب حسب المجموعة الرئيسية ثم المجموعة الفرعية ثم رقم الصنف
-      // (بدون أي أيقونات أو عناوين مجموعات داخل الشبكة).
-      return rows.sort((a, b) => {
-        const ia = catIndex?.get(a.category_id ?? "");
-        const ib = catIndex?.get(b.category_id ?? "");
-        const ra = ia?.rootOrder ?? 999, rb = ib?.rootOrder ?? 999;
-        if (ra !== rb) return ra - rb;
-        const wa = ia?.weight ?? 999, wb = ib?.weight ?? 999;
-        if (wa !== wb) return wa - wb;
-        return (a.sku ?? "").localeCompare(b.sku ?? "");
-      });
+      const { data: categoryRows, error: categoryError } = await supabase
+        .from("categories")
+        .select("id,name,parent_id,sort_order,sku_prefix,sku_category_key")
+        .order("sort_order");
+      if (categoryError) throw categoryError;
+
+      const pageSize = 500;
+      const allRows: ProductRow[] = [];
+      for (let offset = 0; ; offset += pageSize) {
+        const { data: page, error } = await supabase
+          .from("products")
+          .select(
+            "id,name,sku,barcode,image_url,stock,stock_known,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+          )
+          .eq("is_active", true)
+          .is("deleted_at", null)
+          .order("sku", { ascending: true, nullsFirst: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        const chunk = (page ?? []) as ProductRow[];
+        allRows.push(...chunk);
+        if (chunk.length < pageSize) break;
+      }
+
+      const visibleProducts = filterVisible(allRows, visibility);
+      const groups = buildShopSkuGroups(
+        visibleProducts.map((product) => ({ sku: product.sku, name: product.name })),
+        (categoryRows ?? []) as ExistingProductCategory[],
+      );
+      return { products: visibleProducts, groups };
     },
   });
+
+  const cats = catalog?.groups ?? [];
+  const { activeCat, setActiveCat, stripRef, rtl } = useCategoryStrip(cats);
+  const selectedGroup = cats.find((group) => group.id === activeCat);
+  const products = selectedGroup
+    ? (catalog?.products ?? []).filter((product) =>
+        belongsToShopSkuGroup(product.sku, selectedGroup.prefix),
+      )
+    : (catalog?.products ?? []);
 
   /**
    * اعتماد تلقائي عند مغادرة القسم: أي كمية > 0 تُضاف للطلب مع إشعار بسيط.
    * الحقل الفارغ أو 0 لا يمنع التنقل ولا يُعتبر خطأ.
    */
   const commitPending = () => {
-    const n = flushPending((item, qty) => add(item, qty));
+    // Leave queued entries untouched until the authoritative catalogue has loaded.
+    if (!catalog) return;
+    const productsById = new Map(catalog.products.map((product) => [product.id, product]));
+    const n = flushPending(
+      (item, qty) => add(item, qty),
+      (id) => {
+        const product = productsById.get(id);
+        if (!product) return undefined;
+        const blocked = getShopOrderBlockReason({
+          stock_known: product.stock_known,
+          stock: product.stock,
+          is_customer_visible: product.is_customer_visible,
+        });
+        if (blocked) return undefined;
+        return {
+          productId: product.id,
+          sku: product.sku,
+          barcode: product.barcode,
+          name: product.name,
+          price: product.product_prices[0]?.price ?? 0,
+          image: product.image_url,
+          unit: product.unit || "قطعة",
+        };
+      },
+    );
     if (n > 0) toast.success(n === 1 ? PENDING_QTY_MESSAGE : `${PENDING_QTY_MESSAGE} (${n} أصناف)`);
   };
 
   // اعتماد تلقائي أيضًا عند مغادرة الشاشة كليًا (منتج آخر، سلة، أي مسار).
   const commitRef = useRef(commitPending);
   commitRef.current = commitPending;
-  useEffect(() => () => { commitRef.current(); }, []);
+  useEffect(
+    () => () => {
+      commitRef.current();
+    },
+    [],
+  );
 
   const submitSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -119,8 +136,7 @@ function ShopHome() {
     nav({ to: "/shop/search", search: { q } as any });
   };
 
-
-  const activeName = activeCat ? (cats ?? []).find((c: any) => c.id === activeCat)?.name : "كل الأصناف";
+  const activeName = selectedGroup?.name ?? "كل الأصناف";
 
   return (
     <div className="space-y-5 animate-float-up">
@@ -130,13 +146,20 @@ function ShopHome() {
         <div className="absolute -top-6 -left-6 w-32 h-32 rounded-full bg-gold/30 blur-2xl" />
         <div className="relative p-5 sm:p-6">
           <div className="flex items-center gap-2 text-[11px] font-bold tracking-wide">
-            <span className="bg-gold text-primary px-2 py-0.5 rounded-full shadow-gold">تجارة الجملة</span>
+            <span className="bg-gold text-primary px-2 py-0.5 rounded-full shadow-gold">
+              تجارة الجملة
+            </span>
             <span className="opacity-80">أسعار خاصة للتجار</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-tight">أهلاً بك في بوابة العامري</h2>
+          <h2 className="text-2xl sm:text-3xl font-extrabold mt-3 leading-tight">
+            أهلاً بك في بوابة النقيب
+          </h2>
           <p className="text-sm opacity-90 mt-1">تصفّح، أضف للطلب، وأرسل طلبك بضغطة واحدة.</p>
 
-          <form onSubmit={submitSearch} className="mt-4 flex items-center gap-2 bg-white/95 text-foreground rounded-2xl p-1.5 pr-4 shadow-card">
+          <form
+            onSubmit={submitSearch}
+            className="mt-4 flex items-center gap-2 bg-white/95 text-foreground rounded-2xl p-1.5 pr-4 shadow-card"
+          >
             <SearchIcon className="w-4 h-4 text-primary shrink-0" />
             <input
               value={q}
@@ -144,7 +167,10 @@ function ShopHome() {
               placeholder="ابحث عن صنف، رقم صنف، أو باركود…"
               className="flex-1 min-w-0 h-9 bg-transparent text-sm focus:outline-none placeholder:text-muted-foreground"
             />
-            <button type="submit" className="h-9 px-3 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition">
+            <button
+              type="submit"
+              className="h-9 px-3 rounded-xl bg-primary text-primary-foreground text-xs font-bold hover:opacity-90 transition"
+            >
               بحث
             </button>
           </form>
@@ -157,30 +183,49 @@ function ShopHome() {
           ref={stripRef}
           dir={rtl ? "rtl" : "ltr"}
           className="overflow-x-auto scrollbar-none -mx-1 px-1 snap-x snap-mandatory"
-          style={{ WebkitOverflowScrolling: "touch", scrollBehavior: "smooth", overscrollBehaviorX: "contain" }}
+          style={{
+            WebkitOverflowScrolling: "touch",
+            scrollBehavior: "smooth",
+            overscrollBehaviorX: "contain",
+          }}
         >
           <div className="flex gap-2 min-w-min">
-            {(cats ?? []).map((c: any) => (
-              <CatChip key={c.id} label={c.name} active={activeCat === c.id} onClick={() => { commitPending(); setActiveCat(c.id); }} />
+            <CatChip
+              label="الكل"
+              active={!selectedGroup}
+              onClick={() => {
+                commitPending();
+                setActiveCat(null);
+              }}
+            />
+            {cats.map((group) => (
+              <CatChip
+                key={group.id}
+                label={group.name + " (" + group.productCount + ")"}
+                active={activeCat === group.id}
+                onClick={() => {
+                  commitPending();
+                  setActiveCat(group.id);
+                }}
+              />
             ))}
-            <CatChip label="الكل" active={!activeCat} onClick={() => { commitPending(); setActiveCat(null); }} />
           </div>
-
         </div>
       </section>
 
       {/* Products */}
       <section>
-        <SectionHeader
-          icon={<Tag className="w-4 h-4" />}
-          title={activeName || "الأصناف"}
-        />
+        <SectionHeader icon={<Tag className="w-4 h-4" />} title={activeName || "الأصناف"} />
         <div className={`transition-opacity ${isFetching ? "opacity-60" : "opacity-100"}`}>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 mt-3">
-            {(products ?? []).map((p) => <ProductCard key={p.id} p={p} />)}
+            {(products ?? []).map((p) => (
+              <ProductCard key={p.id} p={p} />
+            ))}
           </div>
           {products && products.length === 0 && (
-            <p className="text-center text-muted-foreground py-8 text-sm">لا توجد أصناف في هذه المجموعة</p>
+            <p className="text-center text-muted-foreground py-8 text-sm">
+              لا توجد أصناف في هذه المجموعة
+            </p>
           )}
         </div>
       </section>
@@ -188,7 +233,15 @@ function ShopHome() {
   );
 }
 
-function CatChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+function CatChip({
+  label,
+  active,
+  onClick,
+}: {
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}) {
   return (
     <button
       type="button"
@@ -206,15 +259,26 @@ function CatChip({ label, active, onClick }: { label: string; active: boolean; o
 }
 
 function SectionHeader({
-  icon, title, subtitle, actionTo, actionLabel, highlight,
+  icon,
+  title,
+  subtitle,
+  actionTo,
+  actionLabel,
+  highlight,
 }: {
-  icon: React.ReactNode; title: string; subtitle?: string;
-  actionTo?: string; actionLabel?: string; highlight?: boolean;
+  icon: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  actionTo?: string;
+  actionLabel?: string;
+  highlight?: boolean;
 }) {
   return (
     <div className="flex items-end justify-between gap-3">
       <div className="flex items-center gap-2.5 min-w-0">
-        <div className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${highlight ? "bg-gold-gradient text-primary shadow-gold" : "bg-primary/10 text-primary"}`}>
+        <div
+          className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${highlight ? "bg-gold-gradient text-primary shadow-gold" : "bg-primary/10 text-primary"}`}
+        >
           {icon}
         </div>
         <div className="min-w-0">
@@ -223,7 +287,10 @@ function SectionHeader({
         </div>
       </div>
       {actionTo && actionLabel && (
-        <Link to={actionTo as any} className="text-xs font-bold text-primary hover:underline flex items-center gap-0.5 shrink-0">
+        <Link
+          to={actionTo as any}
+          className="text-xs font-bold text-primary hover:underline flex items-center gap-0.5 shrink-0"
+        >
           {actionLabel} <ChevronLeft className="w-3.5 h-3.5" />
         </Link>
       )}
@@ -232,10 +299,13 @@ function SectionHeader({
 }
 
 export function ProductGrid({ items }: { items: ProductRow[] }) {
-  if (!items.length) return <p className="text-center text-muted-foreground py-6 text-sm">لا توجد منتجات</p>;
+  if (!items.length)
+    return <p className="text-center text-muted-foreground py-6 text-sm">لا توجد منتجات</p>;
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mt-3">
-      {items.map((p) => <ProductCard key={p.id} p={p} />)}
+      {items.map((p) => (
+        <ProductCard key={p.id} p={p} />
+      ))}
     </div>
   );
 }
@@ -244,22 +314,39 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   const { add } = useCart();
   const [qty, setQty] = useState<string>("");
 
-  // تنظيف الحالة عند تبدّل الصنف: لا تبقى قيمة قديمة أو مخفية في الحقل.
-  useEffect(() => {
-    const v = readPending()[p.id] ?? "";
-    setQty(Number(v) > 0 ? v : "");
-  }, [p.id]);
-
   const lowStock = useLowStockSettings();
-  // Pricing is computed internally only — never rendered on customer screens.
+  // السعر مصدره صف السعر الذي تسمح RLS للعميل برؤيته فقط.
   const price = p.product_prices[0]?.price ?? 0;
+  const orderBlockReason = getShopOrderBlockReason({
+    stock_known: p.stock_known,
+    stock: p.stock,
+    is_customer_visible: p.is_customer_visible,
+  });
+  const canOrder = orderBlockReason === null;
+
+  // امسح أي كمية مؤقتة قديمة عندما يكون الرصيد مجهولًا أو السعر غير معتمد.
+  useEffect(() => {
+    if (!canOrder) {
+      setQty("");
+      writePending(p.id, "");
+      return;
+    }
+    const value = readPending()[p.id] ?? "";
+    setQty(Number(value) > 0 ? value : "");
+  }, [p.id, canOrder]);
 
   const snapshot = () => ({
-    productId: p.id, sku: p.sku, barcode: p.barcode, name: p.name,
-    price, image: p.image_url, unit: p.unit || "قطعة",
+    productId: p.id,
+    sku: p.sku,
+    barcode: p.barcode,
+    name: p.name,
+    price,
+    image: p.image_url,
+    unit: p.unit || "قطعة",
   });
 
   const changeQty = (value: string) => {
+    if (!canOrder) return;
     const v = value.replace(/\D/g, "");
     setQty(v);
     // القيمة الفارغة أو 0 تُمسح من المخزن ولا تُعتبر خطأ.
@@ -267,8 +354,8 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
   };
 
   const addProduct = () => {
+    if (orderBlockReason) return toast.error(orderBlockReason);
     const n = Number(qty || 0);
-    if (p.stock <= 0) return toast.error("المنتج غير متوفر");
     if (!n) return toast.error("حدّد الكمية أولاً");
     add(snapshot(), n);
     setQty("");
@@ -285,7 +372,9 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
           <Flame className="w-3 h-3" /> مميز
         </div>
       )}
-      <span className={`absolute top-2 left-2 z-10 text-[10px] font-bold px-2 py-0.5 rounded-full ring-1 ${status.cls}`}>
+      <span
+        className={`absolute top-2 left-2 z-10 text-[10px] font-bold px-2 py-0.5 rounded-full ring-1 ${status.cls}`}
+      >
         {status.label}
       </span>
 
@@ -318,7 +407,9 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
             value={qty}
             onChange={(e) => changeQty(e.target.value)}
             onFocus={(e) => e.currentTarget.select()}
-            onKeyDown={(e) => { if (e.key === "Enter") addProduct(); }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") addProduct();
+            }}
             inputMode="numeric"
             pattern="[0-9]*"
             autoComplete="off"
@@ -331,8 +422,9 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
             data-1p-ignore="true"
             placeholder="الكمية"
             aria-label="الكمية"
-            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`w-16 shrink-0 h-10 rounded-md border text-center text-sm font-bold focus:outline-none focus:ring-2 transition disabled:cursor-not-allowed disabled:opacity-50 ${
+              Number(qty) > 0 && canOrder
                 ? "border-teal-400 bg-teal-50 text-teal-900 ring-2 ring-teal-300/50 focus:ring-teal-400"
                 : "bg-background focus:ring-primary/40"
             }`}
@@ -340,21 +432,25 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
           <button
             type="button"
             onClick={addProduct}
-            disabled={p.stock <= 0}
-            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
-              Number(qty) > 0 && p.stock > 0
+            disabled={!canOrder}
+            className={`flex-1 min-w-0 h-10 rounded-md text-[12px] font-extrabold flex items-center justify-center disabled:cursor-not-allowed disabled:opacity-50 hover:opacity-90 active:scale-[0.98] transition ${
+              Number(qty) > 0 && canOrder
                 ? "animate-add-glow bg-teal-600 text-white ring-2 ring-teal-300 shadow-md"
                 : "bg-primary text-primary-foreground"
             }`}
-
           >
-            {Number(qty) > 0 && p.stock > 0 ? `اعتماد الكمية (${Number(qty)})` : "إضافة للطلبية"}
+            {orderBlockReason
+              ? !p.stock_known
+                ? "المخزون غير مؤكد"
+                : p.stock <= 0
+                  ? "غير متوفر"
+                  : "إضافة للطلبية"
+              : Number(qty) > 0
+                ? `اعتماد الكمية (${Number(qty)})`
+                : "إضافة للطلبية"}
           </button>
         </div>
-
       </div>
-
-
     </div>
   );
 }

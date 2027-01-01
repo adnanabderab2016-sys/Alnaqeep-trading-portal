@@ -1,0 +1,162 @@
+name: Pull Request CI
+
+on:
+  push:
+    branches:
+      - security/supabase-definer-execution
+      - maintenance/lint-format-pr10-20270101
+  pull_request:
+    branches:
+      - main
+      - security/supabase-definer-execution
+      - fix/zero-price-import-exclusions
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      VITE_SUPABASE_URL: https://preview-placeholder.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+      SUPABASE_URL: https://preview-placeholder.supabase.co
+      SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci_placeholder
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # actions/setup-node v4
+        with:
+          node-version: 22
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # oven-sh/setup-bun v2
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify configuration and independence
+        run: |
+          bun run verify:config
+          bun run verify:independence
+
+      - name: Verify recovery and admin runtime contracts
+        run: |
+          bun run verify:recovery-contract
+          bun run verify:admin-runtime-recovery
+
+      - name: TypeScript
+        run: bun run typecheck
+
+      - name: Unit and integration tests
+        run: bun run test
+
+      - name: Repository-wide lint debt inventory (not a pass)
+        run: |
+          bunx eslint . --format json > "$RUNNER_TEMP/eslint-full.json" || true
+          node scripts/report-eslint-debt.mjs "$RUNNER_TEMP/eslint-full.json"
+
+      - name: Lint regression gate against the exact base
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          BASE_SHA="$PR_BASE_SHA"
+          HEAD_SHA="$PR_HEAD_SHA"
+          if [ -z "$BASE_SHA" ] || [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA="$(git rev-parse "$HEAD_SHA^")"
+          fi
+
+          BASE_DIR="$RUNNER_TEMP/lint-base"
+          git worktree add --detach "$BASE_DIR" "$BASE_SHA"
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$BASE_DIR/node_modules"
+
+          git diff --name-only --diff-filter=ACMR "$BASE_SHA...$HEAD_SHA" > "$RUNNER_TEMP/changed-files.txt"
+          mapfile -t HEAD_FILES < <(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RUNNER_TEMP/changed-files.txt" | while IFS= read -r path; do [ -f "$path" ] && printf '%s\n' "$path"; done)
+          mapfile -t BASE_FILES < <(grep -E '\.(ts|tsx|js|jsx|mjs|cjs)$' "$RUNNER_TEMP/changed-files.txt" | while IFS= read -r path; do [ -f "$BASE_DIR/$path" ] && printf '%s\n' "$path"; done)
+
+          if [ "${#HEAD_FILES[@]}" -gt 0 ]; then
+            "$GITHUB_WORKSPACE/node_modules/.bin/eslint" "${HEAD_FILES[@]}" --format json > "$RUNNER_TEMP/eslint-head-changed.json" || true
+          else
+            printf '[]' > "$RUNNER_TEMP/eslint-head-changed.json"
+          fi
+
+          if [ "${#BASE_FILES[@]}" -gt 0 ]; then
+            (cd "$BASE_DIR" && "$GITHUB_WORKSPACE/node_modules/.bin/eslint" "${BASE_FILES[@]}" --format json > "$RUNNER_TEMP/eslint-base-changed.json") || true
+          else
+            printf '[]' > "$RUNNER_TEMP/eslint-base-changed.json"
+          fi
+
+          node scripts/check-eslint-baseline.mjs \
+            "$RUNNER_TEMP/eslint-head-changed.json" \
+            "$RUNNER_TEMP/eslint-base-changed.json" \
+            "$GITHUB_WORKSPACE" \
+            "$BASE_DIR"
+
+      - name: Focused lint for new safety modules
+        run: >-
+          bunx eslint
+          src/lib/security/temp-password.ts
+          src/lib/__tests__/phase6.password-uniqueness.test.ts
+          src/lib/__tests__/temp-password.test.ts
+          src/lib/platform/sandbox.ts
+          src/lib/platform/templates.ts
+          src/lib/__tests__/category-tenant-import-key.test.ts
+          src/lib/__tests__/category-tenant-name-migration.test.ts
+          src/lib/__tests__/import-key-matching.test.ts
+          src/lib/platform/product-import-safety.ts
+          src/lib/platform/product-import-safety.test.ts
+          src/lib/platform/stock-reconcile.ts
+          src/lib/platform/stock-reconcile.test.ts
+          src/lib/platform/outbox.server.ts
+          src/lib/platform/outbox.functions.ts
+          src/lib/platform/outbox.ts
+          src/lib/platform/outbox-boundary.test.ts
+          src/lib/platform/use-outbox-worker.ts
+          src/lib/__tests__/import-upsert-fail-fast.test.ts
+          src/lib/__tests__/import-upsert-migration.test.ts
+          src/lib/__tests__/product-stock-known-migration.test.ts
+          src/lib/__tests__/import-cancel-stale-job-migration.test.ts
+          src/lib/__tests__/import-chunk-cancel-serialization.test.ts
+          src/lib/platform/onyx-stock-quantity.ts
+          src/lib/__tests__/onyx-stock-quantity-safety.test.ts
+          src/lib/platform/product-prices.ts
+          src/lib/ux/shop-sku-groups.ts
+          src/lib/ux/shop-sku-groups.test.ts
+          src/lib/ux/shop-order-eligibility.ts
+          src/lib/ux/shop-order-eligibility.test.ts
+          src/lib/visibility.ts
+          src/lib/visibility.test.ts
+          'src/routes/_shop.shop.product.$id.tsx'
+          src/lib/platform/import-mapping-plan.test.ts
+          src/lib/platform/product-category-inference.ts
+          src/lib/platform/product-category-inference.test.ts
+          src/components/import/ProductCategoryPreview.tsx
+          src/components/import/MappingReview.tsx
+          src/lib/__tests__/universal-import.test.ts
+          src/lib/__tests__/product-prices.test.ts
+          src/lib/pricing/apply.ts
+          src/lib/__tests__/pricing-atomic-apply-migration.test.ts
+          src/lib/stock-status.ts
+          src/lib/platform/quality.ts
+          src/lib/platform/quality.test.ts
+          src/lib/platform/templates.test.ts
+          src/lib/platform/sandbox-approval.test.ts
+          src/lib/admin-order-events.ts
+          src/lib/admin-order-events.test.ts
+
+      - name: Build
+        run: bun run build

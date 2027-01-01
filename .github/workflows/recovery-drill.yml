@@ -1,0 +1,95 @@
+name: Recovery Drill
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_disposable_target:
+        description: "I confirm RECOVERY_RESTORE_DATABASE_URL points to a separate disposable database that may be overwritten."
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recovery-drill
+  cancel-in-progress: false
+
+jobs:
+  backup-and-restore-drill:
+    if: ${{ inputs.confirm_disposable_target == true }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # actions/checkout v4
+
+      - name: Validate recovery secrets without printing them
+        shell: bash
+        env:
+          RECOVERY_SOURCE_DATABASE_URL: ${{ secrets.RECOVERY_SOURCE_DATABASE_URL }}
+          RECOVERY_RESTORE_DATABASE_URL: ${{ secrets.RECOVERY_RESTORE_DATABASE_URL }}
+          RECOVERY_ARTIFACT_ENCRYPTION_KEY: ${{ secrets.RECOVERY_ARTIFACT_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          test -n "${RECOVERY_SOURCE_DATABASE_URL}" || { echo "Missing RECOVERY_SOURCE_DATABASE_URL"; exit 1; }
+          test -n "${RECOVERY_RESTORE_DATABASE_URL}" || { echo "Missing RECOVERY_RESTORE_DATABASE_URL"; exit 1; }
+          test "${RECOVERY_SOURCE_DATABASE_URL}" != "${RECOVERY_RESTORE_DATABASE_URL}" || { echo "Source and disposable restore URLs must differ"; exit 1; }
+          test -n "${RECOVERY_ARTIFACT_ENCRYPTION_KEY}" || { echo "Missing RECOVERY_ARTIFACT_ENCRYPTION_KEY"; exit 1; }
+          test "${#RECOVERY_ARTIFACT_ENCRYPTION_KEY}" -ge 32 || { echo "Artifact encryption key must contain at least 32 characters"; exit 1; }
+          echo "Recovery secrets are present; values were not printed."
+
+      - name: Install PostgreSQL client and GnuPG
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client gnupg
+
+      - name: Create checksummed custom-format backup
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.RECOVERY_SOURCE_DATABASE_URL }}
+          BACKUP_OUTPUT_DIR: recovery-artifacts
+        run: bash scripts/backup-database.sh
+
+      - name: Restore into the explicitly acknowledged disposable database
+        shell: bash
+        env:
+          SOURCE_DATABASE_URL: ${{ secrets.RECOVERY_SOURCE_DATABASE_URL }}
+          RESTORE_DATABASE_URL: ${{ secrets.RECOVERY_RESTORE_DATABASE_URL }}
+          RESTORE_DRILL_ACK: I_UNDERSTAND_THIS_IS_A_DISPOSABLE_TARGET
+        run: |
+          set -euo pipefail
+          DUMP_PATH="$(find recovery-artifacts -maxdepth 1 -type f -name '*.dump' -print -quit)"
+          test -n "${DUMP_PATH}"
+          bash scripts/restore-drill.sh "${DUMP_PATH}"
+
+      - name: Encrypt the verified dump before it leaves the runner
+        shell: bash
+        env:
+          RECOVERY_ARTIFACT_ENCRYPTION_KEY: ${{ secrets.RECOVERY_ARTIFACT_ENCRYPTION_KEY }}
+        run: |
+          set -euo pipefail
+          DUMP_PATH="$(find recovery-artifacts -maxdepth 1 -type f -name '*.dump' -print -quit)"
+          test -n "${DUMP_PATH}"
+          ENCRYPTED_PATH="${DUMP_PATH}.gpg"
+          gpg --batch --yes --pinentry-mode loopback --passphrase-fd 3 \
+            --symmetric --cipher-algo AES256 \
+            --output "${ENCRYPTED_PATH}" "${DUMP_PATH}" \
+            3<<<"${RECOVERY_ARTIFACT_ENCRYPTION_KEY}"
+          test -s "${ENCRYPTED_PATH}"
+          sha256sum "${ENCRYPTED_PATH}" > "${ENCRYPTED_PATH}.sha256"
+          shred -u "${DUMP_PATH}" 2>/dev/null || rm -f "${DUMP_PATH}"
+          echo "Only the encrypted backup and its checksum will be uploaded."
+
+      - name: Upload encrypted recovery artifact (3 days)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # actions/upload-artifact v4
+        with:
+          name: recovery-encrypted-${{ github.run_id }}
+          path: |
+            recovery-artifacts/*.dump.gpg
+            recovery-artifacts/*.dump.gpg.sha256
+          retention-days: 3
+          if-no-files-found: error

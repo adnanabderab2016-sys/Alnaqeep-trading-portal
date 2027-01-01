@@ -16,7 +16,9 @@ let installed = false;
 async function wipeClipboard() {
   try {
     await navigator.clipboard?.writeText("");
-  } catch { /* clipboard permission not granted */ }
+  } catch {
+    /* clipboard permission not granted */
+  }
 }
 
 export function installScreenGuard(_notify?: (msg: string) => void) {

@@ -36,7 +36,7 @@ export function lowStockThreshold(
   return Math.max(0, Math.ceil((baseline * Math.max(0, s.percent)) / 100));
 }
 
-export type StockStatusKey = "out" | "low" | "in";
+export type StockStatusKey = "unknown" | "out" | "low" | "in";
 
 export interface StockStatus {
   key: StockStatusKey;
@@ -48,16 +48,39 @@ export interface StockStatus {
 
 /** Unified product availability status used across shop, admin and reports. */
 export function getStockStatus(
-  product: { stock?: number | null; stock_baseline?: number | null },
+  product: { stock?: number | null; stock_baseline?: number | null; stock_known?: boolean | null },
   s: LowStockSettings,
 ): StockStatus {
-  const stock = Number(product.stock ?? 0);
   const threshold = lowStockThreshold(product, s);
+  if (product.stock_known !== true) {
+    return {
+      key: "unknown",
+      label: "المخزون غير محدد",
+      cls: "bg-muted text-muted-foreground ring-border",
+      threshold,
+    };
+  }
+  const stock = Number(product.stock ?? 0);
   if (stock <= 0) {
-    return { key: "out", label: "غير متوفر", cls: "bg-destructive/10 text-destructive ring-destructive/20", threshold };
+    return {
+      key: "out",
+      label: "غير متوفر",
+      cls: "bg-destructive/10 text-destructive ring-destructive/20",
+      threshold,
+    };
   }
   if (stock <= threshold) {
-    return { key: "low", label: "مشارف على النفاد", cls: "bg-amber-100 text-amber-800 ring-amber-200", threshold };
+    return {
+      key: "low",
+      label: "مشارف على النفاد",
+      cls: "bg-amber-100 text-amber-800 ring-amber-200",
+      threshold,
+    };
   }
-  return { key: "in", label: "متوفر", cls: "bg-emerald-100 text-emerald-800 ring-emerald-200", threshold };
+  return {
+    key: "in",
+    label: "متوفر",
+    cls: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+    threshold,
+  };
 }

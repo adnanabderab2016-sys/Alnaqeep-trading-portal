@@ -1,4 +1,4 @@
-# قواعد التصغير/التعتيم لنسخة الإنتاج — بوابة العامري الذكية
+# قواعد التصغير/التعتيم لنسخة الإنتاج — بوابة النقيب الذكية
 
 # Capacitor يعتمد على الانعكاس للعثور على الإضافات (Plugins)
 -keep class com.getcapacitor.** { *; }
@@ -9,7 +9,7 @@
 }
 
 # إضافات المشروع الأصلية (حماية الشاشة)
--keep class com.alamri.portal.** { *; }
+-keep class com.alnaqeep.portal.** { *; }
 
 # واجهات JavaScript داخل WebView
 -keepclassmembers class * {

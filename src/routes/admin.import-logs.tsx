@@ -1,13 +1,21 @@
 import { createFileRoute } from "@tanstack/react-router";
 import * as React from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { buildCsv, downloadCsv } from "@/lib/csv-safe";
 import { supabase } from "@/integrations/supabase/client";
-import { Download, FileSpreadsheet, Loader2, CheckCircle2, XCircle, Ban, Clock, Undo2 } from "lucide-react";
+import {
+  Download,
+  FileSpreadsheet,
+  Loader2,
+  CheckCircle2,
+  XCircle,
+  Ban,
+  Clock,
+  Undo2,
+} from "lucide-react";
 import { undoImportJob } from "@/lib/import-upsert";
 import { toast } from "sonner";
-
 
 export const Route = createFileRoute("/admin/import-logs")({
   component: ImportLogs,
@@ -30,10 +38,11 @@ const STATUS_CLR: Record<string, string> = {
   rolled_back: "bg-amber-100 text-amber-800",
 };
 
-
 function ImportLogs() {
   const [selected, setSelected] = useState<string | null>(null);
   const [filter, setFilter] = useState<string>("");
+  const [cancelling, setCancelling] = useState<string | null>(null);
+  const queryClient = useQueryClient();
 
   const { data: jobs } = useQuery({
     queryKey: ["import-jobs", filter],
@@ -72,7 +81,7 @@ function ImportLogs() {
     const list = data ?? [];
     const csv = buildCsv(
       ["row_index", "kind", "reason", "raw"],
-      list.map((r: any) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
+      list.map((r) => [r.row_index, r.kind, JSON.stringify(r.reason), JSON.stringify(r.raw ?? {})]),
     );
     downloadCsv(`import-${jobId}.csv`, csv);
   };
@@ -85,22 +94,48 @@ function ImportLogs() {
     try {
       const res = await undoImportJob(supabase, jobId);
       toast.success(`تم التراجع: استُرجع ${res.restored} صفًا وحُذف ${res.deleted}`);
-    } catch (e: any) {
-      toast.error(e?.message ?? "تعذّر التراجع");
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "تعذّر التراجع");
     } finally {
       setUndoing(null);
     }
   };
 
   const cancel = async (jobId: string) => {
-    if (!confirm("إلغاء العملية؟")) return;
-    await supabase.from("import_jobs").update({
-      status: "cancelled", cancelled_at: new Date().toISOString(),
-    }).eq("id", jobId);
+    if (
+      !confirm(
+        "سيُلغى الاستيراد فقط إذا كان متوقفاً منذ 15 دقيقة على الأقل ولم يكتب أي صف. متابعة؟",
+      )
+    ) {
+      return;
+    }
+
+    setCancelling(jobId);
+    try {
+      const { data, error } = await supabase.rpc("import_cancel_stale_empty_job", {
+        _job: jobId,
+      });
+      if (error) throw error;
+
+      const result = data as { status?: string; locks_released?: number } | null;
+      if (result?.status !== "cancelled") {
+        throw new Error("لم يؤكد الخادم إلغاء المهمة.");
+      }
+
+      toast.success(
+        result.locks_released
+          ? "تم إلغاء المهمة القديمة وتحرير قفل الاستيراد."
+          : "تم إلغاء المهمة القديمة؛ لم يكن لها قفل نشط.",
+      );
+      await queryClient.invalidateQueries({ queryKey: ["import-jobs"] });
+    } catch (error: unknown) {
+      toast.error(error instanceof Error ? error.message : "تعذّر إلغاء مهمة الاستيراد.");
+    } finally {
+      setCancelling(null);
+    }
   };
 
-
-  const uniqueTables = Array.from(new Set((jobs ?? []).map((j: any) => j.table_name)));
+  const uniqueTables = Array.from(new Set((jobs ?? []).map((job) => job.table_name)));
 
   return (
     <div className="space-y-4">
@@ -119,7 +154,11 @@ function ImportLogs() {
           className="h-9 border rounded-lg px-2 text-sm"
         >
           <option value="">كل الجداول</option>
-          {uniqueTables.map((t) => <option key={t} value={t}>{t}</option>)}
+          {uniqueTables.map((t) => (
+            <option key={t} value={t}>
+              {t}
+            </option>
+          ))}
         </select>
       </div>
 
@@ -142,17 +181,19 @@ function ImportLogs() {
               </tr>
             </thead>
             <tbody>
-              {(jobs ?? []).map((j: any) => (
+              {(jobs ?? []).map((j) => (
                 <tr key={j.id} className="border-t hover:bg-muted/30">
                   <td className="p-2 whitespace-nowrap">
                     {new Date(j.created_at).toLocaleString("ar-EG")}
                   </td>
                   <td className="p-2 font-mono text-[10px]">{j.table_name}</td>
-                  <td className="p-2 truncate max-w-[160px]" title={j.file_name}>
+                  <td className="p-2 truncate max-w-[160px]" title={j.file_name ?? undefined}>
                     {j.file_name || <span className="text-muted-foreground">—</span>}
                   </td>
                   <td className="p-2">
-                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${STATUS_CLR[j.status]}`}>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full ${STATUS_CLR[j.status]}`}
+                    >
                       {STATUS_ICON[j.status]} {j.status}
                     </span>
                   </td>
@@ -181,10 +222,12 @@ function ImportLogs() {
                     )}
                     {(j.status === "queued" || j.status === "running") && (
                       <button
-                        onClick={() => cancel(j.id)}
-                        className="px-2 py-1 rounded border text-xs text-destructive hover:bg-destructive/10"
+                        onClick={() => void cancel(j.id)}
+                        disabled={cancelling === j.id}
+                        className="px-2 py-1 rounded border text-xs text-destructive hover:bg-destructive/10 disabled:opacity-50"
+                        title="متاح للمهمة المتوقفة 15 دقيقة بلا أي كتابة"
                       >
-                        إلغاء
+                        {cancelling === j.id ? "جارٍ الإلغاء…" : "إلغاء آمن"}
                       </button>
                     )}
                     {j.status === "completed" && j.mode !== "dry_run" && (
@@ -203,7 +246,6 @@ function ImportLogs() {
                         تم التراجع
                       </span>
                     )}
-
                   </td>
                 </tr>
               ))}
@@ -223,10 +265,7 @@ function ImportLogs() {
         <div className="border rounded-xl bg-white overflow-hidden">
           <div className="p-3 border-b flex items-center justify-between">
             <div className="font-bold text-sm">تفاصيل الصفوف المرفوضة/الفاشلة</div>
-            <button
-              onClick={() => setSelected(null)}
-              className="text-xs underline"
-            >
+            <button onClick={() => setSelected(null)} className="text-xs underline">
               إغلاق
             </button>
           </div>
@@ -241,14 +280,12 @@ function ImportLogs() {
                 </tr>
               </thead>
               <tbody>
-                {(rows ?? []).map((r: any) => (
+                {(rows ?? []).map((r) => (
                   <tr key={r.id} className="border-t">
                     <td className="p-2 text-center">{r.row_index}</td>
                     <td className="p-2 text-center">{r.kind}</td>
                     <td className="p-2 text-red-700">{r.reason}</td>
-                    <td className="p-2 font-mono text-[10px] break-all">
-                      {JSON.stringify(r.raw)}
-                    </td>
+                    <td className="p-2 font-mono text-[10px] break-all">{JSON.stringify(r.raw)}</td>
                   </tr>
                 ))}
                 {!rows?.length && (
