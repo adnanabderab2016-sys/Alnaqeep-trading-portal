@@ -8,6 +8,8 @@ export type ProductPriceRow = {
   product_id: string;
   tier: Tier;
   price: number;
+  /** Optimistic concurrency baseline passed to the atomic pricing RPC. */
+  old_price?: number;
 };
 
 export type ProductPriceInput = {
@@ -396,8 +398,16 @@ export function partitionProductPriceChanges(
         `سعر الصنف ${row.product_id} في مستوى ${row.tier} مقفل ولا يطابق السعر المطلوب؛ لم تُعتمد أي أسعار.`,
       );
     }
+    if (saved && !Number.isFinite(saved.price)) {
+      throw new Error(
+        `تعذرت قراءة السعر الحالي للصنف ${row.product_id}؛ أوقفنا الاعتماد دون كتابة.`,
+      );
+    }
 
-    changedRows.push(row);
+    changedRows.push({
+      ...row,
+      old_price: saved ? saved.price : 0,
+    });
   }
 
   return { changedRows, unchangedRows };
@@ -565,6 +575,7 @@ export async function applyImportedProductPriceBatch(
     product_id: row.product_id,
     tier: row.tier,
     new_price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+    ...(typeof row.old_price === "number" ? { old_price: row.old_price } : {}),
   }));
   const { data, error } = await client.rpc(
     "apply_pricing_batch" as never,
