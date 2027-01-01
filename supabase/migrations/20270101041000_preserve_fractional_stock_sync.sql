@@ -636,3 +636,41 @@ $function$;
 
 
 COMMIT;
+
+-- Import writes must fail closed while products.stock is still an integer column.
+-- The stock importer calls this RPC before writing any fractional balance.
+CREATE OR REPLACE FUNCTION public.assert_fractional_product_stock_schema()
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'public', 'pg_temp'
+AS $function$
+DECLARE
+  _uid uuid := auth.uid();
+  _data_type text;
+  _scale integer;
+BEGIN
+  IF _uid IS NULL OR NOT public.is_admin_any(_uid) THEN
+    RAISE EXCEPTION 'unauthorized' USING ERRCODE = '42501';
+  END IF;
+
+  SELECT data_type, numeric_scale
+    INTO _data_type, _scale
+  FROM information_schema.columns
+  WHERE table_schema = 'public'
+    AND table_name = 'products'
+    AND column_name = 'stock';
+
+  IF NOT FOUND OR _data_type <> 'numeric' OR COALESCE(_scale, 0) < 3 THEN
+    RAISE EXCEPTION 'fractional_stock_schema_required' USING ERRCODE = '22023';
+  END IF;
+
+  RETURN TRUE;
+END;
+$function$;
+
+REVOKE ALL ON FUNCTION public.assert_fractional_product_stock_schema() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.assert_fractional_product_stock_schema() TO authenticated;
+COMMENT ON FUNCTION public.assert_fractional_product_stock_schema()
+IS 'Admin-only capability check: true only when products.stock preserves at least three decimal places.';
