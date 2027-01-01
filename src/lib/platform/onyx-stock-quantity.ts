@@ -30,8 +30,8 @@ export function parseVerifiedStockQuantity(balance: unknown, quantity: unknown):
   if (typeof raw === "number") {
     parsed = raw;
   } else {
-    const normalized = String(raw).replace(/[,،\\s]/g, "");
-    if (!/^-?(?:\\d+(?:\\.\\d*)?|\\.\\d+)$/.test(normalized)) return null;
+    const normalized = String(raw).replace(/[,،\s]/g, "");
+    if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(normalized)) return null;
     parsed = Number(normalized);
   }
 
