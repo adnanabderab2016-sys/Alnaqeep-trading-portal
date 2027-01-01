@@ -30,6 +30,10 @@ const importOrchestrator = readFileSync(
   new URL("../platform/import.service.ts", import.meta.url),
   "utf8",
 );
+const stockQuantityModule = readFileSync(
+  new URL("../platform/onyx-stock-quantity.ts", import.meta.url),
+  "utf8",
+);
 const applyModule = readFileSync(new URL("../pricing/apply.ts", import.meta.url), "utf8");
 const quickEdit = readFileSync(
   new URL("../../components/admin/QuickEditPanel.tsx", import.meta.url),
@@ -85,7 +89,8 @@ describe("atomic pricing persistence", () => {
     expect(importOrchestrator).toContain("isPriceOnlyTemplate(sandbox.template)");
     expect(importOrchestrator).toContain('table_name: "product_prices"');
     expect(importOrchestrator).toContain("no_catalog_or_stock_writes: true");
-    expect(importOrchestrator).toContain("matchPriceImportSkusToExistingProducts");
+    expect(importOrchestrator).toContain("selectStockRowsForCatalogUnit");
+    expect(stockQuantityModule).toContain("matchPriceImportSkusToExistingProducts");
     expect(importOrchestrator).toContain("verifyProductPricesPersisted(supabase, priceRows)");
   });
 
