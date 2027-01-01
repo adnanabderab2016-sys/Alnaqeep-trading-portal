@@ -5,8 +5,11 @@ import {
   MAX_PRICING_BATCH_ROWS,
   matchPriceImportSkusToExistingProducts,
   hasExplicitSalePrice,
+  hasOnlyZeroSalePrice,
+  findZeroPriceImportCells,
   assertProductPricesPersisted,
   buildProductPriceInputs,
+  buildProductPriceImportPlan,
   createProductPriceImportBatchId,
   resolveProductPriceInputs,
   resolveEffectiveTierPrices,
@@ -42,6 +45,13 @@ describe("product price persistence guards", () => {
     expect(hasExplicitSalePrice({ price_retail: "12,000" })).toBe(false);
     expect(hasExplicitSalePrice({ price_wholesale: 0 })).toBe(false);
     expect(hasExplicitSalePrice({ price_retail: null })).toBe(false);
+  });
+
+  it("treats zero-only sale-price rows as unpriced without changing stored prices", () => {
+    expect(hasOnlyZeroSalePrice({ price_wholesale_wholesale: 0 })).toBe(true);
+    expect(hasOnlyZeroSalePrice({ price_wholesale_wholesale: "٠٫٠٠" })).toBe(true);
+    expect(hasOnlyZeroSalePrice({ price_wholesale_wholesale: "" })).toBe(false);
+    expect(hasOnlyZeroSalePrice({ price_wholesale_wholesale: 0, price_retail: 100 })).toBe(false);
   });
 
   it("matches exact and Arabic-digit SKUs only to existing products", () => {
@@ -90,9 +100,33 @@ describe("product price persistence guards", () => {
     expect(inputs[0]?.tier).toBe("wholesale_wholesale");
   });
 
-  it("rejects invalid prices with the exact spreadsheet row before catalog writes begin", () => {
+  it("excludes zero sale-price cells while preserving valid prices in other rows", () => {
+    const plan = buildProductPriceImportPlan([
+      { sku: "A-114", price_wholesale_wholesale: 12000 },
+      { sku: "A-115", price_wholesale_wholesale: 0 },
+    ]);
+
+    expect(plan.inputs).toEqual([
+      { sku: "A-114", tier: "wholesale_wholesale", price: 12000 },
+    ]);
+    expect(plan.zeroPriceCells).toEqual([
+      {
+        sku: "A-115",
+        row: 3,
+        field: "price_wholesale_wholesale",
+        tier: "wholesale_wholesale",
+        label: "السعر الأساسي",
+        raw: "0",
+      },
+    ]);
+    expect(findZeroPriceImportCells([
+      { sku: "A-115", price_wholesale_wholesale: 0 },
+    ])).toHaveLength(1);
+  });
+
+  it("rejects negative, malformed and over-precision prices with the exact spreadsheet row", () => {
     expect(() =>
-      buildProductPriceInputs([{ sku: "A-114" }, { sku: "A-115", price_wholesale: 0 }]),
+      buildProductPriceInputs([{ sku: "A-114" }, { sku: "A-115", price_wholesale: -1 }]),
     ).toThrow(/A-115 في صف الملف 3/);
     expect(() => buildProductPriceInputs([{ sku: "A-114", price_retail: "غير رقمي" }])).toThrow(
       /A-114 في صف الملف 2/,
