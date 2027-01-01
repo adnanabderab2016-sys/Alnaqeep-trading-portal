@@ -1320,3 +1320,44 @@ No Production deployment, PR merge, production database write, invented price/st
 - النطاق المجاني المرفق بالمشروع هو `alnaqeep-trading-portal.vercel.app`. نطاق `alamri.app` ليس ملك المستخدم ولا يجوز استعماله. لا أُنشئ Preview أو Production deploy إضافياً الآن، حفاظاً على رصيد Vercel اليومي؛ لا يُعتمد النطاق المجاني كرابط إصدار حديث حتى يُنشر SHA النهائي ويُفحص.
 - لا توجد في هذه الجولة كتابة تجارية على Supabase، أو استيراد ملف، أو تطبيق migration حي، أو نشر Vercel، أو دمج إلى `main`.
 - موانع الجاهزية التي لا يجوز تجاوزها: إصلاح Lint العام دون إضعاف السياسة؛ backup/restore drill موثق؛ تطبيق ترحيلات المخزون بعد موافقة الإصدار؛ مراجعة Security Advisor وLeaked Password Protection؛ إثبات عزل مؤسستين؛ قبول متصفح موثق بعد حسم Safe Browsing؛ واستعادة/مطابقة البيانات التجارية ثم اختبار الشراء والمخزون والماليات. PR #2 ودمج `main` يظلان ضمن ملكية P3.
+
+
+## استئناف P1 — حاجز الوحدات ومطابقة التسعيرات — 2027-01-01
+
+### مصدر التنفيذ والحوكمة
+- المستودع: `adnanabderab2016-sys/Alnaqeep-trading-portal` فقط.
+- فرع التغيير: `fix/zero-price-import-exclusions`، رأس مصدر التطبيق النهائي: `93d3598148e583b00448518b4aa06742a3b585b7`.
+- PR #10 ما زال **OPEN / NOT MERGED** ويستهدف `security/supabase-definer-execution`، وليس `main`. لا دمج إلى `main` ولا نشر Production في هذه الجولة.
+- التزمت تعليمات `AGENTS.md`: كل التعديلات fast-forward على الفرع، دون force-push أو إعادة كتابة تاريخ Lovable.
+
+### التغيير البرمجي
+- أضيف `findConflictingProductUnits` و`formatProductUnitConflictMessage` في `src/lib/platform/product-import-safety.ts`.
+- أصبحت `validateImport` تفحص الصفوف الأصلية بعد ربط الأعمدة وقبل اختزال التكرارات داخل Sandbox. عند وجود رقم صنف بوحدتين مختلفتين، تضيف مانعاً إلى المعاينة وتمنع الاعتماد حتى مع الموافقة البشرية.
+- أصبح `applyImport` يعيد التحقق من الصفوف الخام عند حد الكتابة؛ لا يمكن تجاوز حاجز المعاينة بطلب مباشر أو استدعاء الاعتماد.
+- أضيفت اختبارات للوحدات المختلفة، والوحدة المتطابقة بعد التطبيع، وحالة غياب الوحدة. اختبارات `product-import-safety.test.ts`: **15 اختباراً ناجحاً**.
+- السبب البنيوي: نموذج المنتج الحالي يحفظ `products.unit` واحدة، والتسعير مرتبط بالمنتج والشريحة لا بالوحدة. لا يوجد جدول `product_units` في قاعدة البيانات الحية. لم تتم إضافة جدول شكلي غير متصل بالسلة والطلب والمخزون.
+
+### نتائج التحقق على SHA نفسه
+- Pull Request CI [53081898969](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53081898969)، الرأس `93d3598148e583b00448518b4aa06742a3b585b7`: configuration/independence PASS؛ recovery/admin contracts PASS؛ TypeScript PASS؛ Unit/Integration PASS (**54/54 ملف اختبار**)؛ Focused Lint PASS؛ Vite/Nitro build PASS؛ **Repository-wide Lint FAIL**.
+- فشل Lint العام: **8,264 مخالفة (8,235 errors / 29 warnings)**. لم تُعطّل قواعد ESLint/Prettier ولم تُستثن ملفات لمعالجة النتيجة.
+- PostgreSQL 17 [53081898967](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53081898967)، الرأس `93d3598148e583b00448518b4aa06742a3b585b7`: **SUCCESS**؛ شمل الترحيلين الاختباريين للمخزون الكسري، دقة 0.025 و20.75، trigger baseline، cancellation race، zero-write cancellation، tenant isolation، customer pricing fallback، RPC security، atomic price batches/idempotency/outbox rollback. الاختبارات على قاعدة مؤقتة فقط.
+
+### مطابقة بيانات المتجر — قراءة فقط
+- مشروع Supabase `imrxuwvmgnzbavpdwaty`، PostgreSQL **17.12**، ACTIVE_HEALTHY.
+- دفعة التسعير السابقة `dd1941f1-d8bb-8405-bd12-0a25f736799e`: **308 سجل تدقيق / 308 صنفاً**، جميعها موجودة في `product_prices` وتطابق `new_price` في سجل الدفعة: **0 مفقود / 0 اختلاف**. إجمالي الدفعة `3,922,520.00` ريال.
+- الإجمالي الحالي لجدول `product_prices` هو 320 صفاً على 312 صنفاً؛ لا تخلط إجمالي الجدول بعدد الدفعة التاريخية.
+- المخطط الحي: `products.unit` نص واحد؛ `products.stock` و`products.stock_baseline` من نوع integer؛ `order_items.quantity` و`approved_quantity` من نوع integer؛ لا يوجد `product_units`.
+- ترحيلا `20270101040000_preserve_fractional_product_stock.sql` و`20270101041000_preserve_fractional_stock_sync.sql` غير موجودين في سجل ترحيلات قاعدة المتجر الحية ولم يطبقا عليها.
+
+### ملف Excel والقرار
+- الملف: `الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`، بصمة SHA-256 موثقة سابقاً: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`.
+- ورقة واحدة؛ 436 صف بيانات؛ 366 رقم صنف فريد؛ 70 رقماً مكرراً بوحدات مختلفة، و62 حالة بأسعار مختلفة بين الوحدات. أمثلة: `10103002` بوحدتي «قطمة» و«أنصاف».
+- الملف لا يتضمن معامل تحويل معتمداً؛ مستوى `1 / تجزئة` ثابت لجميع الصفوف. لا يجوز اشتقاق معامل التحويل من نسبة السعر أو تخمينه.
+- عدد 58 صنفاً لا يملك سعراً موجباً في الملف؛ لا تضع لها أسعاراً افتراضية، وسعر `10301003` الصفري لا يُحوّل إلى سعر بيع.
+- حاجز الوحدات الجديد يمنع إسقاط اختلافات الوحدات بصمت. لذلك يبقى استيراد الصفوف متعددة الوحدات **BLOCKED** إلى أن ينفّذ دعم الوحدات المتكامل (معاملات تحويل معتمدة، أسعار لكل وحدة، cart/order RPC، وخصم مخزون وم snapshots للوحدة) ثم تراجع بيانات الوحدات.
+
+### قيود التغيير والإصدار
+- لم تحدث أي كتابة تجارية على Supabase: لا إعادة تسعير، لا استيراد منتجات/مخزون، ولا إعادة تشغيل لدفعة 308.
+- لم تطبق أي migration حية؛ لا تزال حماية المخزون الكسري تنتظر Backup/Restore drill موثقاً واعتماد مسار الإصدار.
+- لم يحدث Vercel Preview/Production deploy، ولم يُستهلك رصيد النشر المجاني. لم يحدث دمج إلى `main`.
+- موانع الإطلاق المتبقية: Lint عام دون تخفيض السياسة؛ backup/restore drill؛ تطبيق ترحيلي 400/410 بعد الموافقات؛ دعم وحدات الصنف end-to-end ومعاملات تحويل معتمدة؛ فحوص RLS/tenant isolation وSecurity Advisor؛ حسم Safe Browsing ومراجعة المتصفح؛ واختبارات شراء/مخزون/ماليات بعد الإصدار.
