@@ -136,7 +136,8 @@ export function buildProductPriceInputs(
       }
 
       const coerced = coerceValue(source.field, raw);
-      const parsedPrice = typeof coerced === "number" ? coerced : coerced == null ? Number.NaN : Number(coerced);
+      const parsedPrice =
+        typeof coerced === "number" ? coerced : coerced == null ? Number.NaN : Number(coerced);
       const scaledPrice = parsedPrice * 100;
       const nearestCent = Math.round(scaledPrice);
       const precisionTolerance = Number.EPSILON * Math.max(1, Math.abs(scaledPrice)) * 8;
