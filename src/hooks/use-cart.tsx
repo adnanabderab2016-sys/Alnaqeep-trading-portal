@@ -9,6 +9,8 @@ export interface CartItem {
   image: string | null;
   quantity: number;
   unit: string;
+  /** Last verified whole-unit availability, refreshed from the catalog before adding. */
+  maxQuantity?: number;
 }
 
 interface CartCtx {
@@ -44,20 +46,34 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items, hydrated]);
 
   const add: CartCtx["add"] = (item, qty = 1) => {
+    const safeQty =
+      typeof item.maxQuantity === "number"
+        ? Math.min(Math.max(0, Math.floor(qty)), Math.max(0, Math.floor(item.maxQuantity)))
+        : Math.max(0, Math.floor(qty));
+    if (safeQty <= 0) return;
     setItems((prev) => {
       const existing = prev.find((p) => p.productId === item.productId);
       if (existing) {
-        // منع التكرار: الصنف الموجود يُحدَّث بآخر كمية مُدخلة بدل إضافته مرة أخرى.
+        // منع التكرار وتقييد الكمية بالرصيد المعتمد الممرر من الكتالوج.
         return prev.map((p) =>
-          p.productId === item.productId ? { ...p, ...item, quantity: qty } : p,
+          p.productId === item.productId ? { ...p, ...item, quantity: safeQty } : p,
         );
       }
-      return [...prev, { ...item, quantity: qty }];
+      return [...prev, { ...item, quantity: safeQty }];
     });
   };
   const update = (id: string, qty: number) => {
     if (qty <= 0) return remove(id);
-    setItems((prev) => prev.map((p) => (p.productId === id ? { ...p, quantity: qty } : p)));
+    setItems((prev) =>
+      prev.map((p) => {
+        if (p.productId !== id) return p;
+        const safeQty =
+          typeof p.maxQuantity === "number"
+            ? Math.min(Math.floor(qty), Math.floor(p.maxQuantity))
+            : Math.floor(qty);
+        return { ...p, quantity: Math.max(1, safeQty) };
+      }),
+    );
   };
   const remove = (id: string) => setItems((prev) => prev.filter((p) => p.productId !== id));
   const clear = () => setItems([]);
