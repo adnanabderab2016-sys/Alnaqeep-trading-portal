@@ -66,6 +66,7 @@ import {
   resolveProductPriceInputs,
   verifyProductPricesPersisted,
   selectPriceRowsForCatalogUnit,
+  partitionProductPriceChanges,
 } from "./product-prices";
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
@@ -377,6 +378,8 @@ export interface ApplyResult {
   pricingRowsWritten?: number;
   /** Number of validated price rows in a dry run; no writes were performed. */
   pricingRowsPlanned?: number;
+  /** Prices already stored at the requested value; not rewritten or re-audited. */
+  pricingRowsUnchanged?: number;
   /** خلايا السعر الصفري المستبعدة دون تغيير الأسعار المخزنة. */
   pricingRowsSkipped?: number;
   /** Alternative package-unit rows ignored after matching the catalog's saved unit. */
@@ -665,13 +668,50 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         `يحتوي الملف على ${priceRows.length} قيمة سعر. الحد الآمن للدفعة الذرية الواحدة هو 2000 قيمة؛ قسّم الملف إلى ملفات أصغر دون تغيير أرقام الأصناف.`,
       );
     }
+    // Read current tier values before preview/commit. Identical values must
+    // not be re-applied because the atomic RPC creates a new price_change_log
+    // row for every submitted row, even when the value has not changed.
+    const currentPriceRows: Array<{
+      product_id: string;
+      tier: string;
+      price: number | string;
+      is_locked: boolean | null;
+    }> = [];
+    const priceProductIds = [...new Set(priceRows.map((row) => row.product_id))];
+    for (let offset = 0; offset < priceProductIds.length; offset += 100) {
+      const idBatch = priceProductIds.slice(offset, offset + 100);
+      const { data: savedRows, error: currentPricesError } = await supabase
+        .from("product_prices")
+        .select("product_id,tier,price,is_locked")
+        .in("product_id", idBatch);
+      if (currentPricesError) {
+        throw new ImportPlatformError(
+          "product_price_lookup_incomplete",
+          "تعذر قراءة الأسعار الحالية للتحقق من التغييرات ومنع تكرار سجل التدقيق؛ لم تُكتب أي أسعار.",
+        );
+      }
+      currentPriceRows.push(...(savedRows ?? []));
+    }
+
+    let pricePartition: ReturnType<typeof partitionProductPriceChanges>;
+    try {
+      pricePartition = partitionProductPriceChanges(priceRows, currentPriceRows);
+    } catch (error) {
+      throw new ImportPlatformError(
+        "product_price_lookup_incomplete",
+        error instanceof Error ? error.message : "تعذر مقارنة الأسعار الحالية بالملف.",
+      );
+    }
+    const changedPriceRows = pricePartition.changedRows;
+    const unchangedPriceRows = pricePartition.unchangedRows;
+    const changedProducts = new Set(changedPriceRows.map((row) => row.product_id));
     const distinctProducts = new Set(priceRows.map((row) => row.product_id));
     if (dryRun) {
       return {
         gate,
         jobId: null,
         inserted: 0,
-        updated: 0,
+        updated: changedProducts.size,
         failed: 0,
         read: parsed.rows.length,
         durationMs: 0,
@@ -683,6 +723,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         publishedProducts: 0,
         pricingRowsWritten: 0,
         pricingRowsPlanned: priceRows.length,
+        pricingRowsUnchanged: unchangedPriceRows.length,
         pricingRowsSkipped: zeroPriceCells.length,
         pricingUnitRowsSkipped: unitVariantRowsSkipped,
         pricingBatchIds: [],
@@ -706,6 +747,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       zero_price_only_rows: zeroPriceOnlyRows,
       alternative_unit_rows_skipped: unitVariantRowsSkipped,
       skipped_unit_rows: unitSelection.skippedRows,
+      price_rows_to_write: changedPriceRows.length,
+      price_rows_unchanged: unchangedPriceRows.length,
       products_matched: distinctProducts.size,
       pricing_mode: "existing_products_only",
     };
@@ -723,7 +766,11 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         strict: true,
         chunk_size: priceRows.length,
         rows_read: parsed.rows.length,
-        rows_skipped: sandbox.rejected.length + zeroPriceOnlyRows + unitVariantRowsSkipped,
+        rows_skipped:
+          sandbox.rejected.length +
+          zeroPriceOnlyRows +
+          unitVariantRowsSkipped +
+          unchangedPriceRows.length,
         rows_duplicated: sandbox.duplicates,
         started_at: new Date().toISOString(),
         meta: jobMeta as any,
@@ -738,17 +785,32 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     }
 
     try {
-      // One idempotent database transaction covers the complete file.
-      const batchId = await createProductPriceImportBatchId(parsed.hash, 1, 0, priceRows);
-      const batchResult = await applyImportedProductPriceBatch(
-        supabase,
-        batchId,
-        priceRows,
-        `استيراد أسعار بيع فقط من ${parsed.fileName}`,
-      );
-      if (batchResult.applied !== priceRows.length) {
-        throw new Error("لم تؤكد قاعدة البيانات اعتماد كل قيم الأسعار في الملف.");
+      // Only changed prices go through the atomic writer. Already-equal prices
+      // are verified, but do not create duplicate financial/audit history.
+      let batchId: string | null = null;
+      let applied = 0;
+      let replayed = false;
+      if (changedPriceRows.length > 0) {
+        batchId = await createProductPriceImportBatchId(
+          parsed.hash,
+          1,
+          0,
+          changedPriceRows,
+        );
+        const batchResult = await applyImportedProductPriceBatch(
+          supabase,
+          batchId,
+          changedPriceRows,
+          `استيراد أسعار بيع فقط من ${parsed.fileName}`,
+        );
+        if (batchResult.applied !== changedPriceRows.length) {
+          throw new Error("لم تؤكد قاعدة البيانات اعتماد كل تغييرات الأسعار في الملف.");
+        }
+        applied = batchResult.applied;
+        replayed = batchResult.replayed;
       }
+      // Verify every planned price, including rows already present before this
+      // import. This also detects concurrent edits after the preflight read.
       await verifyProductPricesPersisted(supabase, priceRows);
 
       const durationMs = Date.now() - jobStartedAt;
@@ -758,15 +820,17 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           status: "completed",
           finished_at: new Date().toISOString(),
           duration_ms: durationMs,
-          rows_updated: distinctProducts.size,
+          rows_updated: changedProducts.size,
           rows_inserted: 0,
           rows_failed: 0,
           error_summary: null,
           meta: {
             ...jobMeta,
-            pricing_rows_verified: batchResult.applied,
+            pricing_rows_verified: priceRows.length,
+            pricing_rows_written: applied,
+            pricing_rows_unchanged: unchangedPriceRows.length,
             pricing_batch_id: batchId,
-            pricing_batch_replayed: batchResult.replayed,
+            pricing_batch_replayed: replayed,
           } as any,
         })
         .eq("id", priceJob.id);
@@ -776,13 +840,15 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
       await logAudit("import.prices_only.apply", "import_jobs", priceJob.id, {
         file: parsed.fileName,
-        products_updated: distinctProducts.size,
-        price_rows_verified: batchResult.applied,
+        products_updated: changedProducts.size,
+        price_rows_verified: priceRows.length,
+        price_rows_written: applied,
+        price_rows_unchanged: unchangedPriceRows.length,
         zero_price_cells_skipped: zeroPriceCells.length,
         zero_price_only_rows: zeroPriceOnlyRows,
         alternative_unit_rows_skipped: unitVariantRowsSkipped,
         batch_id: batchId,
-        batch_replayed: batchResult.replayed,
+        batch_replayed: replayed,
         no_catalog_or_stock_writes: true,
       }).catch(() => undefined);
 
@@ -790,7 +856,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         gate,
         jobId: priceJob.id,
         inserted: 0,
-        updated: distinctProducts.size,
+        updated: changedProducts.size,
         failed: 0,
         read: parsed.rows.length,
         durationMs,
@@ -800,12 +866,13 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stagedProducts: 0,
         stockKnownProducts: 0,
         publishedProducts: 0,
-        pricingRowsWritten: batchResult.applied,
+        pricingRowsWritten: applied,
         pricingRowsPlanned: priceRows.length,
+        pricingRowsUnchanged: unchangedPriceRows.length,
         pricingRowsSkipped: zeroPriceCells.length,
         pricingUnitRowsSkipped: unitVariantRowsSkipped,
-        pricingBatchIds: [batchId],
-        pricingBatchesReplayed: batchResult.replayed ? 1 : 0,
+        pricingBatchIds: batchId ? [batchId] : [],
+        pricingBatchesReplayed: replayed ? 1 : 0,
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -815,7 +882,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           status: "failed",
           finished_at: new Date().toISOString(),
           duration_ms: Date.now() - jobStartedAt,
-          rows_failed: priceRows.length,
+          rows_failed: changedPriceRows.length,
           error_summary: message.slice(0, 1800),
           meta: { ...jobMeta, error: message.slice(0, 1800) } as any,
         })
