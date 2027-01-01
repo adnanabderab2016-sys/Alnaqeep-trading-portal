@@ -34,7 +34,12 @@ import {
 import { checkRateLimit, inspectFile, type SecurityIssue } from "./security";
 import { sha256File } from "./resumable-upload";
 import { evaluateImportGate, type DuplicateAction, type ImportGateResult } from "./import-gate.functions";
-import { stageUnsafeNewProducts, validateExistingStockImport } from "./product-import-safety";
+import {
+  findConflictingProductUnits,
+  formatProductUnitConflictMessage,
+  stageUnsafeNewProducts,
+  validateExistingStockImport,
+} from "./product-import-safety";
 import {
   categoryIdentityKey,
   validateProductCategoryPlan,
@@ -240,7 +245,7 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
     effectiveTemplate.duplicatePolicy ??
     duplicatePolicyFor(config, effectiveTemplate.targetTable);
 
-  return runSandbox({
+  const sandbox = runSandbox({
     template: effectiveTemplate,
     headers: parsed.headers,
     rawRows: parsed.rows,
@@ -251,6 +256,22 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
     mapping: opts.mapping,
     learned: opts.learned,
   });
+
+  // Inspect the original workbook rows before the sandbox's SKU duplicate
+  // policy collapses records with different package units into one product.
+  if (effectiveTemplate.targetTable === "products" && sandbox.headerMap.unit) {
+    const sourceRows = parsed.rows.map((row) =>
+      applyTemplate(effectiveTemplate, row, sandbox.headerMap),
+    );
+    const conflicts = findConflictingProductUnits(sourceRows);
+    if (conflicts.length) {
+      sandbox.blockers.push(formatProductUnitConflictMessage(conflicts));
+      sandbox.canApply = false;
+      sandbox.canApplyWithHumanApproval = false;
+    }
+  }
+
+  return sandbox;
 }
 
 export interface ApplyOptions {
@@ -310,6 +331,22 @@ export interface ApplyResult {
  */
 export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const { sandbox, parsed, config, file, userId, source = "data_center", notes, dryRun, signal, control, retryOffsets, onProgress } = opts;
+
+  // Recheck the raw rows at the commit boundary; a caller cannot bypass the
+  // preview blocker and silently persist only one of multiple SKU units.
+  if (!dryRun && sandbox.template.targetTable === "products" && sandbox.headerMap.unit) {
+    const sourceRows = parsed.rows.map((row) =>
+      applyTemplate(sandbox.template, row, sandbox.headerMap),
+    );
+    const conflicts = findConflictingProductUnits(sourceRows);
+    if (conflicts.length) {
+      throw new ImportPlatformError(
+        "product_units_required",
+        formatProductUnitConflictMessage(conflicts),
+      );
+    }
+  }
+
   if (!dryRun && !canProceedWithImport(sandbox, !!opts.humanApproved)) {
     throw new ImportPlatformError("blocked", sandbox.blockers[0] ?? "لا يمكن تطبيق هذا الاستيراد.");
   }

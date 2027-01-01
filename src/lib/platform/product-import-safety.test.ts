@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { stageUnsafeNewProducts, validateExistingStockImport } from "./product-import-safety";
+import {
+  findConflictingProductUnits,
+  stageUnsafeNewProducts,
+  validateExistingStockImport,
+} from "./product-import-safety";
 
 const completeBasePriceRow = {
   sku: "NEW-1",
@@ -184,5 +188,48 @@ describe("existing-product stock import guard", () => {
       new Set(["KNOWN-1", "KNOWN-2", "KNOWN-3", "KNOWN-4"]),
     );
     expect(result).toEqual({ invalidRows: 5, unknownSkus: [] });
+  });
+});
+
+
+describe("multi-unit product import guard", () => {
+  it("detects one SKU mapped to separate sale units and preserves source row numbers", () => {
+    expect(
+      findConflictingProductUnits([
+        { sku: "10103002", unit: "قطمه", stock: 83, price_wholesale_wholesale: 1275 },
+        { sku: "10103002", unit: "أنصاف", stock: 20.75, price_wholesale_wholesale: 5100 },
+      ]),
+    ).toEqual([
+      {
+        sku: "10103002",
+        units: ["قطمه", "أنصاف"],
+        rows: [2, 3],
+      },
+    ]);
+  });
+
+  it("does not block duplicate rows when the normalized unit is the same", () => {
+    expect(
+      findConflictingProductUnits([
+        { sku: "10103002", unit: " كيس " },
+        { sku: "10103002", unit: "كيس" },
+        { sku: "10103003", unit: "حبة" },
+      ]),
+    ).toEqual([]);
+  });
+
+  it("treats a missing unit and a named unit for the same SKU as ambiguous", () => {
+    expect(
+      findConflictingProductUnits([
+        { sku: "SKU-1", unit: null },
+        { sku: "SKU-1", unit: "كرتون" },
+      ]),
+    ).toEqual([
+      {
+        sku: "SKU-1",
+        units: ["بدون وحدة", "كرتون"],
+        rows: [2, 3],
+      },
+    ]);
   });
 });

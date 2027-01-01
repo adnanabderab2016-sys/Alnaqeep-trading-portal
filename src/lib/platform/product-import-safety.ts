@@ -1,3 +1,5 @@
+import { normalizeMatchKey } from "./match-key";
+
 /**
  * Product import safety policy.
  *
@@ -8,6 +10,67 @@
 export const REQUIRED_BASE_PRICE_FIELD = "price_wholesale_wholesale" as const;
 
 export type ProductImportRow = Record<string, unknown>;
+
+export interface ProductUnitConflict {
+  sku: string;
+  units: string[];
+  rows: number[];
+}
+
+/** Detect repeated product codes that represent different sale/stock units. */
+export function findConflictingProductUnits(
+  rows: readonly ProductImportRow[],
+): ProductUnitConflict[] {
+  const grouped = new Map<
+    string,
+    { sku: string; units: Map<string, string>; rows: number[] }
+  >();
+
+  rows.forEach((row, index) => {
+    const sku = String(row.sku ?? "").trim();
+    const skuKey = normalizeMatchKey(sku);
+    if (!sku || !skuKey) return;
+
+    const rawUnit = row.unit;
+    const unit =
+      rawUnit === null || rawUnit === undefined || String(rawUnit).trim() === ""
+        ? "بدون وحدة"
+        : String(rawUnit).trim();
+    const unitKey = normalizeMatchKey(unit) || "__MISSING_UNIT__";
+    const entry = grouped.get(skuKey) ?? {
+      sku,
+      units: new Map<string, string>(),
+      rows: [],
+    };
+    entry.units.set(unitKey, unit);
+    entry.rows.push(index + 2);
+    grouped.set(skuKey, entry);
+  });
+
+  return [...grouped.values()]
+    .filter((entry) => entry.units.size > 1)
+    .map((entry) => ({
+      sku: entry.sku,
+      units: [...entry.units.values()],
+      rows: entry.rows,
+    }))
+    .sort((a, b) => a.sku.localeCompare(b.sku));
+}
+
+/** Arabic, actionable reason displayed by both preview and commit boundaries. */
+export function formatProductUnitConflictMessage(
+  conflicts: readonly ProductUnitConflict[],
+): string {
+  const examples = conflicts
+    .slice(0, 6)
+    .map((conflict) => {
+      const rows = conflict.rows.join("، ");
+      return `${conflict.sku} (${conflict.units.join(" / ")}) — صفوف ${rows}`;
+    })
+    .join("؛ ");
+  const remaining = conflicts.length > 6 ? `؛ وهناك ${conflicts.length - 6} أرقام أخرى` : "";
+  return `أُوقف الاستيراد قبل الكتابة: ${conflicts.length} رقم صنف مكرر بوحدات مختلفة. قاعدة البيانات الحالية لا تحفظ وحدة أو سعراً أو رصيداً مستقلاً لكل وحدة. أمثلة: ${examples}${remaining}. لا يمكن تجاوز هذا التحذير بالموافقة البشرية، ولا يجوز استنتاج معامل التحويل من السعر؛ يلزم تفعيل وحدات الصنف ومعامل تحويل معتمد لكل وحدة.`;
+}
 
 export interface ExistingStockImportCheck {
   invalidRows: number;
