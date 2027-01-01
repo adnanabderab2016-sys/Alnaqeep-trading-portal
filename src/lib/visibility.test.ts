@@ -56,9 +56,9 @@ describe("customer product visibility", () => {
     expect(
       filterVisible(
         [
-          { id: "known-below-minimum", stock: 5, stock_known: true },
-          { id: "known-at-minimum", stock: 10, stock_known: true },
-          { id: "unknown-positive", stock: 50, stock_known: false },
+          { id: "known-below-minimum", stock: 5, stock_known: true, is_customer_visible: true },
+          { id: "known-at-minimum", stock: 10, stock_known: true, is_customer_visible: true },
+          { id: "unknown-positive", stock: 50, stock_known: false, is_customer_visible: true },
         ],
         minimumStock,
       ).map((product) => product.id),
