@@ -530,7 +530,7 @@ function ImportTab() {
             {zeroPriceCells.length > 0 && (
               <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
                 <b>تنبيه الأسعار الصفرية:</b> وُجدت {formatInt(zeroPriceCells.length)} قيمة صفرية.
-                سيُستبعد كل صفر من الحفظ ولن يستبدل أي سعر موجود. الصنف الذي لا يملك سعراً موجباً سيبقى بلا سعر ولن يُنشر.
+                سيُستبعد كل صفر من الحفظ ولن يغيّر سعر الصنف القائم. الصنف الجديد الذي لا يملك سعراً أساسياً موجباً سيبقى مسودة مخفية.
                 <p className="mt-1 text-xs">
                   أمثلة: {zeroPriceCells.slice(0, 8).map((cell) => `${cell.sku} (صف ${cell.row})`).join("، ")}
                 </p>
