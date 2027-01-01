@@ -18,7 +18,6 @@ import {
 import { rememberMappings } from "@/lib/platform/mapping-memory";
 import {
   findZeroPriceImportCells,
-  hasExplicitSalePrice,
 } from "@/lib/platform/product-prices";
 import {
   Database,
