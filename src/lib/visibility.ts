@@ -47,15 +47,15 @@ export function filterVisible<
 >(items: T[] | null | undefined, v: VisibilitySettings): T[] {
   const list = items ?? [];
   return list.filter((product) => {
-    // Unknown stock is not zero and must not be hidden by a numeric threshold.
-    if (
-      v.use_min_stock &&
-      product.stock_known === true &&
-      Number(product.stock ?? 0) < v.min_stock
-    ) {
+    // The customer catalog is strictly in-stock only. A positive but unverified
+    // number is not orderable, and fractional balances below one full sales unit
+    // cannot be selected because order quantities are integer units.
+    const stock = Number(product.stock ?? 0);
+    if (product.stock_known !== true || !Number.isFinite(stock) || Math.floor(stock + 0.000001) < 1) {
       return false;
     }
-    if (v.use_whitelist && !product.is_customer_visible) return false;
+    if (v.use_min_stock && stock < v.min_stock) return false;
+    if (v.use_whitelist && product.is_customer_visible !== true) return false;
     return true;
   });
 }
