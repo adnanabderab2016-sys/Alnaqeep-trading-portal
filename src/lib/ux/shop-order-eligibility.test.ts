@@ -24,6 +24,7 @@ describe("customer shop order eligibility", () => {
     expect(getMaxOrderableQuantity(20.75)).toBe(20);
     expect(getMaxOrderableQuantity(1.4)).toBe(1);
     expect(getMaxOrderableQuantity(0.025)).toBe(0);
+    expect(getMaxOrderableQuantity(0.999999)).toBe(0);
   });
 
   it("blocks a confirmed zero balance", () => {
