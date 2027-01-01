@@ -1456,3 +1456,15 @@ No Production deployment, PR merge, production database write, invented price/st
   5. Complete tenant A/B RLS and browser acceptance on a fresh exact-SHA build after Safe Browsing is cleared/verified.
   6. Only when the above gates are closed: refresh PR #2 checks, integrate to main under P3 release control, perform one final Vercel deploy, assign `alnaqeep-trading-portal.vercel.app`, and verify the deployed SHA/HTTP/runtime before telling the user to use it.
 - No merge to main, Production deployment, Vercel quota use, or live Supabase writes were performed.
+
+## PR #2 lint regression remediation — 2027-01-01
+
+- After merging PR #10, PR #2 head `54a8df7e76c6bb88806107ae0de9150736073069` passed TypeScript and unit/integration tests. Its general CI run `53090317871` failed only at the changed-file lint regression gate, reporting seven new findings across three files; PostgreSQL run `53090317861` had no failures before it was superseded by the fixes.
+- Corrective changes on `security/supabase-definer-execution`:
+  1. `src/lib/__tests__/import-upsert.idempotent.test.ts`: shared in-memory tenant tables now use `FakeRow = Record<string, unknown>` instead of introducing two more explicit `any` uses.
+  2. `src/lib/create-owner-admin.functions.ts`: documented narrowly scoped `no-restricted-syntax` suppressions for the two single-row, idempotent owner profile/role writes. This is the exact exception documented in the ESLint guard; product/catalog bulk writes remain required to use the unified import engine.
+  3. `src/integrations/supabase/types.ts`: added the generated-style `admin_confirm_order(uuid,jsonb)` typed contract from migration `20261228080000_atomic_admin_order_confirmation.sql`, including nullable `order_code`.
+  4. `src/routes/admin.order.$id.tsx`: uses the typed RPC, explicit approval-line shape, and `unknown` for caught errors instead of the three newly introduced `any` casts.
+- Latest code head before this checkpoint append: `ce7dc1dee7b6f8a12a14fcb0fbd137f94a10c9a7`. Exact-head PR CI `53091201609` and PostgreSQL 17 `53091201613` had started and were not yet terminal at checkpoint time. Do not report them as passing.
+- These changes are code/type/lint corrections only. No production Supabase writes/migrations, live order confirmation, owner bootstrap execution, Vercel build/deployment, or change to `main` was performed.
+- Next: rerun general CI and PostgreSQL 17 on the exact final head; only merge PR #2 when both are terminal-success. Launch gates for real data restore, tenant A/B proof, Recovery Drill, browser/Safe Browsing acceptance, leaked-password protection and individual SECURITY DEFINER review remain separate from source integration.
