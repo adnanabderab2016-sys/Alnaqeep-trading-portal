@@ -62,6 +62,7 @@ import {
   detectTemplate,
   buildAutoTemplate,
   buildImportPreview,
+  preferPriceOnlyTemplateForMultiUnitFile,
   type ImportPreview,
   type MappingPlan,
   templatesRepo,
@@ -245,18 +246,32 @@ function ImportTab() {
       setPlan(null);
       setMapping({});
       setCategoryPlan(null);
-      const t =
+      const detectedTemplate =
         detectTemplate(templates, p.headers)?.template ??
         buildAutoTemplate(templates, p.headers) ??
         undefined;
+      const initialTarget = detectedTemplate?.targetTable ?? "products";
+      const initialLearned = await learnedFor(initialTarget);
+      const preferredPriceTemplate = preferPriceOnlyTemplateForMultiUnitFile(
+        p,
+        templates,
+        initialLearned,
+      );
+      const t = preferredPriceTemplate ?? detectedTemplate;
       if (t) {
         setPhase("map");
-        const lm = await learnedFor(t.targetTable);
+        const lm =
+          t.targetTable === initialTarget ? initialLearned : await learnedFor(t.targetTable);
         setLearned(lm);
         const mp = buildMappingPlan(t, p.headers, lm);
         setPlan(mp);
         setMapping(mp.map);
         setTemplateKey(t.key);
+        if (preferredPriceTemplate) {
+          toast.info(
+            "اكتُشفت وحدات متعددة للصنف نفسه؛ تم اختيار استيراد الأسعار فقط وسيُعتمد صف الوحدة المطابق للكتالوج.",
+          );
+        }
       }
       p.notes.forEach((n) => toast.warning(n));
       toast.success(
@@ -368,14 +383,17 @@ function ImportTab() {
       const skippedPriceNotice = res.pricingRowsSkipped
         ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
         : "";
+      const skippedUnitNotice = res.pricingUnitRowsSkipped
+        ? ` — استُبعد ${formatInt(res.pricingUnitRowsSkipped)} صف لوحدة بديلة غير معتمدة`
+        : "";
       const publishedNotice =
         !dryRun && res.publishedProducts
           ? ` — نُشر ${formatInt(res.publishedProducts)} صنف بعد التحقق من الأسعار والمخزون المحفوظين`
           : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${publishedNotice}${stagedNotice}`,
+          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${skippedUnitNotice}${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${skippedUnitNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
