@@ -490,7 +490,7 @@ function ImportTab() {
   const pricePreviewBlocked =
     !!sandbox &&
     isPriceOnlyTemplate(sandbox.template) &&
-    (sandbox.rejected.length > 0 || !sandbox.rows.some(hasExplicitSalePrice));
+    (sandbox.rejected.length > 0);
 
   return (
     <div className="grid lg:grid-cols-3 gap-4">
@@ -729,9 +729,9 @@ function ImportTab() {
                 {priceDryRunSummary ? (
                   <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-2">
                     <Stat label="أسعار مطابقة" value={formatInt(priceDryRunSummary.prices)} tone="ok" />
-                    <Stat label="محفوظة مسبقاً" value={formatInt(priceDryRunSummary.unchangedPrices)} tone="mute" />
+                    <Stat label="محفوظة مسبقاً" value={formatInt(priceDryRunSummary.unchangedPrices)} tone="ok" />
                     <Stat label="وحدات بديلة مستبعدة" value={formatInt(priceDryRunSummary.alternateUnitRows)} tone="warn" />
-                    <Stat label="أسعار صفرية مستبعدة" value={formatInt(priceDryRunSummary.zeroPrices)} tone="mute" />
+                    <Stat label="أسعار صفرية مستبعدة" value={formatInt(priceDryRunSummary.zeroPrices)} tone="warn" />
                   </div>
                 ) : (
                   <p className="mt-2 text-xs">
