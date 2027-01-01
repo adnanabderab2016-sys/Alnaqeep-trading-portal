@@ -217,8 +217,8 @@ function AdminOrderDetail() {
     if (!window.confirm("تأكيد هذا الطلب واعتماده نهائياً بالكميات والأسعار الظاهرة؟")) return;
 
     try {
-      const approvedItems = items.map(
-        (it: { id: string; approved: number; price: number }, idx: number) => {
+      type ApprovalLine = { id: string; approved: number; price: number };
+      const approvedItems = items.map((it: ApprovalLine, idx: number) => {
         const qtyInput = document.querySelector<HTMLInputElement>(`[data-approved-qty="${idx}"]`);
         const priceInput = document.querySelector<HTMLInputElement>(`[data-item-price="${idx}"]`);
         const quantity = qtyInput ? Number(qtyInput.value) : Number(it.approved);
