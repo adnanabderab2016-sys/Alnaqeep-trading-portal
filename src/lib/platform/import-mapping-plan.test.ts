@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { normalizeKey } from "@/lib/platform/fields";
 import { BUILTIN_TEMPLATES } from "@/lib/platform/templates";
-import { buildMappingPlan } from "@/lib/platform/import.service";
+import {
+  buildMappingPlan,
+  preferPriceOnlyTemplateForMultiUnitFile,
+} from "@/lib/platform/import.service";
 
 describe("product import mapping plan — canonical base price", () => {
   it("maps base_price and price_wholesale_of_wholesale as the base tier and keeps explicit tier columns separate", () => {
@@ -61,5 +64,43 @@ describe("product import mapping plan — canonical base price", () => {
     ]);
     expect(plan.fields[0]?.label).toContain("السعر الأساسي");
     expect(plan.fields[0]?.label).toContain("المستورد");
+  });
+});
+
+describe("automatic multi-unit price-only selection", () => {
+  const parsedFile = (rows: Record<string, unknown>[]) => ({
+    fileName: "multi-unit-prices.xlsx",
+    size: 4096,
+    sheet: "ورقة1",
+    sheets: ["ورقة1"],
+    headers: ["رقم الصنف", "الوحدة", "السعر"],
+    rows,
+    kind: "xlsx" as const,
+    notes: [],
+    hash: "test-hash",
+  });
+
+  it("selects price-only import when the same SKU appears in multiple units", () => {
+    const selected = preferPriceOnlyTemplateForMultiUnitFile(
+      parsedFile([
+        { "رقم الصنف": "10103002", الوحدة: "قطمه", السعر: 1275 },
+        { "رقم الصنف": "10103002", الوحدة: "أنصاف", السعر: 5100 },
+      ]),
+      BUILTIN_TEMPLATES,
+    );
+
+    expect(selected?.key).toBe("products.prices");
+  });
+
+  it("leaves single-unit catalog imports on the normal catalog template", () => {
+    const selected = preferPriceOnlyTemplateForMultiUnitFile(
+      parsedFile([
+        { "رقم الصنف": "10103002", الوحدة: "أنصاف", السعر: 5100 },
+        { "رقم الصنف": "10103003", الوحدة: "أنصاف", السعر: 5200 },
+      ]),
+      BUILTIN_TEMPLATES,
+    );
+
+    expect(selected).toBeNull();
   });
 });
