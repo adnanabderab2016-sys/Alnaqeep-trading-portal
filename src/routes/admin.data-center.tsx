@@ -533,6 +533,7 @@ function ImportTab() {
               setPreview(null);
               setCategoryPlan(null);
               setHumanApproved(false);
+              setPriceDryRunSummary(null);
               if (!parsed) return;
 
               const nextTemplate = nextKey
@@ -572,6 +573,7 @@ function ImportTab() {
               setPreview(null);
               setCategoryPlan(null);
               setHumanApproved(false);
+              setPriceDryRunSummary(null);
             }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
