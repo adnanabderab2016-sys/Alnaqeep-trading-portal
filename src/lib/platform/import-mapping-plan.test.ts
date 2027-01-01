@@ -4,6 +4,7 @@ import { BUILTIN_TEMPLATES } from "@/lib/platform/templates";
 import {
   buildMappingPlan,
   preferPriceOnlyTemplateForMultiUnitFile,
+  preferStockBalanceTemplateForMultiUnitFile,
 } from "@/lib/platform/import.service";
 
 describe("product import mapping plan — canonical base price", () => {
@@ -97,6 +98,45 @@ describe("automatic multi-unit price-only selection", () => {
       parsedFile([
         { "رقم الصنف": "10103002", الوحدة: "أنصاف", السعر: 5100 },
         { "رقم الصنف": "10103003", الوحدة: "أنصاف", السعر: 5200 },
+      ]),
+      BUILTIN_TEMPLATES,
+    );
+
+    expect(selected).toBeNull();
+  });
+});
+
+
+describe("automatic multi-unit stock-balance selection", () => {
+  const parsedStockFile = (rows: Record<string, unknown>[]) => ({
+    fileName: "multi-unit-stock.xlsx",
+    size: 8192,
+    sheet: "ورقة1",
+    sheets: ["ورقة1"],
+    headers: ["رقم الصنف", "اسم الصنف", "الوحدة", "الرصيد", "السعر"],
+    rows,
+    kind: "sheet" as const,
+    notes: [],
+    hash: "stock-test-hash",
+  });
+
+  it("selects the existing-product stock workflow for a SKU repeated in different units", () => {
+    const selected = preferStockBalanceTemplateForMultiUnitFile(
+      parsedStockFile([
+        { "رقم الصنف": "10103002", "اسم الصنف": "صنف 1", "الوحدة": "قطمه", "الرصيد": 83, "السعر": 1275 },
+        { "رقم الصنف": "10103002", "اسم الصنف": "صنف 1", "الوحدة": "أنصاف", "الرصيد": 20.75, "السعر": 5100 },
+      ]),
+      BUILTIN_TEMPLATES,
+    );
+
+    expect(selected?.key).toBe("onyx.stock");
+  });
+
+  it("does not override the standard workflow for SKUs with one unit each", () => {
+    const selected = preferStockBalanceTemplateForMultiUnitFile(
+      parsedStockFile([
+        { "رقم الصنف": "10103002", "اسم الصنف": "صنف 1", "الوحدة": "أنصاف", "الرصيد": 20, "السعر": 5100 },
+        { "رقم الصنف": "10103003", "اسم الصنف": "صنف 2", "الوحدة": "أنصاف", "الرصيد": 5, "السعر": 5200 },
       ]),
       BUILTIN_TEMPLATES,
     );
