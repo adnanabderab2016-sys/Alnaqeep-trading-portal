@@ -1399,3 +1399,60 @@ No Production deployment, PR merge, production database write, invented price/st
 - Corrected test commit: `f2680ac0cc01e01ee35b01e000e092ca72290d13`. The PostgreSQL workflow path filter now includes the import coercion regression test. PR #10 checks `53090063541` (PostgreSQL 17) and `53090063511` (general CI) were started on this corrected test head.
 - No live database writes, production migrations, Excel imports, Vercel builds/deployments, or `main` changes were performed.
 - Final exact-head tests must be rerun after the checkpoint/CI-trigger update below; merge PR #10 only after both PostgreSQL 17 and general CI are terminal-success.
+
+
+## 2027-01-01 — authoritative execution checkpoint (latest verified state)
+
+### Source, branch and integration
+- Repository: `adnanabderab2016-sys/Alnaqeep-trading-portal` only.
+- Integration branch / PR #2 head before this documentation update: `54a8df7e76c6bb88806107ae0de9150736073069`.
+- `main`: `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`; unchanged.
+- PR #2 remains OPEN, targets `main`, and was reported mergeable but `mergeable_state=unstable`. Do not merge to main until release gates below close.
+- PR #10 and PR #11 are already merged into the integration path. Do not repeat their changes.
+- AGENTS.md was read. Keep all Git changes fast-forward; no force-push, rebase, amend, or squash of published history.
+
+### Exact-head CI evidence
+- Pull Request CI run [53090312106](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53090312106) completed SUCCESS on exact head `54a8df7e76c6bb88806107ae0de9150736073069`.
+- Verified steps: project configuration/independence, recovery/admin runtime contracts, TypeScript, unit/integration (54/54 test files), lint regression gate against exact base, focused lint, and Vite/Nitro build — PASS.
+- The full-repository ESLint inventory is not a passing gate: **786 errors + 29 warnings**, including 760 `@typescript-eslint/no-explicit-any` findings. The workflow passed only because it inventories the existing debt and verifies no new lint findings on changed files. Do not call repository-wide lint green.
+- PostgreSQL 17 run [53090312081](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/actions/runs/53090312081) completed SUCCESS on the same exact head. It applied migrations only to disposable PostgreSQL 17 and passed fractional-stock precision/baseline, Onyx missing-quantity rejection and rollback, import cancellation race/zero-write/audit/tenant checks, order tier-price fallback, tenant device/profile/health RPC checks, atomic pricing batches, idempotency, and outbox rollback.
+- CI and PostgreSQL run IDs are terminal-success; they do not prove browser acceptance, live schema activation, or release readiness.
+
+### Live Supabase — read-only verification
+- Project `imrxuwvmgnzbavpdwaty`, PostgreSQL 17.12, ACTIVE_HEALTHY.
+- Current observed counts: products **537**; product_prices **320**; price_change_log **308**; categories **0**; orders **0**; stock_known products **0**.
+- `public.apply_pricing_batch(uuid,jsonb,text,text)` exists. `pricing_apply_batches` has RLS enabled and no direct table privileges for anon/authenticated; the RPC is not executable by anon. Authenticated RPC execution is exposed and must retain its internal per-user/per-organization authorization checks.
+- `products.stock`, `products.stock_baseline`, and `order_items.quantity` are still integer. Table `product_units` does not exist. Fractional inventory migrations `20270101040000` and `20270101041000` are NOT applied to the live project.
+- No production migration, DML, import, price update, stock update, or order creation was performed during this verification.
+
+### Saved workbook — byte-verified
+- File: `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`.
+- SHA-256 recomputed from the materialized workbook: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8` (matches saved checkpoint).
+- Workbook: 436 data rows; 366 unique SKUs; 70 SKUs appear with multiple units; 62 of those have different prices between units; 28 fractional stock rows; 66 zero-price rows representing 58 unique SKUs.
+- Existing 308 historical price changes must not be replayed blindly. Reconcile by SKU/tier/batch and import only genuinely missing, valid prices after controlled preview.
+- Do not infer unit conversion factors from the prices. The file does not provide an approved conversion table. The current import guard correctly blocks SKUs that occur in multiple units rather than collapsing them.
+- Zero/non-positive sale prices must remain excluded from customer publication; unknown stock is not zero.
+
+### Vercel and free domain
+- Linked Vercel project: `alnaqeep-trading-portal`, team Hobby, project `prj_BTqMExcicbcBETuslGJP1p0273L8`; project `live=false`.
+- Free domain `alnaqeep-trading-portal.vercel.app` is verified and attached to this project, but its current alias points to old deployment SHA `7d38ebcfa539dab3bca4c2c4bce0cc780c79de65`, not current source.
+- Latest READY deployment found is Preview at SHA `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`; it is behind integration head `54a8df7e...`. No deployment exists for the exact integration head.
+- Preserve the Vercel daily/free quota until one final validated release. Never use `alamri.app`, which is not the user's domain. Do not assign the free alias to an unverified or incomplete build.
+
+### Security and recovery blockers
+- Supabase Security Advisor currently reports 46 authenticated-executable SECURITY DEFINER findings and Leaked Password Protection disabled. Read-only privilege checks found anon execution denied for the inspected SECURITY DEFINER functions; the 46 authenticated findings still require function-by-function review. Do not blanket-revoke permissions or call this safe merely because anon is denied.
+- `pricing_apply_batches` RLS/no-policy finding is fail-closed only if the intended direct-table-deny grants stay in place; current direct anon/authenticated SELECT/INSERT are false.
+- Leaked Password Protection still requires enabling in Supabase Auth security settings and then verifying the advisor clears.
+- The Recovery Drill has not run. The workflow requires `RECOVERY_SOURCE_DATABASE_URL`, a different disposable `RECOVERY_RESTORE_DATABASE_URL`, and an out-of-repository `RECOVERY_ARTIFACT_ENCRYPTION_KEY` (32+ characters). Do not execute it until the restore target is confirmed disposable; never store or print secrets.
+- No authenticated browser acceptance has been captured. Chrome/Safe Browsing remediation status is not independently proven; do not hide browser warnings or use the owner password on an unverified Preview.
+
+### Release decision and next work
+- Status: implementation CI and disposable PG17 PASS; live schema activation, data integrity, recovery, browser acceptance, security settings, and Vercel final deployment remain BLOCKED / NOT DONE.
+- Next safe sequence:
+  1. Complete unit-aware data model and order/inventory contract tests. The existing workbook has 70 multi-unit SKUs and no approved conversion factors; request/obtain authoritative unit definitions before importing those rows.
+  2. Configure and execute encrypted backup + restore drill to a separate disposable database; preserve evidence.
+  3. Review SECURITY DEFINER functions individually, inspect grants/search_path/authZ, and correct only proven issues with regression tests; enable Leaked Password Protection.
+  4. Prepare/reconcile a production migration plan for fractional stock only after recovery proof; then perform a separate controlled migration approval and post-migration read-back.
+  5. Complete tenant A/B RLS and browser acceptance on a fresh exact-SHA build after Safe Browsing is cleared/verified.
+  6. Only when the above gates are closed: refresh PR #2 checks, integrate to main under P3 release control, perform one final Vercel deploy, assign `alnaqeep-trading-portal.vercel.app`, and verify the deployed SHA/HTTP/runtime before telling the user to use it.
+- No merge to main, Production deployment, Vercel quota use, or live Supabase writes were performed.
