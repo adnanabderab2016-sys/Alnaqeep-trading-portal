@@ -65,13 +65,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const update = (id: string, qty: number) => {
     if (qty <= 0) return remove(id);
     setItems((prev) =>
-      prev.map((p) => {
-        if (p.productId !== id) return p;
+      prev.flatMap((p) => {
+        if (p.productId !== id) return [p];
         const safeQty =
           typeof p.maxQuantity === "number"
             ? Math.min(Math.floor(qty), Math.floor(p.maxQuantity))
             : Math.floor(qty);
-        return { ...p, quantity: Math.max(1, safeQty) };
+        return safeQty > 0 ? [{ ...p, quantity: safeQty }] : [];
       }),
     );
   };
