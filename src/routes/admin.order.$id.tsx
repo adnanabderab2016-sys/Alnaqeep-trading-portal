@@ -217,7 +217,8 @@ function AdminOrderDetail() {
     if (!window.confirm("تأكيد هذا الطلب واعتماده نهائياً بالكميات والأسعار الظاهرة؟")) return;
 
     try {
-      const approvedItems = items.map((it: any, idx: number) => {
+      const approvedItems = items.map(
+        (it: { id: string; approved: number; price: number }, idx: number) => {
         const qtyInput = document.querySelector<HTMLInputElement>(`[data-approved-qty="${idx}"]`);
         const priceInput = document.querySelector<HTMLInputElement>(`[data-item-price="${idx}"]`);
         const quantity = qtyInput ? Number(qtyInput.value) : Number(it.approved);
@@ -236,11 +237,11 @@ function AdminOrderDetail() {
       });
 
       const { data, error } = await supabase.rpc(
-        "admin_confirm_order" as any,
+        "admin_confirm_order",
         {
           _order_id: o.id,
           _approved_items: approvedItems,
-        } as any,
+        },
       );
       if (error) {
         const message = error.message || "";
@@ -261,14 +262,14 @@ function AdminOrderDetail() {
         throw error;
       }
 
-      const confirmed = Array.isArray(data) ? data[0] : data;
+      const confirmed = data[0];
       if (!confirmed?.order_id) throw new Error("order_confirmation_unverified");
       toast.success(`تم تأكيد الطلب ${confirmed.order_code || ""} وتحديث الفاتورة والمخزون ذرياً`);
       await qc.invalidateQueries({ queryKey: ["admin-order", id] });
       await qc.invalidateQueries({ queryKey: ["admin-orders"] });
       await qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
-    } catch (error: any) {
-      const message = String(error?.message ?? "");
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error ?? "");
       toast.error(
         message === "invalid_order_line_value"
           ? "تحقق من الكمية والسعر؛ الكمية عدد صحيح والسعر لا يتجاوز منزلتين عشريتين."
