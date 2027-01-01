@@ -44,7 +44,9 @@ import {
   assertImportJobFullyWritten,
   applyImportedProductPriceBatch,
   hasExplicitSalePrice,
+  hasOnlyZeroSalePrice,
   buildProductPriceInputs,
+  buildProductPriceImportPlan,
   createProductPriceImportBatchId,
   matchPriceImportSkusToExistingProducts,
   resolveProductPriceInputs,
@@ -296,6 +298,8 @@ export interface ApplyResult {
   /** أصناف جديدة نُشرت بعد التحقق من أسعار الفئات الثلاث المخزنة فعلياً. */
   publishedProducts?: number;
   pricingRowsWritten?: number;
+  /** خلايا السعر الصفري المستبعدة دون تغيير الأسعار المخزنة. */
+  pricingRowsSkipped?: number;
   pricingBatchIds?: string[];
   pricingBatchesReplayed?: number;
 }
@@ -362,6 +366,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   const targetTable = sandbox.template.targetTable;
   const isProducts = targetTable === "products";
   let productPriceInputs: ReturnType<typeof buildProductPriceInputs> = [];
+  let zeroPriceCells: ReturnType<typeof buildProductPriceImportPlan>["zeroPriceCells"] = [];
+  let zeroPriceOnlyRows = 0;
   let priceInputRows: Record<string, unknown>[] = sandbox.rows;
   if (isProducts) {
     try {
@@ -373,7 +379,10 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           applyTemplate(sandbox.template, row, sandbox.headerMap),
         );
       }
-      productPriceInputs = buildProductPriceInputs(priceInputRows);
+      const pricePlan = buildProductPriceImportPlan(priceInputRows);
+      productPriceInputs = pricePlan.inputs;
+      zeroPriceCells = pricePlan.zeroPriceCells;
+      zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
     } catch (error) {
       throw new ImportPlatformError(
         "invalid_product_price",
@@ -431,7 +440,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
     if (!productPriceInputs.length) {
       throw new ImportPlatformError(
         "price_only_empty",
-        "لم يتم العثور على أي سعر بيع صالح في الملف. اربط عمود السعر الأساسي أو أحد مستويات البيع قبل الاعتماد.",
+        "لم يتم العثور على سعر بيع موجب. قيم الصفر تُستبعد ولا تُحفظ كسعر؛ أضف سعراً موجباً قبل اعتماد ملف الأسعار فقط.",
       );
     }
     if (sandbox.rejected.length > 0) {
@@ -443,11 +452,13 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
 
     // Identical duplicate SKU/tier values are safely deduplicated by
     // buildProductPriceInputs; conflicting values fail before this branch.
-    const missingPriceRows = priceInputRows.filter((row) => !hasExplicitSalePrice(row));
+    const missingPriceRows = priceInputRows.filter(
+      (row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row),
+    );
     if (missingPriceRows.length) {
       throw new ImportPlatformError(
         "price_only_missing_prices",
-        `يوجد ${missingPriceRows.length} صفوف بلا سعر بيع صالح. لم يتم اعتماد أي سعر؛ أكمل عمود السعر في كل صف.`,
+        `يوجد ${missingPriceRows.length} صفوف بلا قيمة سعر. لا يمكن تخطي الخلية الفارغة؛ أكمل السعر أو أدخل صفراً صريحاً لتمييز الصنف بلا سعر.`,
       );
     }
 
@@ -517,6 +528,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stockKnownProducts: 0,
         publishedProducts: 0,
         pricingRowsWritten: 0,
+        pricingRowsSkipped: zeroPriceCells.length,
         pricingBatchIds: [],
         pricingBatchesReplayed: 0,
       };
@@ -530,6 +542,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       dqs: sandbox.dqs,
       file_hash: parsed.hash,
       explicit_price_rows: priceRows.length,
+      zero_price_cells_skipped: zeroPriceCells.length,
+      zero_price_only_rows: zeroPriceOnlyRows,
       products_matched: distinctProducts.size,
       pricing_mode: "existing_products_only",
     };
@@ -547,7 +561,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         strict: true,
         chunk_size: priceRows.length,
         rows_read: parsed.rows.length,
-        rows_skipped: sandbox.rejected.length,
+        rows_skipped: sandbox.rejected.length + zeroPriceOnlyRows,
         rows_duplicated: sandbox.duplicates,
         started_at: new Date().toISOString(),
         meta: jobMeta as any,
@@ -602,6 +616,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         file: parsed.fileName,
         products_updated: distinctProducts.size,
         price_rows_verified: batchResult.applied,
+        zero_price_cells_skipped: zeroPriceCells.length,
+        zero_price_only_rows: zeroPriceOnlyRows,
         batch_id: batchId,
         batch_replayed: batchResult.replayed,
         no_catalog_or_stock_writes: true,
@@ -622,6 +638,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stockKnownProducts: 0,
         publishedProducts: 0,
         pricingRowsWritten: batchResult.applied,
+        pricingRowsSkipped: zeroPriceCells.length,
         pricingBatchIds: [batchId],
         pricingBatchesReplayed: batchResult.replayed ? 1 : 0,
       };
@@ -1190,6 +1207,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
               published_products: publishedProductCount,
               product_price_import: {
                 rows_verified: pricingRowsWritten,
+                zero_price_cells_skipped: zeroPriceCells.length,
+                zero_price_only_rows: zeroPriceOnlyRows,
                 batch_ids: pricingBatchIds,
                 batches_replayed: pricingBatchesReplayed,
               },
@@ -1215,6 +1234,8 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
           stock_known_products: stockKnownProductCount,
           published_products: publishedProductCount,
           pricing_rows_verified: pricingRowsWritten,
+          zero_price_cells_skipped: zeroPriceCells.length,
+          zero_price_only_rows: zeroPriceOnlyRows,
           pricing_batches: pricingBatchIds.length,
           pricing_batches_replayed: pricingBatchesReplayed,
         },
@@ -1235,6 +1256,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         stockKnownProducts: stockKnownProductCount,
         publishedProducts: publishedProductCount,
         pricingRowsWritten,
+        pricingRowsSkipped: zeroPriceCells.length,
         pricingBatchIds,
         pricingBatchesReplayed,
       };
