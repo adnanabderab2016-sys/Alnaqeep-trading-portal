@@ -16,7 +16,11 @@ import {
   type ProductCategoryPlan,
 } from "@/lib/platform/product-category-inference";
 import { rememberMappings } from "@/lib/platform/mapping-memory";
-import { hasExplicitSalePrice } from "@/lib/platform/product-prices";
+import {
+  findZeroPriceImportCells,
+  hasExplicitSalePrice,
+  hasOnlyZeroSalePrice,
+} from "@/lib/platform/product-prices";
 import {
   Database, Upload, FileSpreadsheet, ShieldCheck, Layers, Gauge, Play, CheckCircle2,
   AlertTriangle, RefreshCw, Download, Copy, Archive, Ban,
@@ -273,14 +277,17 @@ function ImportTab() {
         !dryRun && res.pricingRowsWritten
           ? ` — تم اعتماد ${formatInt(res.pricingRowsWritten)} سعر بيع والتحقق منه`
           : "";
+      const skippedPriceNotice = res.pricingRowsSkipped
+        ? ` — استُبعدت ${formatInt(res.pricingRowsSkipped)} قيمة سعر صفرية دون تغيير الأسعار المخزنة`
+        : "";
       const publishedNotice =
         !dryRun && res.publishedProducts
           ? ` — نُشر ${formatInt(res.publishedProducts)} صنف بعد التحقق من الأسعار والمخزون المحفوظين`
           : "";
       toast.success(
         dryRun
-          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${stagedNotice}`
-          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${publishedNotice}${stagedNotice}`,
+          ? `تشغيل تجريبي: ${formatInt(sandbox.rows.length)} صف جاهز للكتابة${skippedPriceNotice}${stagedNotice}`
+          : `تم الاستيراد — إضافة ${formatInt(res.inserted)} وتحديث ${formatInt(res.updated)}${pricingNotice}${skippedPriceNotice}${publishedNotice}${stagedNotice}`,
       );
       setPhase("finalize");
       if (!dryRun && !(res.failedChunkOffsets ?? []).length) {
@@ -332,12 +339,19 @@ function ImportTab() {
     : undefined;
   const stockPreviewBlocked = !!sandbox && isStockBalanceTemplate(sandbox.template)
     && (!preview || !preview.comparisonAvailable || preview.inserts > 0);
+  const zeroPriceCells = useMemo(
+    () => sandbox?.template.targetTable === "products"
+      ? findZeroPriceImportCells(sandbox.rows)
+      : [],
+    [sandbox],
+  );
   const pricePreviewBlocked = !!sandbox && isPriceOnlyTemplate(sandbox.template) && (
     !preview ||
     !preview.comparisonAvailable ||
     preview.inserts > 0 ||
     sandbox.rejected.length > 0 ||
-    sandbox.rows.some((row) => !hasExplicitSalePrice(row))
+    !sandbox.rows.some(hasExplicitSalePrice) ||
+    sandbox.rows.some((row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row))
   );
 
   return (
@@ -513,6 +527,15 @@ function ImportTab() {
               </div>
             )}
 
+            {zeroPriceCells.length > 0 && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <b>تنبيه الأسعار الصفرية:</b> وُجدت {formatInt(zeroPriceCells.length)} قيمة صفرية.
+                سيُستبعد كل صفر من الحفظ ولن يستبدل أي سعر موجود. الصنف الذي لا يملك سعراً موجباً سيبقى بلا سعر ولن يُنشر.
+                <p className="mt-1 text-xs">
+                  أمثلة: {zeroPriceCells.slice(0, 8).map((cell) => `${cell.sku} (صف ${cell.row})`).join("، ")}
+                </p>
+              </div>
+            )}
             <Card title="المعاينة والاعتماد — البيانات الفعلية" icon={<FileSpreadsheet className="w-4 h-4" />}>
               {preview ? (
                 <ImportPreviewTable preview={preview} />
