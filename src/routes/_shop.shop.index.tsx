@@ -115,6 +115,7 @@ function ShopHome() {
           price: product.product_prices[0]?.price ?? 0,
           image: product.image_url,
           unit: product.unit || "قطعة",
+          maxQuantity: getMaxOrderableQuantity(product.stock),
         };
       },
     );
@@ -334,8 +335,8 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
       writePending(p.id, "");
       return;
     }
-    const value = readPending()[p.id] ?? "";
-    setQty(Number(value) > 0 ? value : "");
+    const value = Number(readPending()[p.id] ?? "");
+    setQty(value > 0 ? String(Math.min(value, maxQuantity)) : "");
   }, [p.id, canOrder]);
 
   const snapshot = () => ({
@@ -363,6 +364,7 @@ export function ProductCard({ p, compact }: { p: ProductRow; compact?: boolean }
     if (orderBlockReason) return toast.error(orderBlockReason);
     const n = Number(qty || 0);
     if (!n) return toast.error("حدّد الكمية أولاً");
+    if (n > maxQuantity) return toast.error(`الحد المتاح لهذا الصنف ${maxQuantity} ${p.unit || "وحدة"}`);
     add(snapshot(), n);
     setQty("");
     writePending(p.id, "");
