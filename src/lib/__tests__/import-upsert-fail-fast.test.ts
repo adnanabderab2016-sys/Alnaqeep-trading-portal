@@ -12,7 +12,9 @@ describe("import row-error isolation", () => {
   });
 
   it("fails fast for NOT NULL schema-contract failures instead of splitting every row", () => {
-    expect(isRowIsolationError({ code: "23502", message: 'null value in column "is_active"' })).toBe(false);
+    expect(
+      isRowIsolationError({ code: "23502", message: 'null value in column "is_active"' }),
+    ).toBe(false);
   });
 
   it("isolates row-specific foreign-key and check constraints", () => {
