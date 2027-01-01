@@ -1,11 +1,11 @@
 # ACTIVE HANDOFF — بوابة النقيب التجارية
 
-آخر تحديث: 2026-12-30  
+آخر تحديث: 2027-01-01  
 المستودع الوحيد: `adnanabderab2016-sys/Alnaqeep-trading-portal`  
 فرع التنفيذ: `security/supabase-definer-execution`  
 طلب الدمج: [PR #2](https://github.com/adnanabderab2016-sys/Alnaqeep-trading-portal/pull/2) — OPEN / NOT MERGED  
 `main`: `a24c3cc40fad3294493e8d7d8748d45c500ee3a4` — لا تغييرات عليه.  
-آخر رأس كود قبل تحديث هذه المذكرة: `c6b5ee37d3d3205a923b84b537a1175ef11b0cb3`. اقرأ رأس الفرع الحالي من GitHub قبل أي اختبار أو تعديل جديد.
+آخر رأس كود اجتاز CI وPostgreSQL 17: `54a8df7e76c6bb88806107ae0de9150736073069`. آخر commit توثيقي على الفرع: راجع رأس GitHub الحالي.
 
 ## قواعد التنفيذ
 
@@ -22,7 +22,7 @@
 - Vercel project: `alnaqeep-trading-portal`، الفريق `aghbari-technologies1`، `live=false`.
 - النطاق المجاني المرفق: `alnaqeep-trading-portal.vercel.app`. أحدث محاولات البناء على الخطة المجانية واجهت `build-rate-limit`؛ لا ترقِّ الخطة.
 - Supabase project: `imrxuwvmgnzbavpdwaty`، PostgreSQL 17.12، ACTIVE_HEALTHY. سجلات البيئة تصنفها `prod`؛ لذلك لم تُطبّق الترحيلات الجديدة ولا تُنفّذ عليها كتابات إدارية.
-- آخر أعداد قراءة مباشرة: products=1، categories=0، product_prices=0، orders=0، profiles=1. يوجد منتج قديم واحد؛ لا تحذفه ولا تعدّله. لا توجد أسعار بيع ولا بيانات فئات/طلبات كافية لتشغيل تجارة العملاء.
+- آخر قراءة مباشرة بتاريخ 2027-01-01: products=537، categories=0، product_prices=320، price_change_log=308، orders=0، stock_known products=0. لا توجد فئات أو طلبات تجارية بعد. لا تحذف أو تعدّل السجلات القائمة دون إجراء معتمد.
 
 ## حادثة استيراد ملف الأصناف
 
@@ -67,7 +67,7 @@
 - إدخال واستعادة بيانات المتجر الأصلية والتحقق من المخزون وأسعار البيع الفعلية للفئات الثلاث.
 - إثبات عزل مؤسستين A/B وصلاحيات المنع قبل/بعد.
 - Recovery Drill فعلي إلى قاعدة منفصلة قابلة للإتلاف، مع نسخة مشفرة والتحقق من الاستعادة.
-- مراجعة كل تحذيرات SECURITY DEFINER البالغ عددها 44 بحسب وظيفة كل دالة؛ لا تسحب الصلاحيات جماعياً. تفعيل Leaked Password Protection ما زال مطلوباً.
+- مراجعة تحذيرات SECURITY DEFINER البالغ عددها 46 بحسب وظيفة كل دالة؛ لا تسحب الصلاحيات جماعياً. تفعيل Leaked Password Protection ما زال مطلوباً.
 - اختبار متصفح موثق للمالك/الإدارة/العميل والسلة وإتمام الطلب بعد حل تحذير Chrome.
 - فحص Lint الكامل، ثم CI على SHA واحد، ثم إعادة بناء Preview على الخطة المجانية إن توفر حد البناء. لا Production قبل كل البوابات.
 - لم تُتحقق مصادقة SMS/OTP للهاتف، ولم يُربط Onyx الحي، ولم ينفذ نشر Production أو ربط نطاق مملوك.
@@ -276,3 +276,48 @@
 - No product-price DML/import, PR merge, `main` update, Vercel build/deployment, Production promotion, alias change, or paid service was used. P3 owns review/merge and global status updates.
 - The expected acceptance matrix path `docs/bolt-source-reconciliation/REMAINING_SCREEN_ACCEPTANCE_MATRIX_2026-10-22.csv` is not present in this repository tree at this head; no substitute matrix was invented. `AGENTS.md` and this active handoff were checked.
 - Next: complete the exact-SHA CI rerun after this checkpoint/test marker commit; then obtain documented backup/recovery approval before applying the four live migrations. After the DB function is installed, the latest app code still needs a matching Preview/browser acceptance before any real workbook import. Start with dry-run, verify the mapped base/explicit tiers and row/SKU diagnostics, then apply the user's actual price workbook. No release-readiness claim until the live function and browser import are verified.
+
+
+# Current authoritative status — 2027-01-01 (overrides historical snapshots above)
+
+## Current source and tested revision
+- Only repository: `adnanabderab2016-sys/Alnaqeep-trading-portal`.
+- Branch: `security/supabase-definer-execution`. Code SHA verified by both GitHub Actions and disposable PostgreSQL 17: `54a8df7e76c6bb88806107ae0de9150736073069`.
+- PR #2 remains OPEN and targets `main`. `main` remains `a24c3cc40fad3294493e8d7d8748d45c500ee3a4`. PR #10 and #11 are merged into the integration branch; do not redo them.
+- Pull Request CI #53090312106: TypeScript, 54/54 test files, changed-file lint regression gate, focused lint, config/recovery contracts and Vite/Nitro build PASS. Full lint is NOT PASS: 786 errors and 29 warnings remain (760 `no-explicit-any`).
+- PostgreSQL 17 #53090312081: PASS on the exact same source SHA; disposable database only. Covers fractional stock, Onyx incomplete quantity/rollback, import cancel race, tenant checks, order price fallback, pricing atomicity/idempotency and outbox rollback.
+
+## Live database state (read-only)
+- Supabase `imrxuwvmgnzbavpdwaty`, PostgreSQL 17.12, ACTIVE_HEALTHY.
+- products 537; product_prices 320; price_change_log 308; categories 0; orders 0; stock_known products 0.
+- Atomic pricing RPC exists. Direct SELECT/INSERT to `pricing_apply_batches` is denied to anon and authenticated; anon cannot execute the pricing RPC.
+- products.stock and stock_baseline, and order_items.quantity, remain integer. No `product_units` table exists. Migrations `20270101040000` and `20270101041000` remain unapplied.
+- No production write, migration, import, price change, or stock change has been executed.
+
+## Workbook integrity
+- Saved file: `/Alnaqeep/Source Workbooks/الاصناف مع التسعيرة مع المخزون.csv - Copy.xlsx`.
+- Recomputed SHA-256: `9f0b7bf69e360b41c5f9b1f0c846f92a709cc80532147f0fa2fd16a050e8f5b8`.
+- 436 rows; 366 unique SKUs; 70 have multiple units; 62 have conflicting prices across units; 28 fractional stock rows; 66 zero-price rows across 58 unique SKUs.
+- The prior 308 pricing change records already exist. Do not replay them. Do not infer unit conversion factors from unit labels or price ratios. Hold multi-unit rows until an authoritative conversion table and end-to-end unit support exist; zero-price rows remain unpublished.
+
+## Security, recovery and browser
+- Supabase Security Advisor: 46 authenticated-executable SECURITY DEFINER findings; anon execution was false for the inspected functions. This does NOT close review: examine each function's authorization, tenant scope, grants and search_path before changing permissions.
+- Leaked Password Protection is disabled and remains a security warning.
+- Recovery Drill not executed. It requires three GitHub secrets, including a different explicitly disposable restore database. Do not run until this target is confirmed safe; no secrets in repository/chat.
+- Chrome/Safe Browsing status is not proven cleared. Do not hide the warning or ask the owner to log in on an unverified preview.
+
+## Free domain and deployment
+- Vercel project `alnaqeep-trading-portal`, Hobby team `aghbari-technologies1`, `live=false`.
+- `alnaqeep-trading-portal.vercel.app` is verified/attached but currently aliases deployment SHA `7d38ebcfa539dab3bca4c2c4bce0cc780c79de65`, which is old.
+- Latest READY preview found is SHA `00290ab6f31d3ff6b4164787c0b2b40be5b36d5b`, also behind the tested integration head. No deployment exists for `54a8df7e...`.
+- Preserve all Vercel free deployment quota until final release. Never use `alamri.app`.
+
+## Next execution order
+1. Implement full unit-aware catalog/price/order/stock contracts only with authoritative unit definitions; otherwise keep the 70 multi-unit SKUs blocked.
+2. Configure and complete encrypted backup + restore drill to a separate disposable database.
+3. Complete function-by-function SECURITY DEFINER review; enable leaked-password protection.
+4. Apply fractional-stock migrations only after verified recovery proof and controlled approval; verify schema and rollback contracts.
+5. Complete tenant A/B RLS and authenticated browser acceptance after Safe Browsing is independently cleared/verified.
+6. Re-run final checks and only then integrate PR #2 to main, deploy once to Vercel, and assign the verified free domain. No Production readiness claim before all gates pass.
+
+This section is authoritative over older historical counts/statuses above. No main merge, Vercel deployment, free-credit use, or live Supabase business-data write occurred in this execution.
