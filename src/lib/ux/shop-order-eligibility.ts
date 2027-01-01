@@ -26,7 +26,11 @@ export function getShopOrderBlockReason(product: ShopOrderEligibilityInput): str
   if (product.stock_known !== true) {
     return "رصيد المخزون غير معتمد؛ لا يمكن إرسال طلب قبل اعتماده.";
   }
-  if (getMaxOrderableQuantity(product.stock) <= 0) {
+  const stock = Number(product.stock);
+  if (!Number.isFinite(stock) || stock <= 0) {
+    return "الصنف غير متوفر حالياً.";
+  }
+  if (getMaxOrderableQuantity(stock) <= 0) {
     return "لا توجد كمية كاملة متاحة للطلب حاليًا.";
   }
   return null;
