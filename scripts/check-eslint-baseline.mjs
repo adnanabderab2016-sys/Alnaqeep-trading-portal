@@ -78,7 +78,9 @@ const baseTotals = totals(base);
 console.log(
   JSON.stringify(
     {
-      changedFilesLinted: new Set([...head.keys(), ...base.keys()].map((key) => key.split("\u0000")[0])).size,
+      changedFilesLinted: new Set(
+        [...head.keys(), ...base.keys()].map((key) => key.split("\u0000")[0]),
+      ).size,
       baseChangedFileFindings: baseTotals,
       headChangedFileFindings: headTotals,
       newRegressions: regressions.reduce((sum, item) => sum + item.new, 0),
