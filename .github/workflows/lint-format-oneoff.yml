@@ -161,11 +161,22 @@ jobs:
             const key = message.ruleId ?? "fatal";
             byRule[key] = (byRule[key] ?? 0) + 1;
           }
+          const prettierResiduals = results.flatMap((result) =>
+            result.messages
+              .filter((message) => message.ruleId === "prettier/prettier")
+              .map((message) => ({
+                file: result.filePath,
+                line: message.line,
+                column: message.column,
+                message: message.message,
+              }))
+          );
           console.log(JSON.stringify({
             filesWithFindings: results.filter((r) => r.messages.length).length,
             errors,
             warnings,
-            byRule: Object.fromEntries(Object.entries(byRule).sort((a,b) => b[1]-a[1]).slice(0,12))
+            byRule: Object.fromEntries(Object.entries(byRule).sort((a,b) => b[1]-a[1]).slice(0,12)),
+            prettierResiduals,
           }, null, 2));
           if ((byRule["prettier/prettier"] ?? 0) > 0) {
             throw new Error("Prettier findings remain after formatting; refusing to commit an incomplete format pass.");
