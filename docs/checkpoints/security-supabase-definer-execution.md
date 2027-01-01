@@ -1201,3 +1201,12 @@ No Production deployment, PR merge, production database write, invented price/st
 
 
 - Process correction: the attempted repository-wide lint relaxation was explicitly rolled back after re-reading `docs/execution/ACTIVE_HANDOFF.md`. P3 retains responsibility for PR #2 / `main` merge and release. PR #10 remains a branch-only repair targeting `security/supabase-definer-execution`; no main merge or Vercel deployment is authorized by this checkpoint.
+
+
+### Regression correction and exact-head rerun — 2027-01-01
+
+- CI on prior SHA `3156eb94a4ba83a777656e63a166b39176c810db` showed the unit test still expected `hasExplicitSalePrice("12,000")` to be false after the helper was correctly moved to the shared locale-aware `coerceValue` parser. This expectation was stale; `12,000` is a valid grouped positive price. The test now expects true and independently asserts that non-numeric Arabic text remains false. Test commit: `0932213b13176f3b993c1feb24ef93f6b89b4ca2`.
+- The same prior CI run identified one remaining Prettier-only finding in `hasOnlyZeroSalePrice`. The predicate was simplified to an early empty-list return and a single `every` expression. Formatting commit: `10025724f6286c9a88fa69c7c7c400bd699862a5`.
+- Latest PR head: `10025724f6286c9a88fa69c7c7c400bd699862a5`; PR #10 remains OPEN against `security/supabase-definer-execution`. Exact-head Pull Request CI run `53065186996` and PostgreSQL 17 run `53065186986` have started. At this checkpoint update both are IN_PROGRESS; do not attribute results from earlier SHAs to this head.
+- Earlier run on `3156eb9`: TypeScript **PASS**, Vite/Nitro build **PASS**, PostgreSQL 17 had passed database setup, import/cancel race, zero-write audit/lock/tenant checks, order base-price fallback, and tenant RPC checks before the final pricing/idempotency/outbox test completed. Unit suite had one stale assertion and focused lint had one Prettier finding; both have been corrected on the latest head. Repository-wide lint remains a blocking failure with legacy existing findings; it was never relaxed and the attempted workflow policy change was reverted.
+- No live import, price write, migration, Production change, Vercel build/deployment, main merge, or alias change.
