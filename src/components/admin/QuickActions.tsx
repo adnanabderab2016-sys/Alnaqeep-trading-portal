@@ -14,7 +14,6 @@ const ACTIONS: Action[] = [
   { to: "/admin/restore", label: "استعادة النظام", icon: History, permission: "settings.manage" },
 ];
 
-
 /** إجراءات سريعة موحدة عبر لوحة التحكم — مصدرها الصلاحيات المركزية. */
 export function QuickActions() {
   const { can } = usePermissions();

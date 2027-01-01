@@ -90,8 +90,11 @@ export function resolveRule(
       case "product":
         return !!r.product_id && r.product_id === target.productId;
       case "unit":
-        return !!r.unit && !!target.unit &&
-          r.unit.trim().toLowerCase() === target.unit.trim().toLowerCase();
+        return (
+          !!r.unit &&
+          !!target.unit &&
+          r.unit.trim().toLowerCase() === target.unit.trim().toLowerCase()
+        );
       case "category":
         return !!r.category_id && r.category_id === target.categoryId;
       case "default":
@@ -101,9 +104,7 @@ export function resolveRule(
     }
   });
   if (!candidates.length) return null;
-  return [...candidates].sort(
-    (a, b) => SCOPE_PRIORITY[a.scope] - SCOPE_PRIORITY[b.scope],
-  )[0]!;
+  return [...candidates].sort((a, b) => SCOPE_PRIORITY[a.scope] - SCOPE_PRIORITY[b.scope])[0]!;
 }
 
 export function canonicalBasePrice(current: Record<Tier, number>): number {
@@ -194,7 +195,8 @@ export function previewPricing(
       const missingBasis = !!rule && rule.mode !== "fixed" && basisValue(t, tier, rule.basis) <= 0;
       const calculated = rule ? computePrice(rule, t) : fallback;
       // Zero/negative sale prices are invalid, even when a fixed/delta rule produced them.
-      const invalidResult = !!rule && !missingBasis && (!Number.isFinite(calculated) || calculated <= 0);
+      const invalidResult =
+        !!rule && !missingBasis && (!Number.isFinite(calculated) || calculated <= 0);
       const nextPrice = missingBasis || invalidResult ? currentPrice : calculated;
       const changed = Math.abs(nextPrice - currentPrice) >= 0.005;
       const skipReason = locked
@@ -227,7 +229,6 @@ export function previewPricing(
   }
   return out;
 }
-
 
 /**
  * Pure cascade preview shared by the admin UI and the persistence path.
@@ -281,8 +282,15 @@ export interface PreviewSummary {
 
 export function summarizePreview(lines: readonly PreviewLine[]): PreviewSummary {
   const s: PreviewSummary = {
-    total: lines.length, willApply: 0, locked: 0, unchanged: 0,
-    noRule: 0, missingBasis: 0, invalidResults: 0, increases: 0, decreases: 0,
+    total: lines.length,
+    willApply: 0,
+    locked: 0,
+    unchanged: 0,
+    noRule: 0,
+    missingBasis: 0,
+    invalidResults: 0,
+    increases: 0,
+    decreases: 0,
   };
   for (const l of lines) {
     if (l.willApply) {

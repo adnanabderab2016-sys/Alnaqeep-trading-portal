@@ -8,25 +8,51 @@ interface Props extends Omit<React.ImgHTMLAttributes<HTMLImageElement>, "src"> {
 }
 
 // Lazy + progressive image: reserves aspect box, decodes async, fades in.
-export default function SmartImage({ src, alt, aspect = "1/1", fallback, className = "", ...rest }: Props) {
+export default function SmartImage({
+  src,
+  alt,
+  aspect = "1/1",
+  fallback,
+  className = "",
+  ...rest
+}: Props) {
   const ref = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
   const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
-    if (!el || typeof IntersectionObserver === "undefined") { setInView(true); return; }
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((e) => { if (e.isIntersecting) { setInView(true); io.disconnect(); } });
-    }, { rootMargin: "200px" });
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((e) => {
+          if (e.isIntersecting) {
+            setInView(true);
+            io.disconnect();
+          }
+        });
+      },
+      { rootMargin: "200px" },
+    );
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
-  if (!src) return <div className={`bg-muted ${className}`} style={{ aspectRatio: aspect }}>{fallback}</div>;
+  if (!src)
+    return (
+      <div className={`bg-muted ${className}`} style={{ aspectRatio: aspect }}>
+        {fallback}
+      </div>
+    );
 
   return (
-    <div className={`relative overflow-hidden bg-muted ${className}`} style={{ aspectRatio: aspect }}>
+    <div
+      className={`relative overflow-hidden bg-muted ${className}`}
+      style={{ aspectRatio: aspect }}
+    >
       <img
         ref={ref}
         src={inView ? src : undefined}

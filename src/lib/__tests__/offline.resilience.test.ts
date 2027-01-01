@@ -6,20 +6,35 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 function fakeStorage() {
   const map = new Map<string, string>();
   return {
-    get length() { return map.size; },
+    get length() {
+      return map.size;
+    },
     key: (i: number) => [...map.keys()][i] ?? null,
     getItem: (k: string) => map.get(k) ?? null,
-    setItem: (k: string, v: string) => { map.set(k, v); },
-    removeItem: (k: string) => { map.delete(k); },
+    setItem: (k: string, v: string) => {
+      map.set(k, v);
+    },
+    removeItem: (k: string) => {
+      map.delete(k);
+    },
     clear: () => map.clear(),
   } as unknown as Storage;
 }
 
 const online = { value: true };
 
-vi.stubGlobal("window", { addEventListener() {}, removeEventListener() {}, setInterval: () => 0, clearInterval() {} });
+vi.stubGlobal("window", {
+  addEventListener() {},
+  removeEventListener() {},
+  setInterval: () => 0,
+  clearInterval() {},
+});
 vi.stubGlobal("localStorage", fakeStorage());
-vi.stubGlobal("navigator", { get onLine() { return online.value; } });
+vi.stubGlobal("navigator", {
+  get onLine() {
+    return online.value;
+  },
+});
 
 const storage = await import("../offline/storage");
 const q = await import("../offline/sync-queue");
@@ -39,7 +54,12 @@ describe("التخزين المحلي الآمن", () => {
   });
 
   it("لا يحفظ كلمات المرور أو الرموز الحسّاسة", () => {
-    const clean = storage.stripSensitive({ phone: "77", password: "x", access_token: "y", nested: { token: "z", ok: 1 } });
+    const clean = storage.stripSensitive({
+      phone: "77",
+      password: "x",
+      access_token: "y",
+      nested: { token: "z", ok: 1 },
+    });
     expect(clean).toEqual({ phone: "77", nested: { ok: 1 } });
   });
 });
@@ -79,7 +99,10 @@ describe("قائمة المزامنة", () => {
   it("لا تُعاد العملية إذا تأكد تنفيذها على الخادم", async () => {
     let calls = 0;
     q.registerSyncHandler("t.verify", {
-      execute: async () => { calls++; throw new Error("انقطاع"); },
+      execute: async () => {
+        calls++;
+        throw new Error("انقطاع");
+      },
       verify: async () => true,
     });
     q.enqueue({ id: "op3", type: "t.verify", label: "طلب", payload: {} });

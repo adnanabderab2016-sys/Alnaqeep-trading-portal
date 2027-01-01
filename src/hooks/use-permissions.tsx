@@ -28,22 +28,21 @@ export function usePermissions() {
     const sidebarPages = SIDEBAR_PAGES.filter(canPage);
 
     // القائمة الجانبية مجمّعة حسب وحدات ERP — مصدرها السجل المركزي فقط.
-    const navGroups: NavGroup[] = MODULES
-      .filter((m) => m.enabled && isScopeActive(m.product, mode))
+    const navGroups: NavGroup[] = MODULES.filter((m) => m.enabled && isScopeActive(m.product, mode))
       .sort((a, b) => a.order - b.order)
       .map((module) => ({
         module,
-        pages: sidebarPages
-          .filter((p) => p.module === module.id)
-          .sort((a, b) => a.order - b.order),
+        pages: sidebarPages.filter((p) => p.module === module.id).sort((a, b) => a.order - b.order),
       }))
       .filter((g) => g.pages.length > 0);
-
 
     return {
       loading,
       permissions: set,
-      can, canAny, canAll, canPage,
+      can,
+      canAny,
+      canAll,
+      canPage,
       /** وضع المنتج الفعّال للحزمة (Program 1). */
       product: mode,
       inProduct,
@@ -51,6 +50,5 @@ export function usePermissions() {
       navGroups,
       accessiblePages: PAGES.filter(canPage),
     };
-
   }, [set, loading]);
 }

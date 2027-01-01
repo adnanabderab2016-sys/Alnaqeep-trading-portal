@@ -19,7 +19,9 @@ function stamp() {
 function download(name: string, content: string, type: string) {
   const url = URL.createObjectURL(new Blob([content], { type }));
   const a = document.createElement("a");
-  a.href = url; a.download = name; a.click();
+  a.href = url;
+  a.download = name;
+  a.click();
   URL.revokeObjectURL(url);
 }
 
@@ -33,14 +35,34 @@ function ArchitecturePage() {
     <div className="space-y-4" dir="rtl">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h2 className="text-xl font-extrabold flex items-center gap-2"><Network className="w-5 h-5" /> معمارية النظام</h2>
-          <p className="text-sm text-muted-foreground">توثيق مُولَّد تلقائيًا من سجل الوحدات والصفحات والصلاحيات داخل الكود.</p>
+          <h2 className="text-xl font-extrabold flex items-center gap-2">
+            <Network className="w-5 h-5" /> معمارية النظام
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            توثيق مُولَّد تلقائيًا من سجل الوحدات والصفحات والصلاحيات داخل الكود.
+          </p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => download(`system-architecture-${stamp()}.md`, md, "text/markdown;charset=utf-8")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              download(`system-architecture-${stamp()}.md`, md, "text/markdown;charset=utf-8")
+            }
+          >
             <Download className="w-4 h-4 ml-1" /> Markdown
           </Button>
-          <Button variant="outline" size="sm" onClick={() => download(`system-architecture-${stamp()}.json`, JSON.stringify(report, null, 2), "application/json")}>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              download(
+                `system-architecture-${stamp()}.json`,
+                JSON.stringify(report, null, 2),
+                "application/json",
+              )
+            }
+          >
             <FileJson className="w-4 h-4 ml-1" /> JSON
           </Button>
         </div>
@@ -54,16 +76,26 @@ function ArchitecturePage() {
       </div>
 
       <div className="flex gap-2">
-        <Button size="sm" variant={tab === "tree" ? "default" : "outline"} onClick={() => setTab("tree")}>
+        <Button
+          size="sm"
+          variant={tab === "tree" ? "default" : "outline"}
+          onClick={() => setTab("tree")}
+        >
           <Network className="w-4 h-4 ml-1" /> الشجرة
         </Button>
-        <Button size="sm" variant={tab === "md" ? "default" : "outline"} onClick={() => setTab("md")}>
+        <Button
+          size="sm"
+          variant={tab === "md" ? "default" : "outline"}
+          onClick={() => setTab("md")}
+        >
           <FileText className="w-4 h-4 ml-1" /> التوثيق الكامل
         </Button>
       </div>
 
       <Card className="p-4 overflow-auto max-h-[70vh]">
-        <pre className="text-xs leading-6 whitespace-pre-wrap font-mono" dir="ltr">{tab === "tree" ? tree : md}</pre>
+        <pre className="text-xs leading-6 whitespace-pre-wrap font-mono" dir="ltr">
+          {tab === "tree" ? tree : md}
+        </pre>
       </Card>
     </div>
   );

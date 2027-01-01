@@ -4,11 +4,24 @@ import { supabase } from "@/integrations/supabase/client";
 import { useRealtime } from "@/lib/realtime/channel";
 import { formatMoney } from "@/lib/tiers";
 import { useEffect, useMemo, useState } from "react";
-import { OrderProgress, STATUS_LABEL, STATUS_BADGE, normalizeStatus } from "@/components/OrderProgress";
-import { ChevronLeft, ClipboardList, BellRing, MailOpen, LayoutGrid, ChevronDown, Volume2, VolumeX } from "lucide-react";
+import {
+  OrderProgress,
+  STATUS_LABEL,
+  STATUS_BADGE,
+  normalizeStatus,
+} from "@/components/OrderProgress";
+import {
+  ChevronLeft,
+  ClipboardList,
+  BellRing,
+  MailOpen,
+  LayoutGrid,
+  ChevronDown,
+  Volume2,
+  VolumeX,
+} from "lucide-react";
 import { toast } from "sonner";
 import { getSoundEnabled, setSoundEnabled } from "@/lib/admin-alerts";
-
 
 const TABS = [
   { key: "all", label: "الكل" },
@@ -19,9 +32,14 @@ const TABS = [
 ] as const;
 
 const STATUS_PRIORITY: Record<string, number> = {
-  pending: 0, reviewing: 1, confirmed: 2, preparing: 2, out_for_delivery: 2, delivered: 2, cancelled: 3,
+  pending: 0,
+  reviewing: 1,
+  confirmed: 2,
+  preparing: 2,
+  out_for_delivery: 2,
+  delivered: 2,
+  cancelled: 3,
 };
-
 
 export const Route = createFileRoute("/admin/orders")({
   component: AdminOrders,
@@ -34,30 +52,47 @@ function AdminOrders() {
   const [sound, setSound] = useState(true);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
 
-  useEffect(() => { setSound(getSoundEnabled()); }, []);
+  useEffect(() => {
+    setSound(getSoundEnabled());
+  }, []);
 
   const toggleSection = (key: string) => setCollapsed((c) => ({ ...c, [key]: !c[key] }));
 
   const { data: orders } = useQuery({
     queryKey: ["admin-orders"],
-    queryFn: async () => (await supabase
-      .from("orders")
-      .select("id,order_number,order_code,status,total,tier,notes,created_at,received_at,admin_read_at,order_status_history(status),profiles!orders_user_id_profiles_fkey(full_name,shop_name,phone),order_items(product_name,quantity)")
-      .order("created_at", { ascending: false })).data ?? [],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("orders")
+          .select(
+            "id,order_number,order_code,status,total,tier,notes,created_at,received_at,admin_read_at,order_status_history(status),profiles!orders_user_id_profiles_fkey(full_name,shop_name,phone),order_items(product_name,quantity)",
+          )
+          .order("created_at", { ascending: false })
+      ).data ?? [],
   });
 
   // AdminShell هو المصدر الوحيد لتنبيه INSERT؛ هذه الصفحة تحدّث القوائم فقط.
-  useRealtime("admin-orders-live", [{ table: "orders" }], () => {
-    qc.invalidateQueries({ queryKey: ["admin-orders"] });
-    qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
-  }, [qc]);
-
+  useRealtime(
+    "admin-orders-live",
+    [{ table: "orders" }],
+    () => {
+      qc.invalidateQueries({ queryKey: ["admin-orders"] });
+      qc.invalidateQueries({ queryKey: ["admin-new-orders"] });
+    },
+    [qc],
+  );
 
   // الانتقال المباشر إلى «طلبات اليوم» عند القدوم من تنبيه لوحة التحكم
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (window.location.hash === "#today-orders") {
-      setTimeout(() => document.getElementById("today-orders")?.scrollIntoView({ behavior: "smooth", block: "start" }), 250);
+      setTimeout(
+        () =>
+          document
+            .getElementById("today-orders")
+            ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+        250,
+      );
     }
   }, []);
 
@@ -67,13 +102,16 @@ function AdminOrders() {
   const { data: externalAlerts } = useQuery({
     queryKey: ["admin-external-alerts"],
     refetchInterval: 60000,
-    queryFn: async () => (await supabase
-      .from("notifications")
-      .select("id,title,body,created_at,read_at,order_id,audience")
-      .eq("audience", "admin")
-      .is("order_id", null)
-      .order("created_at", { ascending: false })
-      .limit(30)).data ?? [],
+    queryFn: async () =>
+      (
+        await supabase
+          .from("notifications")
+          .select("id,title,body,created_at,read_at,order_id,audience")
+          .eq("audience", "admin")
+          .is("order_id", null)
+          .order("created_at", { ascending: false })
+          .limit(30)
+      ).data ?? [],
   });
 
   const unreadCount = useMemo(
@@ -87,7 +125,10 @@ function AdminOrders() {
     const { data: userRes } = await supabase.auth.getUser();
     const { error } = await supabase
       .from("orders")
-      .update({ admin_read_at: new Date().toISOString(), admin_read_by: userRes?.user?.id ?? null } as any)
+      .update({
+        admin_read_at: new Date().toISOString(),
+        admin_read_by: userRes?.user?.id ?? null,
+      } as any)
       .in("id", ids);
     if (error) return toast.error(error.message);
     toast.success("تم تعليم جميع الطلبات كمقروءة");
@@ -106,7 +147,10 @@ function AdminOrders() {
   }, [orders]);
 
   const filtered = useMemo(() => {
-    const list = tab === "all" ? (orders ?? []) : (orders ?? []).filter((o: any) => normalizeStatus(o.status) === tab);
+    const list =
+      tab === "all"
+        ? (orders ?? [])
+        : (orders ?? []).filter((o: any) => normalizeStatus(o.status) === tab);
 
     return [...list].sort((a: any, b: any) => {
       const pa = STATUS_PRIORITY[a.status] ?? 99;
@@ -126,8 +170,13 @@ function AdminOrders() {
   }, [filtered]);
 
   const renderCard = (o: any) => {
-    const itemCount = (o.order_items ?? []).reduce((s: number, it: any) => s + Number(it.quantity || 0), 0);
-    const isNew = normalizeStatus(o.status) === "pending" && +new Date(o.created_at) >= Date.now() - 24 * 60 * 60 * 1000;
+    const itemCount = (o.order_items ?? []).reduce(
+      (s: number, it: any) => s + Number(it.quantity || 0),
+      0,
+    );
+    const isNew =
+      normalizeStatus(o.status) === "pending" &&
+      +new Date(o.created_at) >= Date.now() - 24 * 60 * 60 * 1000;
     const unread = !o.admin_read_at;
     return (
       <Link
@@ -142,12 +191,18 @@ function AdminOrders() {
           <div className="min-w-0">
             <div className="font-extrabold text-primary truncate flex items-center gap-2">
               {unread && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground shrink-0">غير مقروء</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary text-primary-foreground shrink-0">
+                  غير مقروء
+                </span>
               )}
               {isNew && (
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">جديد</span>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-600 text-white shrink-0">
+                  جديد
+                </span>
               )}
-              <span className="truncate">{o.order_code || `طلب #${o.order_number}`} — {o.profiles?.full_name || "-"}</span>
+              <span className="truncate">
+                {o.order_code || `طلب #${o.order_number}`} — {o.profiles?.full_name || "-"}
+              </span>
             </div>
             <div className="text-xs text-muted-foreground mt-0.5">
               {o.profiles?.shop_name || "-"} · <span dir="ltr">{o.profiles?.phone || "-"}</span>
@@ -161,7 +216,9 @@ function AdminOrders() {
             </div>
           </div>
           <div className="text-left shrink-0">
-            <span className={`text-[10px] font-bold px-2 py-1 rounded-full ${STATUS_BADGE[o.status] || ""}`}>
+            <span
+              className={`text-[10px] font-bold px-2 py-1 rounded-full ${STATUS_BADGE[o.status] || ""}`}
+            >
               {STATUS_LABEL[o.status] || o.status}
             </span>
             <div className="font-extrabold text-primary mt-1.5">{formatMoney(o.total)}</div>
@@ -209,7 +266,10 @@ function AdminOrders() {
     // السحب إلى «جديد» يعيد الطلب غير مقروء؛ وأي عمود آخر يعتبره مقروءًا.
     if (colKey === "new") patch.admin_read_at = null;
     else if (colKey === "pending") patch.admin_read_at = new Date().toISOString();
-    const { error } = await supabase.from("orders").update(patch as any).eq("id", orderId);
+    const { error } = await supabase
+      .from("orders")
+      .update(patch as any)
+      .eq("id", orderId);
     if (error) return toast.error(error.message);
     toast.success("تم تحديث مرحلة الطلب");
     qc.invalidateQueries({ queryKey: ["admin-orders"] });
@@ -225,14 +285,21 @@ function AdminOrders() {
         o.admin_read_at ? "" : "border-primary/60 ring-1 ring-primary/20"
       }`}
     >
-      <Link to="/admin/order/$id" params={{ id: o.id }} className="font-bold text-primary block truncate">
+      <Link
+        to="/admin/order/$id"
+        params={{ id: o.id }}
+        className="font-bold text-primary block truncate"
+      >
         {o.order_code || `طلب #${o.order_number}`}
       </Link>
       <div className="text-muted-foreground truncate">{o.profiles?.full_name || "-"}</div>
       <div className="flex items-center justify-between">
         <span className="font-extrabold text-primary">{formatMoney(o.total)}</span>
         <span className="text-[10px] text-muted-foreground">
-          {new Date(o.received_at ?? o.created_at).toLocaleTimeString("ar", { hour: "2-digit", minute: "2-digit" })}
+          {new Date(o.received_at ?? o.created_at).toLocaleTimeString("ar", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </span>
       </div>
     </div>
@@ -252,7 +319,14 @@ function AdminOrders() {
       .sort((a, b) => (a[0] < b[0] ? 1 : -1))
       .map(([key, items]) => ({
         key,
-        label: key === todayKey ? "اليوم" : new Date(key).toLocaleDateString("ar", { weekday: "long", day: "numeric", month: "short" }),
+        label:
+          key === todayKey
+            ? "اليوم"
+            : new Date(key).toLocaleDateString("ar", {
+                weekday: "long",
+                day: "numeric",
+                month: "short",
+              }),
         items,
       }));
   };
@@ -277,38 +351,42 @@ function AdminOrders() {
               <span>{col.label}</span>
               <span className="rounded-full px-2 py-0.5 bg-card border">{list.length}</span>
             </div>
-            {list.length === 0
-              ? <div className="text-[11px] text-muted-foreground text-center py-6">اسحب طلبًا إلى هنا</div>
-              : days.map((d) => {
-                  const sectionKey = `${col.key}:${d.key}`;
-                  const isCollapsed = !!collapsed[sectionKey];
-                  return (
-                    <div key={sectionKey} className="space-y-2">
-                      <button
-                        type="button"
-                        onClick={() => toggleSection(sectionKey)}
-                        className="w-full flex items-center justify-between px-1 py-1 text-[11px] font-bold text-muted-foreground hover:text-foreground transition"
-                      >
-                        <span className="flex items-center gap-1">
-                          <ChevronDown className={`w-3.5 h-3.5 transition ${isCollapsed ? "-rotate-90" : ""}`} />
-                          {d.label}
-                        </span>
-                        <span className="rounded-full px-1.5 bg-card border">{d.items.length}</span>
-                      </button>
-                      {!isCollapsed && d.items.map(renderBoardCard)}
-                    </div>
-                  );
-                })}
+            {list.length === 0 ? (
+              <div className="text-[11px] text-muted-foreground text-center py-6">
+                اسحب طلبًا إلى هنا
+              </div>
+            ) : (
+              days.map((d) => {
+                const sectionKey = `${col.key}:${d.key}`;
+                const isCollapsed = !!collapsed[sectionKey];
+                return (
+                  <div key={sectionKey} className="space-y-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleSection(sectionKey)}
+                      className="w-full flex items-center justify-between px-1 py-1 text-[11px] font-bold text-muted-foreground hover:text-foreground transition"
+                    >
+                      <span className="flex items-center gap-1">
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition ${isCollapsed ? "-rotate-90" : ""}`}
+                        />
+                        {d.label}
+                      </span>
+                      <span className="rounded-full px-1.5 bg-card border">{d.items.length}</span>
+                    </button>
+                    {!isCollapsed && d.items.map(renderBoardCard)}
+                  </div>
+                );
+              })
+            )}
           </div>
         );
-
       })}
     </div>
   );
 
   return (
     <div className="space-y-3">
-
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <h2 className="text-xl font-bold flex items-center gap-2">
           <ClipboardList className="w-5 h-5 text-primary" /> الطلبات
@@ -334,112 +412,155 @@ function AdminOrders() {
             </button>
           </div>
           <button
-            onClick={() => { const v = !sound; setSound(v); setSoundEnabled(v); }}
+            onClick={() => {
+              const v = !sound;
+              setSound(v);
+              setSoundEnabled(v);
+            }}
             title={sound ? "إيقاف التنبيه الصوتي" : "تشغيل التنبيه الصوتي"}
             className="h-9 px-3 rounded-lg border text-xs font-bold hover:bg-muted flex items-center gap-1"
           >
-            {sound ? <Volume2 className="w-4 h-4 text-primary" /> : <VolumeX className="w-4 h-4 text-muted-foreground" />}
+            {sound ? (
+              <Volume2 className="w-4 h-4 text-primary" />
+            ) : (
+              <VolumeX className="w-4 h-4 text-muted-foreground" />
+            )}
             {sound ? "التنبيه مفعّل" : "التنبيه متوقف"}
           </button>
           {unreadCount > 0 && (
-            <button onClick={markAllRead} className="h-9 px-3 rounded-lg border text-xs font-bold hover:bg-muted flex items-center gap-1">
+            <button
+              onClick={markAllRead}
+              className="h-9 px-3 rounded-lg border text-xs font-bold hover:bg-muted flex items-center gap-1"
+            >
               <MailOpen className="w-4 h-4" /> تعليم الكل كمقروء
             </button>
           )}
         </div>
       </div>
 
+      {view === "board" ? (
+        renderBoard()
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-2 sticky top-16 bg-background/80 backdrop-blur py-2 z-10">
+            {TABS.map((t) => {
+              const active = tab === t.key;
+              const c = counts[t.key] || 0;
+              return (
+                <button
+                  key={t.key}
+                  onClick={() => setTab(t.key)}
+                  className={`h-9 px-3 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
+                    active
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-card hover:bg-muted"
+                  }`}
+                >
+                  {t.label}
+                  <span
+                    className={`text-[10px] rounded-full px-1.5 py-0.5 ${active ? "bg-white/20" : "bg-muted"}`}
+                  >
+                    {c}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-      {view === "board" ? renderBoard() : (
-      <>
-
-
-      <div className="flex flex-wrap gap-2 sticky top-16 bg-background/80 backdrop-blur py-2 z-10">
-        {TABS.map((t) => {
-          const active = tab === t.key;
-          const c = counts[t.key] || 0;
-          return (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
-              className={`h-9 px-3 rounded-full text-xs font-bold border transition flex items-center gap-1.5 ${
-                active ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-muted"
-              }`}
-            >
-              {t.label}
-              <span className={`text-[10px] rounded-full px-1.5 py-0.5 ${active ? "bg-white/20" : "bg-muted"}`}>{c}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {(
-        <div className="space-y-6">
-          <section className="space-y-3" id="today-orders">
-            <button
-              type="button"
-              onClick={() => toggleSection("list:today")}
-              className="flex items-center gap-2 text-sm font-bold scroll-mt-24"
-            >
-              <ChevronDown className={`w-4 h-4 transition ${collapsed["list:today"] ? "-rotate-90" : ""}`} />
-              <span className="text-primary">طلبات اليوم</span>
-              <span className="text-[10px] rounded-full px-2 py-0.5 bg-primary/10 text-primary">{today.length}</span>
-            </button>
-            {!collapsed["list:today"] && (today.length === 0
-              ? <div className="text-center py-8 text-muted-foreground text-sm border rounded-2xl bg-card">لا توجد طلبات اليوم</div>
-              : today.map(renderCard))}
-          </section>
-
-          {/* الجزء السفلي — تنبيهات وإشعارات خارجية فقط (بدون أي طلب عميل) */}
-          <section className="space-y-3">
-            <button
-              type="button"
-              onClick={() => toggleSection("list:alerts")}
-              className="flex items-center gap-2 text-sm font-bold"
-            >
-              <ChevronDown className={`w-4 h-4 transition ${collapsed["list:alerts"] ? "-rotate-90" : ""}`} />
-              <span className="text-primary">التنبيهات والإشعارات الواردة</span>
-              <span className="text-[10px] rounded-full px-2 py-0.5 bg-primary/10 text-primary">{(externalAlerts ?? []).length}</span>
-            </button>
-            {!collapsed["list:alerts"] && ((externalAlerts ?? []).length === 0
-              ? <div className="text-center py-8 text-muted-foreground text-sm border rounded-2xl bg-card">لا توجد تنبيهات خارجية</div>
-              : (
-                <div className="bg-card border rounded-2xl divide-y overflow-hidden">
-                  {(externalAlerts ?? []).map((n: any) => (
-                    <Link key={n.id} to="/admin/notifications" className="block p-3 hover:bg-muted/50 transition">
-                      <div className="font-semibold text-[13px] flex items-center gap-2">
-                        {!n.read_at && <span className="w-2 h-2 rounded-full bg-primary shrink-0" />}
-                        {n.title}
-                      </div>
-                      {n.body && <div className="text-xs text-muted-foreground mt-0.5">{n.body}</div>}
-                      <div className="text-[11px] text-muted-foreground mt-1">{new Date(n.created_at).toLocaleString("ar")}</div>
-                    </Link>
+          {
+            <div className="space-y-6">
+              <section className="space-y-3" id="today-orders">
+                <button
+                  type="button"
+                  onClick={() => toggleSection("list:today")}
+                  className="flex items-center gap-2 text-sm font-bold scroll-mt-24"
+                >
+                  <ChevronDown
+                    className={`w-4 h-4 transition ${collapsed["list:today"] ? "-rotate-90" : ""}`}
+                  />
+                  <span className="text-primary">طلبات اليوم</span>
+                  <span className="text-[10px] rounded-full px-2 py-0.5 bg-primary/10 text-primary">
+                    {today.length}
+                  </span>
+                </button>
+                {!collapsed["list:today"] &&
+                  (today.length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm border rounded-2xl bg-card">
+                      لا توجد طلبات اليوم
+                    </div>
+                  ) : (
+                    today.map(renderCard)
                   ))}
-                </div>
-              ))}
-          </section>
+              </section>
 
-          {previous.length > 0 && (
-            <section className="space-y-3">
-              <button
-                type="button"
-                onClick={() => toggleSection("list:previous")}
-                className="flex items-center gap-2 text-sm font-bold"
-              >
-                <ChevronDown className={`w-4 h-4 transition ${collapsed["list:previous"] ? "-rotate-90" : ""}`} />
-                <span className="text-muted-foreground">الطلبات السابقة</span>
-                <span className="text-[10px] rounded-full px-2 py-0.5 bg-muted">{previous.length}</span>
-              </button>
-              {!collapsed["list:previous"] && previous.map(renderCard)}
-            </section>
-          )}
-        </div>
+              {/* الجزء السفلي — تنبيهات وإشعارات خارجية فقط (بدون أي طلب عميل) */}
+              <section className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => toggleSection("list:alerts")}
+                  className="flex items-center gap-2 text-sm font-bold"
+                >
+                  <ChevronDown
+                    className={`w-4 h-4 transition ${collapsed["list:alerts"] ? "-rotate-90" : ""}`}
+                  />
+                  <span className="text-primary">التنبيهات والإشعارات الواردة</span>
+                  <span className="text-[10px] rounded-full px-2 py-0.5 bg-primary/10 text-primary">
+                    {(externalAlerts ?? []).length}
+                  </span>
+                </button>
+                {!collapsed["list:alerts"] &&
+                  ((externalAlerts ?? []).length === 0 ? (
+                    <div className="text-center py-8 text-muted-foreground text-sm border rounded-2xl bg-card">
+                      لا توجد تنبيهات خارجية
+                    </div>
+                  ) : (
+                    <div className="bg-card border rounded-2xl divide-y overflow-hidden">
+                      {(externalAlerts ?? []).map((n: any) => (
+                        <Link
+                          key={n.id}
+                          to="/admin/notifications"
+                          className="block p-3 hover:bg-muted/50 transition"
+                        >
+                          <div className="font-semibold text-[13px] flex items-center gap-2">
+                            {!n.read_at && (
+                              <span className="w-2 h-2 rounded-full bg-primary shrink-0" />
+                            )}
+                            {n.title}
+                          </div>
+                          {n.body && (
+                            <div className="text-xs text-muted-foreground mt-0.5">{n.body}</div>
+                          )}
+                          <div className="text-[11px] text-muted-foreground mt-1">
+                            {new Date(n.created_at).toLocaleString("ar")}
+                          </div>
+                        </Link>
+                      ))}
+                    </div>
+                  ))}
+              </section>
 
-      )}
-      </>
+              {previous.length > 0 && (
+                <section className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => toggleSection("list:previous")}
+                    className="flex items-center gap-2 text-sm font-bold"
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 transition ${collapsed["list:previous"] ? "-rotate-90" : ""}`}
+                    />
+                    <span className="text-muted-foreground">الطلبات السابقة</span>
+                    <span className="text-[10px] rounded-full px-2 py-0.5 bg-muted">
+                      {previous.length}
+                    </span>
+                  </button>
+                  {!collapsed["list:previous"] && previous.map(renderCard)}
+                </section>
+              )}
+            </div>
+          }
+        </>
       )}
     </div>
-
   );
 }
-

@@ -77,7 +77,6 @@ export const IMPORT_KEYS: Record<string, ImportKey> = {
   profiles: { cols: ["customer_code"] },
   categories: { cols: ["name"], conflictCols: ["organization_id", "name"] },
   product_prices: { cols: ["product_id", "tier"] },
-
 };
 
 const DATE_SENTINEL = "1970-01-01";
@@ -116,11 +115,14 @@ const SCHEMAS: Record<string, z.ZodTypeAny> = {
     .object({ sku: keyText("sku_required"), quantity: numericOpt.optional() })
     .passthrough(),
   ai_sales_snapshot: z
-    .object({ sku: keyText("sku_required"), sale_date: dateStr, quantity: numericOpt.optional(), revenue: numericOpt.optional() })
+    .object({
+      sku: keyText("sku_required"),
+      sale_date: dateStr,
+      quantity: numericOpt.optional(),
+      revenue: numericOpt.optional(),
+    })
     .passthrough(),
-  ai_purchases_snapshot: z
-    .object({ sku: keyText("sku_required") })
-    .passthrough(),
+  ai_purchases_snapshot: z.object({ sku: keyText("sku_required") }).passthrough(),
   ai_stock_movements_snapshot: z.object({ sku: keyText("sku_required") }).passthrough(),
   ai_supplier_obligations_snapshot: z
     .object({ supplier_code: keyText("supplier_code_required"), amount: numericOpt.optional() })
@@ -204,7 +206,6 @@ export function normalizeRow<T extends Record<string, any>>(table: string, row: 
   return out;
 }
 
-
 export function dedupeRows<T extends Record<string, any>>(
   table: string,
   rows: T[],
@@ -242,13 +243,13 @@ async function fileHash(file?: File | null): Promise<string | null> {
 
 /** مراحل خط المعالجة كما نصّت عليها المذكرة (تُعرض في شريط التقدم). */
 export const IMPORT_PHASES = [
-  "read",       // قراءة الملف
-  "detect",     // اكتشاف نوع التقرير
-  "map",        // توحيد الأعمدة
-  "validate",   // التحقق والجودة
-  "merge",      // دمج البيانات
-  "write",      // الكتابة الذرية
-  "finalize",   // صياغة التقرير
+  "read", // قراءة الملف
+  "detect", // اكتشاف نوع التقرير
+  "map", // توحيد الأعمدة
+  "validate", // التحقق والجودة
+  "merge", // دمج البيانات
+  "write", // الكتابة الذرية
+  "finalize", // صياغة التقرير
 ] as const;
 export type ImportPhase = (typeof IMPORT_PHASES)[number];
 
@@ -298,15 +299,21 @@ export function createImportControl() {
   };
   return {
     control,
-    pause: () => { paused = true; },
-    resume: () => { paused = false; },
-    get paused() { return paused; },
+    pause: () => {
+      paused = true;
+    },
+    resume: () => {
+      paused = false;
+    },
+    get paused() {
+      return paused;
+    },
   };
 }
 
 export type ImportJobResult = {
   jobId: string | null;
-  written: number;   // inserted + updated
+  written: number; // inserted + updated
   inserted: number;
   updated: number;
   deduped: number;
@@ -319,23 +326,23 @@ export type ImportJobResult = {
 };
 
 export type RunImportOptions<T extends Record<string, any>> = {
-  client: any;                // supabase client (browser or admin)
-  table: string;              // must be in IMPORT_KEYS
+  client: any; // supabase client (browser or admin)
+  table: string; // must be in IMPORT_KEYS
   rows: T[];
   file?: File | null;
   userId?: string | null;
-  source?: string;            // ui | onyx_api | ai_tool
+  source?: string; // ui | onyx_api | ai_tool
   notes?: string;
-  strict?: boolean;           // stop file on first chunk failure
-  chunkSize?: number;         // default 500
-  dryRun?: boolean;           // validate + preview, no writes
-  deleteMissing?: boolean;    // reserved (UI-gated); NOT implemented in RPC
+  strict?: boolean; // stop file on first chunk failure
+  chunkSize?: number; // default 500
+  dryRun?: boolean; // validate + preview, no writes
+  deleteMissing?: boolean; // reserved (UI-gated); NOT implemented in RPC
   signal?: AbortSignal;
   control?: ImportControl;
   onProgress?: (p: ImportProgress) => void;
   /** إعادة محاولة الشرائح الفاشلة فقط: فهارس بدايات الشرائح. */
   retryOffsets?: number[];
-  skipJobLog?: boolean;       // for the public API endpoint that logs elsewhere
+  skipJobLog?: boolean; // for the public API endpoint that logs elsewhere
   /** كاتب بديل للدفعات (بدل RPC العام) — يُستخدم لجدول العملاء المرتبط بالمصادقة. */
   writer?: ChunkWriter;
 };
@@ -344,7 +351,11 @@ export type RunImportOptions<T extends Record<string, any>> = {
 export type ChunkWriter = (
   chunk: any[],
   baseIndex: number,
-) => Promise<{ inserted: number; updated: number; failedRows: Array<{ row: number; reason: string; raw: any }> }>;
+) => Promise<{
+  inserted: number;
+  updated: number;
+  failedRows: Array<{ row: number; reason: string; raw: any }>;
+}>;
 
 const ROW_ISOLATION_ERROR_CODES = new Set([
   "22P02", // invalid_text_representation
@@ -374,8 +385,11 @@ async function writeWithIsolation(
   onConflict: string,
   baseIndex: number,
   signal?: AbortSignal,
-
-): Promise<{ inserted: number; updated: number; failedRows: Array<{ row: number; reason: string; raw: any }> }> {
+): Promise<{
+  inserted: number;
+  updated: number;
+  failedRows: Array<{ row: number; reason: string; raw: any }>;
+}> {
   if (signal?.aborted) throw new Error("cancelled_by_user");
   const { data, error } = await client.rpc("import_upsert_chunk", {
     _table: table,
@@ -394,12 +408,28 @@ async function writeWithIsolation(
     return {
       inserted: 0,
       updated: 0,
-      failedRows: [{ row: baseIndex, reason: (error as any)?.message ?? "row_failed", raw: chunk[0] }],
+      failedRows: [
+        { row: baseIndex, reason: (error as any)?.message ?? "row_failed", raw: chunk[0] },
+      ],
     };
   }
   const mid = Math.floor(chunk.length / 2);
-  const left = await writeWithIsolation(client, table, chunk.slice(0, mid), onConflict, baseIndex, signal);
-  const right = await writeWithIsolation(client, table, chunk.slice(mid), onConflict, baseIndex + mid, signal);
+  const left = await writeWithIsolation(
+    client,
+    table,
+    chunk.slice(0, mid),
+    onConflict,
+    baseIndex,
+    signal,
+  );
+  const right = await writeWithIsolation(
+    client,
+    table,
+    chunk.slice(mid),
+    onConflict,
+    baseIndex + mid,
+    signal,
+  );
   return {
     inserted: left.inserted + right.inserted,
     updated: left.updated + right.updated,
@@ -412,9 +442,22 @@ export async function runImportJob<T extends Record<string, any>>(
   opts: RunImportOptions<T>,
 ): Promise<ImportJobResult> {
   const {
-    client, table, rows, file, userId, source = "ui", notes,
-    strict = false, chunkSize = 500, dryRun = false,
-    signal, control, retryOffsets, onProgress, skipJobLog = false, writer,
+    client,
+    table,
+    rows,
+    file,
+    userId,
+    source = "ui",
+    notes,
+    strict = false,
+    chunkSize = 500,
+    dryRun = false,
+    signal,
+    control,
+    retryOffsets,
+    onProgress,
+    skipJobLog = false,
+    writer,
   } = opts;
 
   const key = IMPORT_KEYS[table];
@@ -500,9 +543,15 @@ export async function runImportJob<T extends Record<string, any>>(
       });
     }
     return {
-      jobId, written: 0, inserted: 0, updated: 0, deduped: duplicated,
-      failed: rejected.length, read: rows.length,
-      durationMs: Date.now() - startedAt, status: "dry_run",
+      jobId,
+      written: 0,
+      inserted: 0,
+      updated: 0,
+      deduped: duplicated,
+      failed: rejected.length,
+      read: rows.length,
+      durationMs: Date.now() - startedAt,
+      status: "dry_run",
     };
   }
 
@@ -514,21 +563,27 @@ export async function runImportJob<T extends Record<string, any>>(
     // eslint-disable-next-line no-constant-condition
     while (true) {
       const { data: ok } = await client.rpc("import_acquire_lock", {
-        _table: table, _job: jobId,
+        _table: table,
+        _job: jobId,
       });
       if (ok) break;
       if (Date.now() - waitStart > maxWaitMs) {
         await client.rpc("import_job_finalize", {
-          _job: jobId, _status: "failed",
+          _job: jobId,
+          _status: "failed",
           _stats: { error_summary: "lock_timeout", duration_ms: Date.now() - startedAt },
         });
         throw new Error("عملية استيراد أخرى قيد التنفيذ على نفس الجدول — حاول لاحقاً");
       }
       await new Promise((r) => setTimeout(r, 750));
     }
-    await client.from("import_jobs").update({
-      status: "running", started_at: new Date().toISOString(),
-    }).eq("id", jobId);
+    await client
+      .from("import_jobs")
+      .update({
+        status: "running",
+        started_at: new Date().toISOString(),
+      })
+      .eq("id", jobId);
   }
 
   // ---- 5) Chunked upserts via atomic RPC ------------------------------------
@@ -550,15 +605,24 @@ export async function runImportJob<T extends Record<string, any>>(
       // بوابة الإيقاف المؤقت — تُفحص عند حدود الشريحة فقط حفاظاً على الذرية.
       if (control?.isPaused()) {
         onProgress?.({
-          processed: cursor, total, inserted, updated, failed,
-          etaMs: null, phase: "write", paused: true,
+          processed: cursor,
+          total,
+          inserted,
+          updated,
+          failed,
+          etaMs: null,
+          phase: "write",
+          paused: true,
           failedChunks: failedChunkOffsets.length,
         });
         await control.waitWhilePaused();
       }
       if (jobId) {
         const { data: st } = await client
-          .from("import_jobs").select("status").eq("id", jobId).maybeSingle();
+          .from("import_jobs")
+          .select("status")
+          .eq("id", jobId)
+          .maybeSingle();
         if (st?.status === "cancelled") throw new Error("cancelled_by_user");
       }
 
@@ -573,53 +637,60 @@ export async function runImportJob<T extends Record<string, any>>(
         failed += res.failedRows.length;
         failedRows.push(...res.failedRows);
       } else {
-      try {
-        // نسخة احتياطية للصفوف الحالية قبل الكتابة — تتيح «تراجع عن آخر استيراد».
-        if (jobId) {
-          const keys = chunk.map((r: any) =>
-            Object.fromEntries(key.cols.map((c) => [c, r[c] == null ? null : String(r[c])])),
-          );
-          const { error: snapErr } = await client.rpc("import_capture_snapshot", {
-            _job: jobId, _table: table, _key_cols: key.cols, _keys: keys as any,
-          });
-          if (snapErr && strict) throw snapErr;
-        }
-        // ميزانية زمنية لكل شريحة: تُلغى بأمان عند التجاوز بدل تعليق المهمة.
-        const { data, error } = (await withJobBudget("import_chunk", () =>
-          measure("import_chunk", () =>
-            client.rpc("import_upsert_chunk", {
+        try {
+          // نسخة احتياطية للصفوف الحالية قبل الكتابة — تتيح «تراجع عن آخر استيراد».
+          if (jobId) {
+            const keys = chunk.map((r: any) =>
+              Object.fromEntries(key.cols.map((c) => [c, r[c] == null ? null : String(r[c])])),
+            );
+            const { error: snapErr } = await client.rpc("import_capture_snapshot", {
+              _job: jobId,
               _table: table,
-              _rows: chunk as any,
-              _on_conflict: onConflict,
-            }),
-          ),
-        )) as { data: any; error: any };
+              _key_cols: key.cols,
+              _keys: keys as any,
+            });
+            if (snapErr && strict) throw snapErr;
+          }
+          // ميزانية زمنية لكل شريحة: تُلغى بأمان عند التجاوز بدل تعليق المهمة.
+          const { data, error } = (await withJobBudget("import_chunk", () =>
+            measure("import_chunk", () =>
+              client.rpc("import_upsert_chunk", {
+                _table: table,
+                _rows: chunk as any,
+                _on_conflict: onConflict,
+              }),
+            ),
+          )) as { data: any; error: any };
 
-        if (error) throw error;
-        inserted += Number((data as any)?.inserted ?? 0);
-        updated += Number((data as any)?.updated ?? 0);
-      } catch (chunkErr: any) {
-        if (strict || !isRowIsolationError(chunkErr)) throw chunkErr;
-        // لا تقسّم الدفعة عند خطأ SQL عام أو صلاحيات أو شبكة؛ التقسيم مخصص
-        // لأخطاء الصف/القيود فقط، وإلا يتحول خطأ واحد إلى مئات الطلبات الفاشلة.
-        const res = await writeWithIsolation(client, table, chunk, onConflict, i, signal);
-        inserted += res.inserted;
-        updated += res.updated;
-        failed += res.failedRows.length;
-        failedRows.push(...res.failedRows);
-        if (res.failedRows.length) failedChunkOffsets.push(i);
+          if (error) throw error;
+          inserted += Number((data as any)?.inserted ?? 0);
+          updated += Number((data as any)?.updated ?? 0);
+        } catch (chunkErr: any) {
+          if (strict || !isRowIsolationError(chunkErr)) throw chunkErr;
+          // لا تقسّم الدفعة عند خطأ SQL عام أو صلاحيات أو شبكة؛ التقسيم مخصص
+          // لأخطاء الصف/القيود فقط، وإلا يتحول خطأ واحد إلى مئات الطلبات الفاشلة.
+          const res = await writeWithIsolation(client, table, chunk, onConflict, i, signal);
+          inserted += res.inserted;
+          updated += res.updated;
+          failed += res.failedRows.length;
+          failedRows.push(...res.failedRows);
+          if (res.failedRows.length) failedChunkOffsets.push(i);
+        }
       }
-      }
-
 
       cursor = i + chunk.length;
 
       // Update progress in DB + fire callback
       if (jobId) {
-        await client.from("import_jobs").update({
-          rows_inserted: inserted, rows_updated: updated,
-          rows_failed: failed + rejected.length, resume_cursor: cursor,
-        }).eq("id", jobId);
+        await client
+          .from("import_jobs")
+          .update({
+            rows_inserted: inserted,
+            rows_updated: updated,
+            rows_failed: failed + rejected.length,
+            resume_cursor: cursor,
+          })
+          .eq("id", jobId);
       }
 
       if (onProgress) {
@@ -628,8 +699,15 @@ export async function runImportJob<T extends Record<string, any>>(
         const etaMs = total > cursor ? Math.round((total - cursor) / Math.max(rate, 0.001)) : 0;
         const rowsPerSec = Math.round((cursor / Math.max(elapsed, 1)) * 1000);
         onProgress({
-          processed: cursor, total, inserted, updated, failed, etaMs,
-          phase: "write", rowsPerSec, paused: false,
+          processed: cursor,
+          total,
+          inserted,
+          updated,
+          failed,
+          etaMs,
+          phase: "write",
+          rowsPerSec,
+          paused: false,
           failedChunks: failedChunkOffsets.length,
         });
       }
@@ -657,7 +735,8 @@ export async function runImportJob<T extends Record<string, any>>(
       failed === 0 && rejected.length === 0 ? "completed" : "failed";
     if (jobId) {
       await client.rpc("import_job_finalize", {
-        _job: jobId, _status: status,
+        _job: jobId,
+        _status: status,
         _stats: {
           duration_ms: Date.now() - startedAt,
           rows_read: rows.length,
@@ -673,8 +752,13 @@ export async function runImportJob<T extends Record<string, any>>(
     }
 
     return {
-      jobId, written: inserted + updated, inserted, updated,
-      deduped: duplicated, failed: failed + rejected.length, read: rows.length,
+      jobId,
+      written: inserted + updated,
+      inserted,
+      updated,
+      deduped: duplicated,
+      failed: failed + rejected.length,
+      read: rows.length,
       durationMs: Date.now() - startedAt,
       status: status as ImportJobResult["status"],
       failedChunkOffsets: [...failedChunkOffsets],
@@ -683,7 +767,8 @@ export async function runImportJob<T extends Record<string, any>>(
     if (jobId) {
       const isCancel = String(fatal?.message).includes("cancelled_by_user");
       await client.rpc("import_job_finalize", {
-        _job: jobId, _status: isCancel ? "cancelled" : "failed",
+        _job: jobId,
+        _status: isCancel ? "cancelled" : "failed",
         _stats: {
           duration_ms: Date.now() - startedAt,
           rows_read: rows.length,
@@ -721,7 +806,6 @@ export async function undoImportJob(client: any, jobId: string): Promise<UndoImp
 
 // ---------- Legacy compatibility ---------------------------------------------
 
-
 /** @deprecated — use runImportJob. Kept as a thin wrapper so existing code paths continue to run through the unified engine. */
 export async function upsertBatch<T extends Record<string, any>>(
   client: any,
@@ -730,7 +814,12 @@ export async function upsertBatch<T extends Record<string, any>>(
   chunkSize = 500,
 ): Promise<{ written: number; deduped: number }> {
   const res = await runImportJob({
-    client, table, rows, chunkSize, source: "ui_legacy", skipJobLog: false,
+    client,
+    table,
+    rows,
+    chunkSize,
+    source: "ui_legacy",
+    skipJobLog: false,
   });
   return { written: res.written, deduped: res.deduped };
 }

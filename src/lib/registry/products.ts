@@ -102,7 +102,10 @@ export function __setProductModeForTests(mode: ProductMode | null) {
 }
 
 /** هل ينتمي هذا النطاق إلى الحزمة الحالية؟ */
-export function isScopeActive(scope: ProductScope, mode: ProductMode = activeProductMode()): boolean {
+export function isScopeActive(
+  scope: ProductScope,
+  mode: ProductMode = activeProductMode(),
+): boolean {
   if (scope === "shared") return true;
   if (mode === "suite") return true;
   return scope === mode;

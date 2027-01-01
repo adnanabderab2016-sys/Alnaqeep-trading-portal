@@ -48,7 +48,11 @@ export const Route = createFileRoute("/admin/pricing")({
   head: () => ({
     meta: [
       { title: "محرك التسعير الذكي | بوابة النقيب الذكية" },
-      { name: "description", content: "قواعد التسعير حسب الصنف والوحدة والمجموعة مع معاينة واعتماد وقفل السعر اليدوي وسجل التغييرات." },
+      {
+        name: "description",
+        content:
+          "قواعد التسعير حسب الصنف والوحدة والمجموعة مع معاينة واعتماد وقفل السعر اليدوي وسجل التغييرات.",
+      },
     ],
   }),
   component: PricingPage,
@@ -70,9 +74,16 @@ function PricingPage() {
     queryKey: ["pricing-rules"],
     enabled: canView,
     queryFn: async () => {
-      const { data, error } = await supabase.from("pricing_rules" as any).select("*").order("created_at", { ascending: false });
+      const { data, error } = await supabase
+        .from("pricing_rules" as any)
+        .select("*")
+        .order("created_at", { ascending: false });
       if (error) throw error;
-      return ((data ?? []) as any[]).map((r) => ({ ...r, value: Number(r.value), rounding: Number(r.rounding) })) as PricingRule[];
+      return ((data ?? []) as any[]).map((r) => ({
+        ...r,
+        value: Number(r.value),
+        rounding: Number(r.rounding),
+      })) as PricingRule[];
     },
   });
 
@@ -93,11 +104,16 @@ function PricingPage() {
           if (pp.is_locked) locked[pp.tier as Tier] = true;
         });
         return {
-          productId: p.id, name: p.name, sku: p.sku, categoryId: p.category_id ?? null,
+          productId: p.id,
+          name: p.name,
+          sku: p.sku,
+          categoryId: p.category_id ?? null,
           unit: p.unit ?? null,
           // «السعر الأساسي» هو المرجع الوحيد لكل الاحتسابات.
           base: canonicalBasePrice(current),
-          cost: null, current, locked,
+          cost: null,
+          current,
+          locked,
         };
       });
     },
@@ -106,7 +122,8 @@ function PricingPage() {
   const { data: categories } = useQuery({
     queryKey: ["pricing-categories"],
     enabled: canView,
-    queryFn: async () => (await supabase.from("categories").select("id,name").order("name")).data ?? [],
+    queryFn: async () =>
+      (await supabase.from("categories").select("id,name").order("name")).data ?? [],
   });
 
   const { data: log } = useQuery({
@@ -115,7 +132,9 @@ function PricingPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("price_change_log" as any)
-        .select("id,product_id,tier,old_price,new_price,source,reason,created_at,products(name,sku)")
+        .select(
+          "id,product_id,tier,old_price,new_price,source,reason,created_at,products(name,sku)",
+        )
         .order("created_at", { ascending: false })
         .limit(300);
       return (data ?? []) as any[];
@@ -124,12 +143,18 @@ function PricingPage() {
 
   const units = useMemo(() => {
     const s = new Set<string>();
-    (targets ?? []).forEach((t) => { if (t.unit) s.add(t.unit); });
+    (targets ?? []).forEach((t) => {
+      if (t.unit) s.add(t.unit);
+    });
     return [...s].sort();
   }, [targets]);
 
   if (!canView) {
-    return <div className="p-10 text-center text-muted-foreground text-sm">لا تملك صلاحية عرض محرك التسعير</div>;
+    return (
+      <div className="p-10 text-center text-muted-foreground text-sm">
+        لا تملك صلاحية عرض محرك التسعير
+      </div>
+    );
   }
 
   return (
@@ -143,17 +168,21 @@ function PricingPage() {
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {([
-          ["rules", "القواعد"],
-          ["preview", "المعاينة والاعتماد"],
-          ["locks", "قفل السعر اليدوي"],
-          ["log", "سجل التغييرات"],
-        ] as [TabKey, string][]).map(([k, label]) => (
+        {(
+          [
+            ["rules", "القواعد"],
+            ["preview", "المعاينة والاعتماد"],
+            ["locks", "قفل السعر اليدوي"],
+            ["log", "سجل التغييرات"],
+          ] as [TabKey, string][]
+        ).map(([k, label]) => (
           <button
             key={k}
             onClick={() => setTab(k)}
             className={`h-9 px-3 rounded-full text-xs font-bold border transition ${
-              tab === k ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-muted"
+              tab === k
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card hover:bg-muted"
             }`}
           >
             {label}
@@ -196,7 +225,15 @@ function PricingPage() {
 }
 
 /* ─────────────────────── القواعد ─────────────────────── */
-function RulesTab({ rules, products, categories, units, canManage, canApply, onChanged }: {
+function RulesTab({
+  rules,
+  products,
+  categories,
+  units,
+  canManage,
+  canApply,
+  onChanged,
+}: {
   rules: PricingRule[];
   products: PricingTarget[];
   categories: { id: string; name: string }[];
@@ -224,7 +261,12 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
     setBusy(true);
     const tiers: Tier[] = tier === "both" ? ["wholesale", "retail"] : [tier];
     const payloads: any[] = tiers.map((t) => ({
-      scope, tier: t, mode, basis, value: Number(value) || 0, rounding: Number(rounding) || 0,
+      scope,
+      tier: t,
+      mode,
+      basis,
+      value: Number(value) || 0,
+      rounding: Number(rounding) || 0,
       notes: notes || null,
       product_id: scope === "product" ? refId : null,
       category_id: scope === "category" ? refId : null,
@@ -234,9 +276,14 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
       .from("pricing_rules" as any)
       .insert(payloads)
       .select("*");
-    if (error) { setBusy(false); return toast.error(error.message); }
+    if (error) {
+      setBusy(false);
+      return toast.error(error.message);
+    }
     const createdRules = ((created ?? []) as any[]).map((c) => ({
-      ...c, value: Number(c.value), rounding: Number(c.rounding),
+      ...c,
+      value: Number(c.value),
+      rounding: Number(c.rounding),
     })) as PricingRule[];
     for (const c of createdRules) {
       await logAudit("pricing_rule_create", "pricing_rules", c.id, c as any);
@@ -246,11 +293,19 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
     if (autoApply && canApply && createdRules.length) {
       try {
         // تسلسل كامل: السعر الأساسي ← جملة ← تجزئة، لكل القواعد الفعّالة.
-        const res = await applyPricingCascade([...rules.filter((x) => x.is_active), ...createdRules], products, {
-          source: "rule_auto",
-          reason: `اعتماد قاعدة ${SCOPE_LABEL[scope]}`,
-        });
-        toast.success(res.applied ? `تمت إضافة القاعدة وتحديث ${res.applied} سعر فعليًا` : "تمت إضافة القاعدة — لا توجد أسعار تحتاج تغييرًا");
+        const res = await applyPricingCascade(
+          [...rules.filter((x) => x.is_active), ...createdRules],
+          products,
+          {
+            source: "rule_auto",
+            reason: `اعتماد قاعدة ${SCOPE_LABEL[scope]}`,
+          },
+        );
+        toast.success(
+          res.applied
+            ? `تمت إضافة القاعدة وتحديث ${res.applied} سعر فعليًا`
+            : "تمت إضافة القاعدة — لا توجد أسعار تحتاج تغييرًا",
+        );
       } catch (e: any) {
         toast.error(`أضيفت القاعدة لكن تعذّر التطبيق: ${e?.message ?? e}`);
       }
@@ -258,14 +313,17 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
       toast.success("تمت إضافة القاعدة");
     }
     setBusy(false);
-    setNotes(""); setValue(0);
+    setNotes("");
+    setValue(0);
     onChanged();
   };
 
-
   const toggleActive = async (r: PricingRule) => {
     const next = !r.is_active;
-    const { error } = await supabase.from("pricing_rules" as any).update({ is_active: next }).eq("id", r.id);
+    const { error } = await supabase
+      .from("pricing_rules" as any)
+      .update({ is_active: next })
+      .eq("id", r.id);
     if (error) return toast.error(error.message);
     if (canApply) {
       try {
@@ -275,15 +333,25 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
           { source: "rule_toggle", reason: next ? "تفعيل قاعدة" : "إيقاف قاعدة" },
         );
         if (res.applied) toast.success(`تم تحديث ${res.applied} سعر`);
-      } catch (e: any) { toast.error(e?.message ?? String(e)); }
+      } catch (e: any) {
+        toast.error(e?.message ?? String(e));
+      }
     }
     onChanged();
   };
 
   const removeRule = async (r: PricingRule) => {
     if (!guardSensitive("record.delete")) return;
-    if (!confirm("حذف هذه القاعدة؟ ستعود أعمدة الجملة/التجزئة غير المحكومة بقاعدة إلى «السعر الأساسي».")) return;
-    const { error } = await supabase.from("pricing_rules" as any).delete().eq("id", r.id);
+    if (
+      !confirm(
+        "حذف هذه القاعدة؟ ستعود أعمدة الجملة/التجزئة غير المحكومة بقاعدة إلى «السعر الأساسي».",
+      )
+    )
+      return;
+    const { error } = await supabase
+      .from("pricing_rules" as any)
+      .delete()
+      .eq("id", r.id);
     if (error) return toast.error(error.message);
     await logAudit("pricing_rule_delete", "pricing_rules", r.id, {});
     // إعادة احتساب فورية: بلا قاعدة ← الجملة والتجزئة = السعر الأساسي.
@@ -294,15 +362,19 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
           products,
           { source: "rule_delete", reason: "حذف قاعدة — إرجاع الأسعار للسعر الأساسي" },
         );
-        toast.success(res.applied ? `تم حذف القاعدة وإرجاع ${res.applied} سعر للسعر الأساسي` : "تم حذف القاعدة");
-      } catch (e: any) { toast.error(e?.message ?? String(e)); }
+        toast.success(
+          res.applied ? `تم حذف القاعدة وإرجاع ${res.applied} سعر للسعر الأساسي` : "تم حذف القاعدة",
+        );
+      } catch (e: any) {
+        toast.error(e?.message ?? String(e));
+      }
     }
     onChanged();
   };
 
-
   const refLabel = (r: PricingRule) => {
-    if (r.scope === "product") return products.find((p) => p.productId === r.product_id)?.name ?? "-";
+    if (r.scope === "product")
+      return products.find((p) => p.productId === r.product_id)?.name ?? "-";
     if (r.scope === "category") return categories.find((c) => c.id === r.category_id)?.name ?? "-";
     if (r.scope === "unit") return r.unit ?? "-";
     return "كل الأصناف";
@@ -312,58 +384,136 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
     <div className="space-y-4">
       {canManage && (
         <div className="rounded-2xl border bg-card p-4 space-y-3">
-          <div className="font-bold text-sm flex items-center gap-2"><Plus className="w-4 h-4 text-primary" /> قاعدة تسعير جديدة</div>
+          <div className="font-bold text-sm flex items-center gap-2">
+            <Plus className="w-4 h-4 text-primary" /> قاعدة تسعير جديدة
+          </div>
           <div className="grid md:grid-cols-4 gap-3">
             <Field label="النطاق">
-              <select value={scope} onChange={(e) => { setScope(e.target.value as RuleScope); setRefId(""); }} className="input">
-                {RULE_SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABEL[s]}</option>)}
+              <select
+                value={scope}
+                onChange={(e) => {
+                  setScope(e.target.value as RuleScope);
+                  setRefId("");
+                }}
+                className="input"
+              >
+                {RULE_SCOPES.map((s) => (
+                  <option key={s} value={s}>
+                    {SCOPE_LABEL[s]}
+                  </option>
+                ))}
               </select>
             </Field>
             {scope !== "default" && (
-              <Field label={scope === "product" ? "الصنف" : scope === "category" ? "المجموعة" : "الوحدة"}>
+              <Field
+                label={scope === "product" ? "الصنف" : scope === "category" ? "المجموعة" : "الوحدة"}
+              >
                 <select value={refId} onChange={(e) => setRefId(e.target.value)} className="input">
                   <option value="">— اختر —</option>
-                  {scope === "product" && products.map((p) => <option key={p.productId} value={p.productId}>{p.name}</option>)}
-                  {scope === "category" && categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-                  {scope === "unit" && units.map((u) => <option key={u} value={u}>{u}</option>)}
+                  {scope === "product" &&
+                    products.map((p) => (
+                      <option key={p.productId} value={p.productId}>
+                        {p.name}
+                      </option>
+                    ))}
+                  {scope === "category" &&
+                    categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  {scope === "unit" &&
+                    units.map((u) => (
+                      <option key={u} value={u}>
+                        {u}
+                      </option>
+                    ))}
                 </select>
               </Field>
             )}
             <Field label="المستوى">
-              <select value={tier} onChange={(e) => setTier(e.target.value as Tier | "both")} className="input">
+              <select
+                value={tier}
+                onChange={(e) => setTier(e.target.value as Tier | "both")}
+                className="input"
+              >
                 <option value="both">الجملة والتجزئة معًا</option>
-                {ALL_TIERS.map((t) => <option key={t} value={t}>{TIER_LABEL[t]}</option>)}
+                {ALL_TIERS.map((t) => (
+                  <option key={t} value={t}>
+                    {TIER_LABEL[t]}
+                  </option>
+                ))}
               </select>
             </Field>
 
             <Field label="طريقة الاحتساب">
-              <select value={mode} onChange={(e) => setMode(e.target.value as RuleMode)} className="input">
-                {RULE_MODES.map((m) => <option key={m} value={m}>{MODE_LABEL[m]}</option>)}
+              <select
+                value={mode}
+                onChange={(e) => setMode(e.target.value as RuleMode)}
+                className="input"
+              >
+                {RULE_MODES.map((m) => (
+                  <option key={m} value={m}>
+                    {MODE_LABEL[m]}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="الأساس">
-              <select value={basis} onChange={(e) => setBasis(e.target.value as RuleBasis)} className="input">
-                {RULE_BASES.map((b) => <option key={b} value={b}>{BASIS_LABEL[b]}</option>)}
+              <select
+                value={basis}
+                onChange={(e) => setBasis(e.target.value as RuleBasis)}
+                className="input"
+              >
+                {RULE_BASES.map((b) => (
+                  <option key={b} value={b}>
+                    {BASIS_LABEL[b]}
+                  </option>
+                ))}
               </select>
             </Field>
             <Field label="القيمة">
-              <input type="number" step="0.01" value={value} onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => setValue(Number(e.target.value))} className="input" />
+              <input
+                type="number"
+                step="0.01"
+                value={value}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setValue(Number(e.target.value))}
+                className="input"
+              />
             </Field>
             <Field label="التقريب (0 = بدون)">
-              <input type="number" step="0.01" value={rounding} onFocus={(e) => e.currentTarget.select()}
-                onChange={(e) => setRounding(Number(e.target.value))} className="input" />
+              <input
+                type="number"
+                step="0.01"
+                value={rounding}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setRounding(Number(e.target.value))}
+                className="input"
+              />
             </Field>
             <Field label="ملاحظات">
-              <input value={notes} onChange={(e) => setNotes(e.target.value)} className="input" placeholder="اختياري" />
+              <input
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                className="input"
+                placeholder="اختياري"
+              />
             </Field>
           </div>
           <label className="flex items-center gap-2 text-xs font-bold">
-            <input type="checkbox" checked={autoApply} onChange={(e) => setAutoApply(e.target.checked)} />
+            <input
+              type="checkbox"
+              checked={autoApply}
+              onChange={(e) => setAutoApply(e.target.checked)}
+            />
             تطبيق القاعدة فورًا على أسعار الأصناف عند الإضافة
           </label>
-          <button disabled={busy} onClick={addRule}
-            className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm disabled:opacity-50 flex items-center gap-1">
+          <button
+            disabled={busy}
+            onClick={addRule}
+            className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm disabled:opacity-50 flex items-center gap-1"
+          >
             <Plus className="w-4 h-4" /> إضافة القاعدة
           </button>
         </div>
@@ -373,8 +523,15 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
         <table className="w-full text-xs">
           <thead className="bg-muted/50 text-muted-foreground">
             <tr>
-              <Th>النطاق</Th><Th>المرجع</Th><Th>المستوى</Th><Th>الاحتساب</Th><Th>الأساس</Th>
-              <Th>القيمة</Th><Th>التقريب</Th><Th>الحالة</Th><Th>—</Th>
+              <Th>النطاق</Th>
+              <Th>المرجع</Th>
+              <Th>المستوى</Th>
+              <Th>الاحتساب</Th>
+              <Th>الأساس</Th>
+              <Th>القيمة</Th>
+              <Th>التقريب</Th>
+              <Th>الحالة</Th>
+              <Th>—</Th>
             </tr>
           </thead>
           <tbody className="divide-y">
@@ -388,19 +545,30 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
                 <Td>{r.value}</Td>
                 <Td>{r.rounding || "-"}</Td>
                 <Td>
-                  <button disabled={!canManage} onClick={() => toggleActive(r)}
-                    className={`px-2 py-1 rounded-full font-semibold ${r.is_active ? "bg-emerald-100 text-emerald-700" : "bg-muted"}`}>
+                  <button
+                    disabled={!canManage}
+                    onClick={() => toggleActive(r)}
+                    className={`px-2 py-1 rounded-full font-semibold ${r.is_active ? "bg-emerald-100 text-emerald-700" : "bg-muted"}`}
+                  >
                     {r.is_active ? "مفعّلة" : "موقوفة"}
                   </button>
                 </Td>
                 <Td>
                   {canManage && (
-                    <button onClick={() => removeRule(r)} className="text-destructive"><Trash2 className="w-4 h-4" /></button>
+                    <button onClick={() => removeRule(r)} className="text-destructive">
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   )}
                 </Td>
               </tr>
             ))}
-            {!rules.length && <tr><td colSpan={9} className="p-8 text-center text-muted-foreground">لا توجد قواعد بعد</td></tr>}
+            {!rules.length && (
+              <tr>
+                <td colSpan={9} className="p-8 text-center text-muted-foreground">
+                  لا توجد قواعد بعد
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -409,8 +577,16 @@ function RulesTab({ rules, products, categories, units, canManage, canApply, onC
 }
 
 /* ─────────────────────── المعاينة والاعتماد ─────────────────────── */
-function PreviewTab({ rules, targets, canApply, onApplied }: {
-  rules: PricingRule[]; targets: PricingTarget[]; canApply: boolean; onApplied: () => void;
+function PreviewTab({
+  rules,
+  targets,
+  canApply,
+  onApplied,
+}: {
+  rules: PricingRule[];
+  targets: PricingTarget[];
+  canApply: boolean;
+  onApplied: () => void;
 }) {
   const [tiers, setTiers] = useState<Tier[]>([...ALL_TIERS]);
   const [q, setQ] = useState("");
@@ -424,8 +600,18 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
   const summary = useMemo(() => summarizePreview(lines), [lines]);
   const visible = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = lines.filter((l) => l.willApply || l.locked || l.skipReason === "missing_basis" || l.skipReason === "invalid_result");
-    return s ? base.filter((l) => l.name.toLowerCase().includes(s) || (l.sku ?? "").toLowerCase().includes(s)) : base;
+    const base = lines.filter(
+      (l) =>
+        l.willApply ||
+        l.locked ||
+        l.skipReason === "missing_basis" ||
+        l.skipReason === "invalid_result",
+    );
+    return s
+      ? base.filter(
+          (l) => l.name.toLowerCase().includes(s) || (l.sku ?? "").toLowerCase().includes(s),
+        )
+      : base;
   }, [lines, q]);
 
   const apply = async () => {
@@ -454,14 +640,23 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
           {ALL_TIERS.map((t) => {
             const on = tiers.includes(t);
             return (
-              <button key={t} onClick={() => { setTiers((prev) => on ? prev.filter((x) => x !== t) : [...prev, t]); setRan(false); }}
-                className={`h-8 px-3 rounded-full text-xs font-bold border ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}>
+              <button
+                key={t}
+                onClick={() => {
+                  setTiers((prev) => (on ? prev.filter((x) => x !== t) : [...prev, t]));
+                  setRan(false);
+                }}
+                className={`h-8 px-3 rounded-full text-xs font-bold border ${on ? "bg-primary text-primary-foreground border-primary" : "bg-background"}`}
+              >
                 {TIER_LABEL[t]}
               </button>
             );
           })}
-          <button onClick={() => setRan(true)} disabled={!tiers.length}
-            className="h-9 px-4 rounded-lg bg-gold text-gold-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50 mr-auto">
+          <button
+            onClick={() => setRan(true)}
+            disabled={!tiers.length}
+            className="h-9 px-4 rounded-lg bg-gold text-gold-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50 mr-auto"
+          >
             <Play className="w-4 h-4" /> تشغيل المعاينة
           </button>
         </div>
@@ -484,12 +679,19 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
           <div className="flex items-center gap-2">
             <div className="relative flex-1">
               <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث في المعاينة..."
-                className="pr-9 pl-3 h-10 rounded-lg border bg-background w-full text-sm" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="بحث في المعاينة..."
+                className="pr-9 pl-3 h-10 rounded-lg border bg-background w-full text-sm"
+              />
             </div>
             {canApply && (
-              <button disabled={busy || !summary.willApply} onClick={apply}
-                className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50">
+              <button
+                disabled={busy || !summary.willApply}
+                onClick={apply}
+                className="h-10 px-4 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
+              >
                 <CheckCircle2 className="w-4 h-4" /> اعتماد وتطبيق ({summary.willApply})
               </button>
             )}
@@ -498,24 +700,62 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
           <div className="rounded-2xl border bg-card overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-muted/50 text-muted-foreground">
-                <tr><Th>الصنف</Th><Th>رقم الصنف</Th><Th>المستوى</Th><Th>الحالي</Th><Th>الجديد</Th><Th>الفرق</Th><Th>القاعدة</Th><Th>الحالة</Th></tr>
+                <tr>
+                  <Th>الصنف</Th>
+                  <Th>رقم الصنف</Th>
+                  <Th>المستوى</Th>
+                  <Th>الحالي</Th>
+                  <Th>الجديد</Th>
+                  <Th>الفرق</Th>
+                  <Th>القاعدة</Th>
+                  <Th>الحالة</Th>
+                </tr>
               </thead>
               <tbody className="divide-y">
                 {visible.slice(0, 500).map((l, i) => (
-                  <tr key={`${l.productId}-${l.tier}-${i}`} className={l.locked ? "bg-amber-50/60" : ""}>
+                  <tr
+                    key={`${l.productId}-${l.tier}-${i}`}
+                    className={l.locked ? "bg-amber-50/60" : ""}
+                  >
                     <Td>{l.name}</Td>
                     <Td>{l.sku ?? "-"}</Td>
                     <Td>{TIER_LABEL[l.tier]}</Td>
                     <Td>{formatMoney(l.currentPrice)}</Td>
                     <Td className="font-bold">{formatMoney(l.nextPrice)}</Td>
-                    <Td className={l.delta > 0 ? "text-emerald-700" : l.delta < 0 ? "text-destructive" : ""}>
-                      {l.delta === 0 ? "-" : `${l.delta > 0 ? "+" : ""}${l.delta.toFixed(2)} (${l.deltaPct.toFixed(1)}%)`}
+                    <Td
+                      className={
+                        l.delta > 0 ? "text-emerald-700" : l.delta < 0 ? "text-destructive" : ""
+                      }
+                    >
+                      {l.delta === 0
+                        ? "-"
+                        : `${l.delta > 0 ? "+" : ""}${l.delta.toFixed(2)} (${l.deltaPct.toFixed(1)}%)`}
                     </Td>
                     <Td>{l.scope ? SCOPE_LABEL[l.scope] : "-"}</Td>
-                    <Td>{l.locked ? <span className="text-amber-700 font-semibold flex items-center gap-1"><Lock className="w-3 h-3" /> مقفول</span> : l.skipReason === "missing_basis" ? <span className="text-amber-700 font-semibold">يتطلب أساسًا صالحًا</span> : l.skipReason === "invalid_result" ? <span className="text-amber-700 font-semibold">سعر ناتج غير صالح</span> : l.willApply ? "سيُطبَّق" : "بدون تغيير"}</Td>
+                    <Td>
+                      {l.locked ? (
+                        <span className="text-amber-700 font-semibold flex items-center gap-1">
+                          <Lock className="w-3 h-3" /> مقفول
+                        </span>
+                      ) : l.skipReason === "missing_basis" ? (
+                        <span className="text-amber-700 font-semibold">يتطلب أساسًا صالحًا</span>
+                      ) : l.skipReason === "invalid_result" ? (
+                        <span className="text-amber-700 font-semibold">سعر ناتج غير صالح</span>
+                      ) : l.willApply ? (
+                        "سيُطبَّق"
+                      ) : (
+                        "بدون تغيير"
+                      )}
+                    </Td>
                   </tr>
                 ))}
-                {!visible.length && <tr><td colSpan={8} className="p-8 text-center text-muted-foreground">لا نتائج للمعاينة</td></tr>}
+                {!visible.length && (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-muted-foreground">
+                      لا نتائج للمعاينة
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
@@ -533,13 +773,23 @@ function PreviewTab({ rules, targets, canApply, onApplied }: {
 }
 
 /* ─────────────────────── قفل السعر اليدوي ─────────────────────── */
-function LocksTab({ targets, canLock, onChanged }: {
-  targets: PricingTarget[]; canLock: boolean; onChanged: () => void;
+function LocksTab({
+  targets,
+  canLock,
+  onChanged,
+}: {
+  targets: PricingTarget[];
+  canLock: boolean;
+  onChanged: () => void;
 }) {
   const [q, setQ] = useState("");
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
-    const base = s ? targets.filter((t) => t.name.toLowerCase().includes(s) || (t.sku ?? "").toLowerCase().includes(s)) : targets;
+    const base = s
+      ? targets.filter(
+          (t) => t.name.toLowerCase().includes(s) || (t.sku ?? "").toLowerCase().includes(s),
+        )
+      : targets;
     return base.slice(0, 300);
   }, [targets, q]);
 
@@ -547,8 +797,13 @@ function LocksTab({ targets, canLock, onChanged }: {
     const { data: userRes } = await supabase.auth.getUser();
     const { error } = await supabase
       .from("product_prices")
-      .update({ is_locked: !locked, locked_by: !locked ? userRes?.user?.id ?? null : null, locked_at: !locked ? new Date().toISOString() : null } as any)
-      .eq("product_id", productId).eq("tier", tier);
+      .update({
+        is_locked: !locked,
+        locked_by: !locked ? (userRes?.user?.id ?? null) : null,
+        locked_at: !locked ? new Date().toISOString() : null,
+      } as any)
+      .eq("product_id", productId)
+      .eq("tier", tier);
     if (error) return toast.error(error.message);
     await logAudit(locked ? "price_unlock" : "price_lock", "product_prices", productId, { tier });
     toast.success(locked ? "تم فك القفل" : "تم قفل السعر");
@@ -558,30 +813,46 @@ function LocksTab({ targets, canLock, onChanged }: {
   return (
     <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
-        السعر المقفول لا يتغير عبر محرك التسعير ولا عبر أي تحديث آلي — الحماية مطبَّقة أيضًا على مستوى قاعدة البيانات.
+        السعر المقفول لا يتغير عبر محرك التسعير ولا عبر أي تحديث آلي — الحماية مطبَّقة أيضًا على
+        مستوى قاعدة البيانات.
       </p>
       <div className="relative">
         <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث عن صنف..."
-          className="pr-9 pl-3 h-10 rounded-lg border bg-background w-full text-sm" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="بحث عن صنف..."
+          className="pr-9 pl-3 h-10 rounded-lg border bg-background w-full text-sm"
+        />
       </div>
       <div className="rounded-2xl border bg-card overflow-x-auto">
         <table className="w-full text-xs">
           <thead className="bg-muted/50 text-muted-foreground">
-            <tr><Th>الصنف</Th>{ALL_TIERS.map((t) => <Th key={t}>{TIER_LABEL[t]}</Th>)}</tr>
+            <tr>
+              <Th>الصنف</Th>
+              {ALL_TIERS.map((t) => (
+                <Th key={t}>{TIER_LABEL[t]}</Th>
+              ))}
+            </tr>
           </thead>
           <tbody className="divide-y">
             {list.map((t) => (
               <tr key={t.productId}>
-                <Td>{t.name}<div className="text-[10px] text-muted-foreground">{t.sku ?? ""}</div></Td>
+                <Td>
+                  {t.name}
+                  <div className="text-[10px] text-muted-foreground">{t.sku ?? ""}</div>
+                </Td>
                 {ALL_TIERS.map((tier) => {
                   const locked = !!t.locked[tier];
                   return (
                     <Td key={tier}>
-                      <button disabled={!canLock} onClick={() => toggle(t.productId, tier, locked)}
+                      <button
+                        disabled={!canLock}
+                        onClick={() => toggle(t.productId, tier, locked)}
                         className={`h-8 px-2 rounded-lg border text-[11px] font-semibold flex items-center gap-1 ${
                           locked ? "bg-amber-100 text-amber-800 border-amber-300" : "hover:bg-muted"
-                        } ${canLock ? "" : "opacity-50 cursor-not-allowed"}`}>
+                        } ${canLock ? "" : "opacity-50 cursor-not-allowed"}`}
+                      >
                         {locked ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
                         {formatMoney(t.current[tier])}
                       </button>
@@ -590,7 +861,13 @@ function LocksTab({ targets, canLock, onChanged }: {
                 })}
               </tr>
             ))}
-            {!list.length && <tr><td colSpan={4} className="p-8 text-center text-muted-foreground">لا نتائج</td></tr>}
+            {!list.length && (
+              <tr>
+                <td colSpan={4} className="p-8 text-center text-muted-foreground">
+                  لا نتائج
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -602,10 +879,20 @@ function LocksTab({ targets, canLock, onChanged }: {
 function LogTab({ rows }: { rows: any[] }) {
   return (
     <div className="rounded-2xl border bg-card overflow-x-auto">
-      <div className="p-3 border-b font-bold text-sm flex items-center gap-2"><History className="w-4 h-4 text-primary" /> سجل تغييرات الأسعار</div>
+      <div className="p-3 border-b font-bold text-sm flex items-center gap-2">
+        <History className="w-4 h-4 text-primary" /> سجل تغييرات الأسعار
+      </div>
       <table className="w-full text-xs">
         <thead className="bg-muted/50 text-muted-foreground">
-          <tr><Th>التاريخ</Th><Th>الصنف</Th><Th>المستوى</Th><Th>القديم</Th><Th>الجديد</Th><Th>المصدر</Th><Th>السبب</Th></tr>
+          <tr>
+            <Th>التاريخ</Th>
+            <Th>الصنف</Th>
+            <Th>المستوى</Th>
+            <Th>القديم</Th>
+            <Th>الجديد</Th>
+            <Th>المصدر</Th>
+            <Th>السبب</Th>
+          </tr>
         </thead>
         <tbody className="divide-y">
           {rows.map((r) => (
@@ -619,7 +906,13 @@ function LogTab({ rows }: { rows: any[] }) {
               <Td>{r.reason ?? "-"}</Td>
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan={7} className="p-8 text-center text-muted-foreground">لا توجد تغييرات مسجلة</td></tr>}
+          {!rows.length && (
+            <tr>
+              <td colSpan={7} className="p-8 text-center text-muted-foreground">
+                لا توجد تغييرات مسجلة
+              </td>
+            </tr>
+          )}
         </tbody>
       </table>
     </div>
@@ -647,7 +940,11 @@ function Kpi({ label, value, tone }: { label: string; value: number; tone?: "ok"
   return (
     <div className="rounded-xl border p-2">
       <div className="text-[10px] text-muted-foreground">{label}</div>
-      <div className={`text-lg font-extrabold ${tone === "ok" ? "text-emerald-700" : tone === "warn" ? "text-amber-600" : "text-primary"}`}>{value}</div>
+      <div
+        className={`text-lg font-extrabold ${tone === "ok" ? "text-emerald-700" : tone === "warn" ? "text-amber-600" : "text-primary"}`}
+      >
+        {value}
+      </div>
     </div>
   );
 }

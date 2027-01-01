@@ -38,7 +38,9 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
-    try { localStorage.setItem(KEY, JSON.stringify(items)); } catch {}
+    try {
+      localStorage.setItem(KEY, JSON.stringify(items));
+    } catch {}
   }, [items, hydrated]);
 
   const add: CartCtx["add"] = (item, qty = 1) => {
@@ -46,14 +48,16 @@ export function CartProvider({ children }: { children: ReactNode }) {
       const existing = prev.find((p) => p.productId === item.productId);
       if (existing) {
         // منع التكرار: الصنف الموجود يُحدَّث بآخر كمية مُدخلة بدل إضافته مرة أخرى.
-        return prev.map((p) => p.productId === item.productId ? { ...p, ...item, quantity: qty } : p);
+        return prev.map((p) =>
+          p.productId === item.productId ? { ...p, ...item, quantity: qty } : p,
+        );
       }
       return [...prev, { ...item, quantity: qty }];
     });
   };
   const update = (id: string, qty: number) => {
     if (qty <= 0) return remove(id);
-    setItems((prev) => prev.map((p) => p.productId === id ? { ...p, quantity: qty } : p));
+    setItems((prev) => prev.map((p) => (p.productId === id ? { ...p, quantity: qty } : p)));
   };
   const remove = (id: string) => setItems((prev) => prev.filter((p) => p.productId !== id));
   const clear = () => setItems([]);
@@ -61,7 +65,11 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const total = items.reduce((s, i) => s + i.price * i.quantity, 0);
   const count = items.length;
 
-  return <Ctx.Provider value={{ items, add, update, remove, clear, total, count }}>{children}</Ctx.Provider>;
+  return (
+    <Ctx.Provider value={{ items, add, update, remove, clear, total, count }}>
+      {children}
+    </Ctx.Provider>
+  );
 }
 
 export function useCart() {

@@ -16,9 +16,7 @@ const root = process.cwd();
 const indexHtml = resolve(root, "dist/client/index.html");
 
 const requiredBuildEnv = ["VITE_SUPABASE_URL", "VITE_SUPABASE_PUBLISHABLE_KEY"];
-const missingBuildEnv = requiredBuildEnv.filter(
-  (name) => !String(process.env[name] ?? "").trim(),
-);
+const missingBuildEnv = requiredBuildEnv.filter((name) => !String(process.env[name] ?? "").trim());
 if (missingBuildEnv.length > 0) {
   console.error(
     `::error::Android/web artifact build refused: missing required environment variable(s): ${missingBuildEnv.join(", ")}`,

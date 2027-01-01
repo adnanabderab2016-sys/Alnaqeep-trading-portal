@@ -21,7 +21,8 @@ export async function logError(payload: LogPayload) {
     const key = `${payload.level ?? "error"}|${payload.message}|${payload.url ?? ""}`;
     const now = Date.now();
     if (key === lastKey && now - lastAt < 3000) return;
-    lastKey = key; lastAt = now;
+    lastKey = key;
+    lastAt = now;
 
     // قناة موحدة: العميل لم يعد يكتب في error_logs مباشرة.
     // الدالة الخادمية تشتق المستخدم وتطبق حدًا للمعدل وتنقّي الأسرار.
@@ -55,7 +56,7 @@ export function installGlobalErrorLogger() {
 
   window.addEventListener("unhandledrejection", (e) => {
     const r = (e as PromiseRejectionEvent).reason;
-    const msg = typeof r === "string" ? r : r?.message ?? "Unhandled promise rejection";
+    const msg = typeof r === "string" ? r : (r?.message ?? "Unhandled promise rejection");
     void logError({
       message: msg,
       stack: r?.stack,

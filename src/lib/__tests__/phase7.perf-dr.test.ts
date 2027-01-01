@@ -1,8 +1,18 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  PERF_TARGETS, JOB_TIMEOUT_BUDGETS, withJobBudget, JobTimeoutError,
-  measure, perfSnapshot, resetPerf, percentile, recordLatency,
-  assertStreamable, DatasetTooLargeError, processInBatches, MAX_ROWS_IN_MEMORY,
+  PERF_TARGETS,
+  JOB_TIMEOUT_BUDGETS,
+  withJobBudget,
+  JobTimeoutError,
+  measure,
+  perfSnapshot,
+  resetPerf,
+  percentile,
+  recordLatency,
+  assertStreamable,
+  DatasetTooLargeError,
+  processInBatches,
+  MAX_ROWS_IN_MEMORY,
 } from "@/lib/perf/budgets";
 import { fingerprintRows, verifyRestore } from "@/lib/perf/restore-verify";
 
@@ -50,10 +60,17 @@ describe("Phase 7 — ميزانيات المهل للمهام الخلفية", 
   it("ينهي المهمة المتجاوزة بأمان مع إشارة إلغاء", async () => {
     let aborted = false;
     await expect(
-      withJobBudget("import_chunk", (signal) => new Promise((resolve) => {
-        signal.addEventListener("abort", () => { aborted = true; });
-        setTimeout(resolve, 200);
-      }), 30),
+      withJobBudget(
+        "import_chunk",
+        (signal) =>
+          new Promise((resolve) => {
+            signal.addEventListener("abort", () => {
+              aborted = true;
+            });
+            setTimeout(resolve, 200);
+          }),
+        30,
+      ),
     ).rejects.toBeInstanceOf(JobTimeoutError);
     expect(aborted).toBe(true);
   });
@@ -71,7 +88,8 @@ describe("Phase 7 — منع تحميل مجموعة البيانات كاملة
 
   it("يعالج 50 ألف صف على دفعات دون تجميعها", async () => {
     const rows = Array.from({ length: 50_000 }, (_, i) => i);
-    let maxBatch = 0; let seen = 0;
+    let maxBatch = 0;
+    let seen = 0;
     await processInBatches(rows, 1000, async (batch) => {
       maxBatch = Math.max(maxBatch, batch.length);
       seen += batch.length;
@@ -96,7 +114,10 @@ describe("Phase 7 — التحقق من سلامة البيانات بعد ال�
   });
 
   it("استعادة مطابقة تُعتبر سليمة", () => {
-    const res = verifyRestore([fingerprintRows("products", before)], [fingerprintRows("products", before)]);
+    const res = verifyRestore(
+      [fingerprintRows("products", before)],
+      [fingerprintRows("products", before)],
+    );
     expect(res.ok).toBe(true);
     expect(res.tables[0].match).toBe(true);
   });

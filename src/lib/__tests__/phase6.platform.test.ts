@@ -5,13 +5,26 @@
  */
 import { describe, it, expect, beforeEach } from "vitest";
 import {
-  APP_LOCALE, formatAmount, formatCurrency, formatDate, formatInt, formatNumber,
-  formatPercent, getCurrencyConfig, resetCurrencyConfig, setCurrencyConfig,
+  APP_LOCALE,
+  formatAmount,
+  formatCurrency,
+  formatDate,
+  formatInt,
+  formatNumber,
+  formatPercent,
+  getCurrencyConfig,
+  resetCurrencyConfig,
+  setCurrencyConfig,
 } from "@/lib/format";
 import { CACHE, qk } from "@/lib/query/keys";
 import { normalizeError, newRequestId, scrubContext, SEVERITY_ORDER } from "@/lib/errors/app-error";
 import { buildMatrix, metaLines, projectValue, MAX_CLIENT_ROWS } from "@/lib/export/export.service";
-import { REPORTS, getReport, findDuplicateReports, reportsByCategory } from "@/lib/reports/registry";
+import {
+  REPORTS,
+  getReport,
+  findDuplicateReports,
+  reportsByCategory,
+} from "@/lib/reports/registry";
 import { activeChannels, subscribeShared } from "@/lib/realtime/channel";
 
 /* ------------------------------- التنسيق ------------------------------- */
@@ -94,7 +107,12 @@ describe("خدمة التصدير الموحّدة", () => {
 
   it("تضيف بيانات وصفية إلزامية في رأس الملف", () => {
     const lines = metaLines(
-      { reportId: "sales-overview", title: "تقرير المبيعات", source: "orders", period: "آخر 30 يومًا" },
+      {
+        reportId: "sales-overview",
+        title: "تقرير المبيعات",
+        source: "orders",
+        period: "آخر 30 يومًا",
+      },
       12,
     );
     const flat = lines.flat().join(" ");
@@ -160,10 +178,15 @@ describe("مدير قنوات الزمن الحقيقي", () => {
 
   it("يوزّع الحدث على كل المشتركين في نفس القناة", () => {
     let hits = 0;
-    const u1 = subscribeShared("fan-out", [{ table: "orders" }], () => { hits++; });
-    const u2 = subscribeShared("fan-out", [{ table: "orders" }], () => { hits++; });
+    const u1 = subscribeShared("fan-out", [{ table: "orders" }], () => {
+      hits++;
+    });
+    const u2 = subscribeShared("fan-out", [{ table: "orders" }], () => {
+      hits++;
+    });
     expect(hits).toBe(0);
-    u1(); u2();
+    u1();
+    u2();
     expect(activeChannels()).not.toContain("fan-out");
   });
 });

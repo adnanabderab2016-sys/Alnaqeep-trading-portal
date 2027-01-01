@@ -22,7 +22,10 @@ export interface RawTable {
 const ext = (name: string) => (/\.([A-Za-z0-9]+)$/.exec(name || "")?.[1] ?? "").toLowerCase();
 
 /** بناء (عناوين + صفوف كائنات) من مصفوفة صفوف خام مع كشف صف الترويسة. */
-export function aoaToTable(aoa: unknown[][]): { headers: string[]; rows: Record<string, unknown>[] } {
+export function aoaToTable(aoa: unknown[][]): {
+  headers: string[];
+  rows: Record<string, unknown>[];
+} {
   const clean = aoa.filter((r) => Array.isArray(r) && r.some((c) => String(c ?? "").trim() !== ""));
   if (!clean.length) return { headers: [], rows: [] };
   // صف الترويسة = أول صف تكون أغلب خلاياه نصية وغير مكرّرة
@@ -109,7 +112,9 @@ export async function pdfToAoa(file: File): Promise<unknown[][]> {
       const y = Math.round((it.transform?.[5] ?? 0) * 2) / 2;
       (byY[y] ??= []).push({ x: it.transform?.[4] ?? 0, s });
     }
-    for (const y of Object.keys(byY).map(Number).sort((a, b) => b - a)) {
+    for (const y of Object.keys(byY)
+      .map(Number)
+      .sort((a, b) => b - a)) {
       rows.push(byY[String(y)].sort((a, b) => b.x - a.x).map((c) => c.s));
     }
   }
@@ -121,7 +126,8 @@ export async function ocrToAoa(file: File, onProgress?: (p: number) => void): Pr
   const { createWorker }: any = await import("tesseract.js");
   const worker = await createWorker(["ara", "eng"], 1, {
     logger: (m: any) => {
-      if (m?.status === "recognizing text" && typeof m.progress === "number") onProgress?.(m.progress);
+      if (m?.status === "recognizing text" && typeof m.progress === "number")
+        onProgress?.(m.progress);
     },
   });
   try {
@@ -130,7 +136,12 @@ export async function ocrToAoa(file: File, onProgress?: (p: number) => void): Pr
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
-      .map((line) => line.split(/\s{2,}|\t|\|/).map((c) => c.trim()).filter(Boolean));
+      .map((line) =>
+        line
+          .split(/\s{2,}|\t|\|/)
+          .map((c) => c.trim())
+          .filter(Boolean),
+      );
   } finally {
     await worker.terminate();
   }
@@ -153,7 +164,14 @@ export async function readAnyFile(file: File, opts: ReadOptions = {}): Promise<R
   if (["png", "jpg", "jpeg", "webp", "bmp", "tiff"].includes(e) || type.startsWith("image/")) {
     const aoa = await ocrToAoa(file, opts.onOcrProgress);
     const { headers, rows } = aoaToTable(aoa);
-    return { kind: "ocr", sheet: "OCR", sheets: ["OCR"], headers, rows, notes: ["تمت القراءة بالتعرّف الضوئي — راجع البيانات قبل الاعتماد."] };
+    return {
+      kind: "ocr",
+      sheet: "OCR",
+      sheets: ["OCR"],
+      headers,
+      rows,
+      notes: ["تمت القراءة بالتعرّف الضوئي — راجع البيانات قبل الاعتماد."],
+    };
   }
   if (e === "pdf" || type.includes("pdf")) {
     const aoa = await pdfToAoa(file);
@@ -174,7 +192,14 @@ export async function readAnyFile(file: File, opts: ReadOptions = {}): Promise<R
         notes: ["ملف PDF مصوّر — تمت القراءة بالتعرّف الضوئي، يرجى مراجعة البيانات."],
       };
     }
-    return { kind: "pdf", sheet: "PDF", sheets: ["PDF"], headers: [], rows: [], notes: ["تعذّر استخراج جدول من ملف PDF."] };
+    return {
+      kind: "pdf",
+      sheet: "PDF",
+      sheets: ["PDF"],
+      headers: [],
+      rows: [],
+      notes: ["تعذّر استخراج جدول من ملف PDF."],
+    };
   }
   return readSheet(file, opts.sheet);
 }

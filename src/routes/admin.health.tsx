@@ -2,7 +2,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { getDesktopEnabled, getSoundEnabled } from "@/lib/admin-alerts";
-import { CheckCircle2, AlertTriangle, XCircle, RefreshCw, Database, Bell, MessageCircle, Mail, Shield, HardDrive } from "lucide-react";
+import {
+  CheckCircle2,
+  AlertTriangle,
+  XCircle,
+  RefreshCw,
+  Database,
+  Bell,
+  MessageCircle,
+  Mail,
+  Shield,
+  HardDrive,
+} from "lucide-react";
 
 export const Route = createFileRoute("/admin/health")({
   head: () => ({ meta: [{ title: "صحة النظام | بوابة النقيب" }] }),
@@ -20,18 +31,33 @@ function StatusIcon({ status }: { status: string }) {
 
 function StatusBadge({ status }: { status: string }) {
   const cls =
-    status === "OK" ? "bg-emerald-100 text-emerald-800" :
-    status === "WARN" ? "bg-amber-100 text-amber-800" :
-    status === "FAIL" ? "bg-red-100 text-red-800" :
-    "bg-muted text-muted-foreground";
-  const label = status === "OK" ? "سليم" : status === "WARN" ? "تحذير" : status === "FAIL" ? "خطأ" : "غير مفحوص";
+    status === "OK"
+      ? "bg-emerald-100 text-emerald-800"
+      : status === "WARN"
+        ? "bg-amber-100 text-amber-800"
+        : status === "FAIL"
+          ? "bg-red-100 text-red-800"
+          : "bg-muted text-muted-foreground";
+  const label =
+    status === "OK"
+      ? "سليم"
+      : status === "WARN"
+        ? "تحذير"
+        : status === "FAIL"
+          ? "خطأ"
+          : "غير مفحوص";
   return <span className={`text-xs font-bold px-2 py-1 rounded-full ${cls}`}>{label}</span>;
 }
 
 function HealthPage() {
   const qc = useQueryClient();
 
-  const { data: dbHealth, isLoading, refetch, dataUpdatedAt } = useQuery({
+  const {
+    data: dbHealth,
+    isLoading,
+    refetch,
+    dataUpdatedAt,
+  } = useQuery({
     queryKey: ["system-health"],
     refetchInterval: 60000,
     queryFn: async () => {
@@ -46,10 +72,16 @@ function HealthPage() {
     refetchInterval: 60000,
     queryFn: async () => {
       const [products, orders, customers, notifs] = await Promise.all([
-        supabase.from("products").select("id", { count: "exact", head: true }).is("deleted_at", null),
+        supabase
+          .from("products")
+          .select("id", { count: "exact", head: true })
+          .is("deleted_at", null),
         supabase.from("orders").select("id", { count: "exact", head: true }),
         supabase.from("profiles").select("id", { count: "exact", head: true }),
-        supabase.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null),
+        supabase
+          .from("notifications")
+          .select("id", { count: "exact", head: true })
+          .is("read_at", null),
       ]);
       return {
         products: products.count ?? 0,
@@ -60,9 +92,17 @@ function HealthPage() {
     },
   });
 
-  const anyFail = dbHealth?.some(r => r.status === "FAIL");
-  const anyWarn = dbHealth?.some(r => r.status === "WARN");
-  const overall = isLoading ? "UNKNOWN" : !dbHealth ? "FAIL" : anyFail ? "FAIL" : anyWarn ? "WARN" : "OK";
+  const anyFail = dbHealth?.some((r) => r.status === "FAIL");
+  const anyWarn = dbHealth?.some((r) => r.status === "WARN");
+  const overall = isLoading
+    ? "UNKNOWN"
+    : !dbHealth
+      ? "FAIL"
+      : anyFail
+        ? "FAIL"
+        : anyWarn
+          ? "WARN"
+          : "OK";
 
   // لا نعلن أي خدمة «سليمة» دون فحص فعلي قابل للإثبات.
   const services = [
@@ -70,15 +110,54 @@ function HealthPage() {
       name: "قاعدة البيانات",
       icon: Database,
       status: isLoading ? "UNKNOWN" : dbHealth ? "OK" : "FAIL",
-      detail: isLoading ? "جارٍ تنفيذ الفحص الفعلي" : dbHealth ? "تم الاتصال وتنفيذ فحص الخادم" : "لم ينجح فحص الاتصال",
+      detail: isLoading
+        ? "جارٍ تنفيذ الفحص الفعلي"
+        : dbHealth
+          ? "تم الاتصال وتنفيذ فحص الخادم"
+          : "لم ينجح فحص الاتصال",
     },
-    { name: "الإشعارات الفورية (Realtime)", icon: Bell, status: "UNKNOWN", detail: "لم يُنفّذ فحص اتصال مستقل في هذه الجلسة" },
-    { name: "تنبيهات سطح المكتب", icon: Bell, status: getDesktopEnabled() ? "OK" : "WARN", detail: getDesktopEnabled() ? "مفعلة على هذا الجهاز" : "غير مفعلة على هذا الجهاز" },
-    { name: "التنبيه الصوتي", icon: Bell, status: getSoundEnabled() ? "OK" : "WARN", detail: getSoundEnabled() ? "مفعل على هذا الجهاز" : "غير مفعل على هذا الجهاز" },
-    { name: "الواتساب", icon: MessageCircle, status: "UNKNOWN", detail: "إعداد الرابط موجود؛ لم يُنفّذ اختبار تسليم رسالة" },
-    { name: "البريد الإلكتروني", icon: Mail, status: "WARN", detail: "لم يتم إثبات مزود بريد مخصص أو اختبار التسليم" },
-    { name: "التخزين (الصور)", icon: HardDrive, status: "UNKNOWN", detail: "لم يُنفّذ اختبار رفع وتنزيل في هذه الجلسة" },
-    { name: "أمان الصلاحيات (RLS)", icon: Shield, status: "UNKNOWN", detail: "يتطلب فحص سياسات آليًا قبل اعتماده" },
+    {
+      name: "الإشعارات الفورية (Realtime)",
+      icon: Bell,
+      status: "UNKNOWN",
+      detail: "لم يُنفّذ فحص اتصال مستقل في هذه الجلسة",
+    },
+    {
+      name: "تنبيهات سطح المكتب",
+      icon: Bell,
+      status: getDesktopEnabled() ? "OK" : "WARN",
+      detail: getDesktopEnabled() ? "مفعلة على هذا الجهاز" : "غير مفعلة على هذا الجهاز",
+    },
+    {
+      name: "التنبيه الصوتي",
+      icon: Bell,
+      status: getSoundEnabled() ? "OK" : "WARN",
+      detail: getSoundEnabled() ? "مفعل على هذا الجهاز" : "غير مفعل على هذا الجهاز",
+    },
+    {
+      name: "الواتساب",
+      icon: MessageCircle,
+      status: "UNKNOWN",
+      detail: "إعداد الرابط موجود؛ لم يُنفّذ اختبار تسليم رسالة",
+    },
+    {
+      name: "البريد الإلكتروني",
+      icon: Mail,
+      status: "WARN",
+      detail: "لم يتم إثبات مزود بريد مخصص أو اختبار التسليم",
+    },
+    {
+      name: "التخزين (الصور)",
+      icon: HardDrive,
+      status: "UNKNOWN",
+      detail: "لم يُنفّذ اختبار رفع وتنزيل في هذه الجلسة",
+    },
+    {
+      name: "أمان الصلاحيات (RLS)",
+      icon: Shield,
+      status: "UNKNOWN",
+      detail: "يتطلب فحص سياسات آليًا قبل اعتماده",
+    },
   ];
 
   return (
@@ -91,7 +170,10 @@ function HealthPage() {
           </p>
         </div>
         <button
-          onClick={() => { refetch(); qc.invalidateQueries({ queryKey: ["health-counts"] }); }}
+          onClick={() => {
+            refetch();
+            qc.invalidateQueries({ queryKey: ["health-counts"] });
+          }}
           className="flex items-center gap-2 bg-primary text-primary-foreground px-4 py-2 rounded-lg font-semibold hover:opacity-90"
         >
           <RefreshCw className="w-4 h-4" /> تحديث
@@ -99,15 +181,25 @@ function HealthPage() {
       </div>
 
       {/* Overall banner */}
-      <div className={`rounded-xl border-2 p-4 flex items-center gap-3 ${
-        overall === "OK" ? "bg-emerald-50 border-emerald-200" :
-        overall === "WARN" ? "bg-amber-50 border-amber-200" :
-        "bg-red-50 border-red-200"
-      }`}>
+      <div
+        className={`rounded-xl border-2 p-4 flex items-center gap-3 ${
+          overall === "OK"
+            ? "bg-emerald-50 border-emerald-200"
+            : overall === "WARN"
+              ? "bg-amber-50 border-amber-200"
+              : "bg-red-50 border-red-200"
+        }`}
+      >
         <StatusIcon status={overall} />
         <div className="flex-1">
           <div className="font-bold">
-            {overall === "OK" ? "النظام يعمل بشكل طبيعي" : overall === "WARN" ? "توجد تنبيهات تحتاج مراجعة" : overall === "UNKNOWN" ? "جارٍ التحقق من حالة النظام" : "توجد مشكلة تحتاج مراجعة"}
+            {overall === "OK"
+              ? "النظام يعمل بشكل طبيعي"
+              : overall === "WARN"
+                ? "توجد تنبيهات تحتاج مراجعة"
+                : overall === "UNKNOWN"
+                  ? "جارٍ التحقق من حالة النظام"
+                  : "توجد مشكلة تحتاج مراجعة"}
           </div>
           <div className="text-sm text-muted-foreground">فحص تلقائي كل 60 ثانية</div>
         </div>
@@ -174,8 +266,8 @@ function HealthPage() {
         </div>
         <p className="text-sm text-muted-foreground">
           لا تعرض هذه الشاشة دليلًا على وجود نسخة احتياطية خادمية حديثة. لا يُعتمد النسخ الاحتياطي
-          إلا بعد ظهور تاريخ آخر نسخة ناجحة واختبار استعادة موثّق من لوحة الاستضافة. يمكن إنشاء تصدير
-          مستقل من <strong>إعدادات النظام → تصدير البيانات</strong>.
+          إلا بعد ظهور تاريخ آخر نسخة ناجحة واختبار استعادة موثّق من لوحة الاستضافة. يمكن إنشاء
+          تصدير مستقل من <strong>إعدادات النظام → تصدير البيانات</strong>.
         </p>
       </div>
     </div>

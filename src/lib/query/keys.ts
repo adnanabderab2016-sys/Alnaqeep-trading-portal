@@ -36,26 +36,31 @@ export const qk = {
   appearance: () => ["settings", "appearance"] as const,
 
   categories: (scope: string = "all") => ["catalog", "categories", scope] as const,
-  products: (scope: Record<string, unknown> | string = "all") => ["catalog", "products", scope] as const,
+  products: (scope: Record<string, unknown> | string = "all") =>
+    ["catalog", "products", scope] as const,
   product: (id: string) => ["catalog", "product", id] as const,
 
   orders: (scope: Record<string, unknown> | string = "all") => ["orders", "list", scope] as const,
   order: (id: string) => ["orders", "detail", id] as const,
 
-  customers: (scope: Record<string, unknown> | string = "all") => ["customers", "list", scope] as const,
+  customers: (scope: Record<string, unknown> | string = "all") =>
+    ["customers", "list", scope] as const,
   devices: (scope: string = "all") => ["customers", "devices", scope] as const,
   users: () => ["users", "list"] as const,
 
   reports: (id: string, params?: Record<string, unknown>) =>
-    (params ? (["reports", id, params] as const) : (["reports", id] as const)),
+    params ? (["reports", id, params] as const) : (["reports", id] as const),
 
   ai: (section: string, params?: Record<string, unknown>) =>
-    (params ? (["ai", section, params] as const) : (["ai", section] as const)),
+    params ? (["ai", section, params] as const) : (["ai", section] as const),
 
   onyx: (section: string) => ["onyx", section] as const,
 
-  audit: (scope: Record<string, unknown> | string = "all") => ["monitoring", "audit", scope] as const,
-  errors: (scope: Record<string, unknown> | string = "all") => ["monitoring", "errors", scope] as const,
-  importJobs: (scope: Record<string, unknown> | string = "all") => ["monitoring", "import", scope] as const,
+  audit: (scope: Record<string, unknown> | string = "all") =>
+    ["monitoring", "audit", scope] as const,
+  errors: (scope: Record<string, unknown> | string = "all") =>
+    ["monitoring", "errors", scope] as const,
+  importJobs: (scope: Record<string, unknown> | string = "all") =>
+    ["monitoring", "import", scope] as const,
   health: () => ["monitoring", "health"] as const,
 } as const;

@@ -7,13 +7,29 @@ import { toast } from "sonner";
 import { useAuth } from "@/hooks/use-auth";
 import { useEffect } from "react";
 import { consumeExpiredNotice, startSession } from "@/lib/session-timeout";
-import { getRememberedUser, rememberUser, forgetUser, type RememberedUser } from "@/lib/remembered-user";
-import { biometricUnlock, disableBiometric, enableBiometric, isBiometricEnabled, isBiometricSupported } from "@/lib/biometric";
+import {
+  getRememberedUser,
+  rememberUser,
+  forgetUser,
+  type RememberedUser,
+} from "@/lib/remembered-user";
+import {
+  biometricUnlock,
+  disableBiometric,
+  enableBiometric,
+  isBiometricEnabled,
+  isBiometricSupported,
+} from "@/lib/biometric";
 import { classifyAppError } from "@/lib/errors/app-error";
 import { logError } from "@/lib/error-logger";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "تسجيل الدخول | بوابة النقيب" }, { name: "robots", content: "noindex,nofollow" }] }),
+  head: () => ({
+    meta: [
+      { title: "تسجيل الدخول | بوابة النقيب" },
+      { name: "robots", content: "noindex,nofollow" },
+    ],
+  }),
   component: AuthPage,
 });
 
@@ -72,13 +88,22 @@ function AuthPage() {
     setError(null);
     setExpired(false);
     const p = normalizePhone(rawPhone);
-    if (p.length < 7) { setError("رقم هاتف غير صالح"); return; }
-    if (pass.length < 6) { setError("كلمة المرور 6 أحرف على الأقل"); return; }
+    if (p.length < 7) {
+      setError("رقم هاتف غير صالح");
+      return;
+    }
+    if (pass.length < 6) {
+      setError("كلمة المرور 6 أحرف على الأقل");
+      return;
+    }
     setBusy(true);
     const password = pass;
 
     try {
-      const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: phoneToEmail(p), password });
+      const { data, error: signInError } = await supabase.auth.signInWithPassword({
+        email: phoneToEmail(p),
+        password,
+      });
       if (signInError) {
         const classified = classifyAppError(signInError, { operation: "auth.signIn" });
         // لا نمسح اعتماد البصمة عند انقطاع الإنترنت أو توقف الخادم؛
@@ -169,7 +194,10 @@ function AuthPage() {
     setBioBusy(true);
     const creds = await biometricUnlock();
     setBioBusy(false);
-    if (!creds) { setError("تعذّر التحقق من البصمة"); return; }
+    if (!creds) {
+      setError("تعذّر التحقق من البصمة");
+      return;
+    }
     await signIn(creds.phone, creds.password, true);
   };
 
@@ -177,7 +205,9 @@ function AuthPage() {
     <div className="min-h-screen flex flex-col bg-ivory-gradient" dir="rtl">
       <header className="bg-primary text-primary-foreground py-14 px-6 shadow-soft">
         <div className="max-w-md mx-auto text-center">
-          <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">بوابة النقيب لتجارة المواد الغذائية</h1>
+          <h1 className="text-2xl sm:text-3xl font-extrabold leading-snug">
+            بوابة النقيب لتجارة المواد الغذائية
+          </h1>
           <p className="mt-2 text-sm text-primary-foreground/80">نظام الطلبات الذكي</p>
         </div>
       </header>
@@ -188,7 +218,10 @@ function AuthPage() {
             <>
               <h2 className="text-xl font-bold">مرحباً بعودتك</h2>
               <p className="text-sm text-muted-foreground mt-1">
-                أدخل كلمة المرور للمتابعة <span dir="ltr" className="font-medium">({known!.masked})</span>
+                أدخل كلمة المرور للمتابعة{" "}
+                <span dir="ltr" className="font-medium">
+                  ({known!.masked})
+                </span>
               </p>
             </>
           ) : (
@@ -208,16 +241,21 @@ function AuthPage() {
             <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
               <div className="font-bold">تعذّر الدخول من هذا الجهاز</div>
               <p className="mt-1 leading-relaxed">
-                هذا الحساب مرتبط بجهاز آخر معتمد مسبقًا، حفاظًا على أمان حسابك يرجى مراجعة الإدارة لاعتماد هذا الجهاز.
+                هذا الحساب مرتبط بجهاز آخر معتمد مسبقًا، حفاظًا على أمان حسابك يرجى مراجعة الإدارة
+                لاعتماد هذا الجهاز.
               </p>
               <p className="mt-1 text-xs opacity-90">
-                يمكنك الاستمرار في استخدام جهازك المعتمد بشكل طبيعي. تم إرسال طلب اعتماد هذا الجهاز إلى الإدارة.
+                يمكنك الاستمرار في استخدام جهازك المعتمد بشكل طبيعي. تم إرسال طلب اعتماد هذا الجهاز
+                إلى الإدارة.
               </p>
             </div>
           )}
 
           {error && (
-            <div className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive" role="alert">
+            <div
+              className="mt-4 rounded-xl border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+              role="alert"
+            >
               {error}
             </div>
           )}
@@ -225,27 +263,43 @@ function AuthPage() {
           <form onSubmit={submit} className="mt-5 space-y-4">
             {!compact && checkedDevice && (
               <div>
-                <label htmlFor="login-phone" className="text-sm font-medium">رقم الهاتف</label>
+                <label htmlFor="login-phone" className="text-sm font-medium">
+                  رقم الهاتف
+                </label>
                 <input
-                  id="login-phone" name="username" type="tel" inputMode="tel" dir="ltr"
+                  id="login-phone"
+                  name="username"
+                  type="tel"
+                  inputMode="tel"
+                  dir="ltr"
                   autoComplete="username"
-                  value={phone} onChange={(e) => setPhone(e.target.value)}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
                   placeholder="أدخل رقم الهاتف"
                   className="mt-1 w-full h-11 rounded-lg border border-input bg-background text-foreground px-3 focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring transition text-right placeholder:text-right placeholder:text-muted-foreground"
                 />
               </div>
             )}
             <div>
-              <label htmlFor="login-password" className="text-sm font-medium">كلمة المرور</label>
+              <label htmlFor="login-password" className="text-sm font-medium">
+                كلمة المرور
+              </label>
               <div className="relative mt-1">
                 <input
-                  id="login-password" name="password"
+                  id="login-password"
+                  name="password"
                   type={showPass ? "text" : "password"}
                   autoComplete="current-password"
-                  value={password} onChange={(e) => setPassword(e.target.value)}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
                   className="w-full h-11 rounded-lg border border-input bg-background text-foreground px-3 pl-10 focus:outline-none focus:ring-2 focus:ring-ring focus:border-ring transition"
                 />
-                <button type="button" onClick={() => setShowPass((v) => !v)} aria-label={showPass ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"} className="absolute inset-y-0 left-2 flex items-center text-muted-foreground hover:text-foreground transition">
+                <button
+                  type="button"
+                  onClick={() => setShowPass((v) => !v)}
+                  aria-label={showPass ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+                  className="absolute inset-y-0 left-2 flex items-center text-muted-foreground hover:text-foreground transition"
+                >
                   {showPass ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                 </button>
               </div>
@@ -253,15 +307,25 @@ function AuthPage() {
             {bioSupported && bioReady && (
               <div className="space-y-2">
                 <button
-                  type="button" onClick={loginWithBiometric} disabled={bioBusy || busy}
+                  type="button"
+                  onClick={loginWithBiometric}
+                  disabled={bioBusy || busy}
                   className="w-full h-12 rounded-lg border-2 border-primary bg-primary/5 text-primary font-bold hover:bg-primary/10 disabled:opacity-60 transition inline-flex items-center justify-center gap-2"
                 >
-                  {bioBusy ? <Loader2 className="w-5 h-5 animate-spin" /> : <Fingerprint className="w-6 h-6" />}
+                  {bioBusy ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <Fingerprint className="w-6 h-6" />
+                  )}
                   الدخول السريع بالبصمة
                 </button>
                 <button
                   type="button"
-                  onClick={() => { disableBiometric(); setBioReady(false); toast.success("تم إيقاف الدخول بالبصمة على هذا الجهاز"); }}
+                  onClick={() => {
+                    disableBiometric();
+                    setBioReady(false);
+                    toast.success("تم إيقاف الدخول بالبصمة على هذا الجهاز");
+                  }}
                   className="w-full text-[11px] text-muted-foreground hover:text-foreground transition"
                 >
                   إيقاف الدخول بالبصمة على هذا الجهاز
@@ -271,7 +335,9 @@ function AuthPage() {
             {bioSupported && !bioReady && (
               <label className="flex items-start gap-2 text-xs text-muted-foreground cursor-pointer select-none">
                 <input
-                  type="checkbox" checked={bioOptIn} onChange={(e) => setBioOptIn(e.target.checked)}
+                  type="checkbox"
+                  checked={bioOptIn}
+                  onChange={(e) => setBioOptIn(e.target.checked)}
                   className="mt-0.5 w-4 h-4 accent-[hsl(var(--primary))]"
                 />
                 <span className="inline-flex items-center gap-1">
@@ -282,7 +348,8 @@ function AuthPage() {
             )}
 
             <button
-              type="submit" disabled={busy}
+              type="submit"
+              disabled={busy}
               className="w-full h-11 rounded-lg bg-primary text-primary-foreground font-semibold hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background disabled:opacity-60 transition inline-flex items-center justify-center gap-2"
             >
               {busy && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -291,15 +358,26 @@ function AuthPage() {
           </form>
 
           <div className="mt-6 border-t border-border pt-4 text-center space-y-3">
-            <Link to="/reset-password" className="block text-sm font-semibold text-primary hover:underline">
+            <Link
+              to="/reset-password"
+              className="block text-sm font-semibold text-primary hover:underline"
+            >
               هل نسيت كلمة المرور؟
             </Link>
             {compact ? (
-              <button type="button" onClick={useAnotherNumber} className="text-xs text-muted-foreground hover:text-foreground transition">
+              <button
+                type="button"
+                onClick={useAnotherNumber}
+                className="text-xs text-muted-foreground hover:text-foreground transition"
+              >
                 تسجيل الدخول برقم آخر
               </button>
             ) : (
-              <Link to="/join/$tier" params={{ tier: "retail" }} className="inline-block w-full h-11 leading-[2.75rem] rounded-lg border border-primary text-primary font-semibold hover:bg-primary/10 transition">
+              <Link
+                to="/join/$tier"
+                params={{ tier: "retail" }}
+                className="inline-block w-full h-11 leading-[2.75rem] rounded-lg border border-primary text-primary font-semibold hover:bg-primary/10 transition"
+              >
                 إنشاء حساب جديد
               </Link>
             )}

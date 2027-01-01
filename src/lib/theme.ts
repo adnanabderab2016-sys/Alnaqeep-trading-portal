@@ -3,18 +3,32 @@ import { settingsQuery } from "@/lib/settings/use-settings";
 import { useEffect } from "react";
 import { supabase } from "@/integrations/supabase/client";
 
-export type ThemeVars = Partial<Record<
-  | "primary" | "primary-foreground"
-  | "secondary" | "secondary-foreground"
-  | "accent" | "accent-foreground"
-  | "background" | "foreground"
-  | "card" | "card-foreground"
-  | "muted" | "muted-foreground"
-  | "border" | "input" | "ring"
-  | "brand" | "brand-foreground" | "gold"
-  | "sidebar" | "sidebar-primary" | "sidebar-accent",
-  string
->> & { "gradient-hero"?: string; "gradient-gold"?: string };
+export type ThemeVars = Partial<
+  Record<
+    | "primary"
+    | "primary-foreground"
+    | "secondary"
+    | "secondary-foreground"
+    | "accent"
+    | "accent-foreground"
+    | "background"
+    | "foreground"
+    | "card"
+    | "card-foreground"
+    | "muted"
+    | "muted-foreground"
+    | "border"
+    | "input"
+    | "ring"
+    | "brand"
+    | "brand-foreground"
+    | "gold"
+    | "sidebar"
+    | "sidebar-primary"
+    | "sidebar-accent",
+    string
+  >
+> & { "gradient-hero"?: string; "gradient-gold"?: string };
 
 export interface ThemePreset {
   id: string;
@@ -132,9 +146,7 @@ export function getPreset(id: string | null | undefined): ThemePreset {
   return THEME_PRESETS.find((p) => p.id === id) ?? THEME_PRESETS[0];
 }
 
-const MANAGED_KEYS = new Set<string>(
-  THEME_PRESETS.flatMap((p) => Object.keys(p.vars)),
-);
+const MANAGED_KEYS = new Set<string>(THEME_PRESETS.flatMap((p) => Object.keys(p.vars)));
 
 /** Apply (or clear) theme variables on the document root. */
 export function applyTheme(vars: ThemeVars | null | undefined) {

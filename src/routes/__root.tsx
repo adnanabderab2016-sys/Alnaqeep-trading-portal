@@ -34,7 +34,10 @@ function NotFoundComponent() {
         <h2 className="mt-4 text-xl font-semibold">الصفحة غير موجودة</h2>
         <p className="mt-2 text-sm text-muted-foreground">الصفحة التي تبحث عنها غير متوفرة.</p>
         <div className="mt-6">
-          <Link to="/" className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+          <Link
+            to="/"
+            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
+          >
             العودة للرئيسية
           </Link>
         </div>
@@ -74,12 +77,18 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
           <button
-            onClick={() => { router.invalidate(); reset(); }}
+            onClick={() => {
+              router.invalidate();
+              reset();
+            }}
             className="rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground hover:bg-primary/90"
           >
             إعادة المحاولة
           </button>
-          <a href="/" className="rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent">
+          <a
+            href="/"
+            className="rounded-md border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent"
+          >
             الرئيسية
           </a>
         </div>
@@ -92,9 +101,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      { name: "viewport", content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" },
+      {
+        name: "viewport",
+        content: "width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover",
+      },
       { title: "بوابة النقيب التجارية" },
-      { name: "description", content: "بوابة النقيب التجارية لإدارة الأصناف والأسعار والعملاء والطلبات والمخزون." },
+      {
+        name: "description",
+        content: "بوابة النقيب التجارية لإدارة الأصناف والأسعار والعملاء والطلبات والمخزون.",
+      },
       { name: "theme-color", content: "#0e8fa3" },
       { name: "application-name", content: "بوابة النقيب التجارية" },
       { name: "apple-mobile-web-app-title", content: "بوابة النقيب التجارية" },
@@ -104,7 +119,10 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { name: "msapplication-TileColor", content: "#0e8fa3" },
       { name: "msapplication-TileImage", content: "/icon-512.png" },
       { property: "og:title", content: "بوابة النقيب التجارية" },
-      { property: "og:description", content: "الطلبات والمخزون والأسعار والعملاء في تطبيق واحد مع تحليل ذكي للبيانات الداخلية." },
+      {
+        property: "og:description",
+        content: "الطلبات والمخزون والأسعار والعملاء في تطبيق واحد مع تحليل ذكي للبيانات الداخلية.",
+      },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -114,10 +132,20 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       { rel: "manifest", href: "/manifest.webmanifest" },
       { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
       // الخط مستضاف محليًا داخل النطاق (لا نطاقات خارجية ولا DNS/TLS إضافي).
-      { rel: "preload", as: "font", type: "font/woff2", href: "/fonts/tajawal-400-ar.woff2", crossOrigin: "anonymous" },
-      { rel: "preload", as: "font", type: "font/woff2", href: "/fonts/tajawal-700-ar.woff2", crossOrigin: "anonymous" },
-
-
+      {
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href: "/fonts/tajawal-400-ar.woff2",
+        crossOrigin: "anonymous",
+      },
+      {
+        rel: "preload",
+        as: "font",
+        type: "font/woff2",
+        href: "/fonts/tajawal-700-ar.woff2",
+        crossOrigin: "anonymous",
+      },
     ],
   }),
   shellComponent: RootShell,
@@ -151,7 +179,9 @@ function RootComponent() {
     registerOfflineHandlers();
     let hasSession = false;
     setSyncAuthGate(() => hasSession);
-    supabase.auth.getSession().then(({ data }) => { hasSession = !!data.session; });
+    supabase.auth.getSession().then(({ data }) => {
+      hasSession = !!data.session;
+    });
     const stopSync = installSyncEngine();
     const stopRoute = router.subscribe("onResolved", () => {
       rememberLastRoute(window.location.pathname + window.location.search);
@@ -170,24 +200,26 @@ function RootComponent() {
 
     // إدارة الجلسة: جلسة مطلقة مدتها 12 ساعة من لحظة تسجيل الدخول
     let stopIdle: (() => void) | undefined;
-    import("@/lib/session-timeout").then(({ installSessionTimeout, ensureSessionStarted, isSessionExpired, markExpiredNotice }) => {
-      const forceOut = async () => {
-        await supabase.auth.signOut();
-        const { toast } = await import("sonner");
-        toast.info("انتهت جلستك، يرجى تسجيل الدخول مجددًا");
-        router.navigate({ to: "/auth", replace: true });
-      };
-      supabase.auth.getSession().then(async ({ data }) => {
-        if (!data.session) return;
-        ensureSessionStarted();
-        if (isSessionExpired()) {
-          markExpiredNotice();
-          await forceOut();
-          return;
-        }
-        stopIdle = installSessionTimeout(forceOut);
-      });
-    });
+    import("@/lib/session-timeout").then(
+      ({ installSessionTimeout, ensureSessionStarted, isSessionExpired, markExpiredNotice }) => {
+        const forceOut = async () => {
+          await supabase.auth.signOut();
+          const { toast } = await import("sonner");
+          toast.info("انتهت جلستك، يرجى تسجيل الدخول مجددًا");
+          router.navigate({ to: "/auth", replace: true });
+        };
+        supabase.auth.getSession().then(async ({ data }) => {
+          if (!data.session) return;
+          ensureSessionStarted();
+          if (isSessionExpired()) {
+            markExpiredNotice();
+            await forceOut();
+            return;
+          }
+          stopIdle = installSessionTimeout(forceOut);
+        });
+      },
+    );
 
     const { data: sub } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
@@ -201,7 +233,13 @@ function RootComponent() {
       if (event !== "SIGNED_OUT") queryClient.invalidateQueries();
     });
 
-    return () => { stopIdle?.(); stopSync(); stopRoute(); stopKbNav(); sub.subscription.unsubscribe(); };
+    return () => {
+      stopIdle?.();
+      stopSync();
+      stopRoute();
+      stopKbNav();
+      sub.subscription.unsubscribe();
+    };
   }, [queryClient, router]);
 
   return (

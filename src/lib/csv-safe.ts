@@ -27,7 +27,8 @@ const DATEISH_RE = /^[+-]?\d{1,4}[-/]\d{1,2}([-/]\d{1,4})?([ T][\d:.]+Z?)?$/;
  */
 export function sanitizeCell(value: unknown): unknown {
   if (value == null) return value;
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") return value;
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint")
+    return value;
   if (value instanceof Date) return value;
 
   const s = typeof value === "string" ? value : String(value);
@@ -58,7 +59,9 @@ export function sanitizeRecord<T extends Record<string, unknown>>(row: T): Recor
 }
 
 /** تهريب مصفوفة كائنات (للاستخدام مع XLSX.utils.json_to_sheet) */
-export function sanitizeRecords<T extends Record<string, unknown>>(rows: readonly T[]): Record<string, unknown>[] {
+export function sanitizeRecords<T extends Record<string, unknown>>(
+  rows: readonly T[],
+): Record<string, unknown>[] {
   return rows.map(sanitizeRecord);
 }
 
@@ -92,10 +95,7 @@ export function buildCsv(
 ): string {
   const eol = opts.eol ?? "\n";
   const bom = opts.bom !== false ? "\uFEFF" : "";
-  const lines = [
-    headers.map(csvCell).join(","),
-    ...rows.map((r) => r.map(csvCell).join(",")),
-  ];
+  const lines = [headers.map(csvCell).join(","), ...rows.map((r) => r.map(csvCell).join(","))];
   return bom + lines.join(eol);
 }
 
@@ -105,7 +105,11 @@ export function buildCsvFromRecords(
   rows: readonly Record<string, unknown>[],
   opts: CsvOptions = {},
 ): string {
-  return buildCsv(headers, rows.map((r) => headers.map((h) => r[h])), opts);
+  return buildCsv(
+    headers,
+    rows.map((r) => headers.map((h) => r[h])),
+    opts,
+  );
 }
 
 /** تنزيل CSV في المتصفح عبر المسار الآمن الموحد */

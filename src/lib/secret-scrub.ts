@@ -11,7 +11,10 @@ const SECRET_PATTERNS: Array<[RegExp, string]> = [
   [/postgres(?:ql)?:\/\/[^\s"']+/gi, "[REDACTED_DB_URL]"],
   [/\b[\w.+-]+@[\w-]+\.[\w.]{2,}\b/g, "[REDACTED_EMAIL]"],
   [/(?<![\w-])(?:\+?967)?7\d{8}(?![\w-])/g, "[REDACTED_PHONE]"],
-  [/("?(?:password|passwd|secret|api[_-]?key|service[_-]?role[_-]?key|authorization|bearer|token)"?\s*[:=]\s*)("?)[^\s",}]{6,}\2/gi, "$1\"[REDACTED]\""],
+  [
+    /("?(?:password|passwd|secret|api[_-]?key|service[_-]?role[_-]?key|authorization|bearer|token)"?\s*[:=]\s*)("?)[^\s",}]{6,}\2/gi,
+    '$1"[REDACTED]"',
+  ],
 ];
 
 export function scrubSecrets(input: string): string {

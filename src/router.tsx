@@ -29,8 +29,7 @@ export const getRouter = () => {
   // للتبويب دون تغيير أي سلوك أو بيانات (الاستعلامات الحسّاسة تحدّد سياستها بنفسها).
   const queryClient = new QueryClient({
     queryCache: new QueryCache({
-      onError: (error, query) =>
-        reportOperationError(error, "query", query.queryHash),
+      onError: (error, query) => reportOperationError(error, "query", query.queryHash),
     }),
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) =>

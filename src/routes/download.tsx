@@ -9,8 +9,7 @@ export const Route = createFileRoute("/download")({
       { name: "robots", content: "noindex,nofollow" },
       {
         name: "description",
-        content:
-          "ثبّت بوابة النقيب التجارية على هاتف Android كتطبيق ويب آمن من المتصفح.",
+        content: "ثبّت بوابة النقيب التجارية على هاتف Android كتطبيق ويب آمن من المتصفح.",
       },
       { property: "og:title", content: "تثبيت بوابة النقيب التجارية" },
       {
@@ -24,7 +23,10 @@ export const Route = createFileRoute("/download")({
 
 function DownloadPage() {
   return (
-    <main dir="rtl" className="min-h-screen bg-gradient-to-b from-background to-muted/40 px-4 py-10">
+    <main
+      dir="rtl"
+      className="min-h-screen bg-gradient-to-b from-background to-muted/40 px-4 py-10"
+    >
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <header className="space-y-3 text-center">
           <img
@@ -55,7 +57,9 @@ function DownloadPage() {
               </li>
               <li className="flex gap-3">
                 <ArrowDownToLine className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
-                <span>افتح قائمة المتصفح ⋮ واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».</span>
+                <span>
+                  افتح قائمة المتصفح ⋮ واختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».
+                </span>
               </li>
               <li className="flex gap-3">
                 <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" />
@@ -74,7 +78,8 @@ function DownloadPage() {
         <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
           <p className="font-semibold">تنبيه بخصوص ملف APK</p>
           <p className="mt-1 text-muted-foreground">
-            لا يوجد حاليًا ملف Android موقّع منشور في المستودع. لذلك أوقفنا زر تنزيل APK بدل عرض رابط غير صالح أو تقديم ملف غير موثوق. نسخة الويب أعلاه هي المتاحة الآن.
+            لا يوجد حاليًا ملف Android موقّع منشور في المستودع. لذلك أوقفنا زر تنزيل APK بدل عرض
+            رابط غير صالح أو تقديم ملف غير موثوق. نسخة الويب أعلاه هي المتاحة الآن.
           </p>
         </div>
 

@@ -30,6 +30,8 @@ export function isOnline(): boolean {
  */
 export function guardSensitive(action: SensitiveAction): boolean {
   if (isOnline()) return true;
-  toast.warning(`${LABELS[action]} يتطلب اتصالًا — تم حفظ العمل كمسودّة وسيُستكمل عند عودة الاتصال`);
+  toast.warning(
+    `${LABELS[action]} يتطلب اتصالًا — تم حفظ العمل كمسودّة وسيُستكمل عند عودة الاتصال`,
+  );
   return false;
 }

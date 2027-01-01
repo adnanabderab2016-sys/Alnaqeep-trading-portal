@@ -6,7 +6,10 @@ export const Route = createFileRoute("/admin/workspace")({
   head: () => ({
     meta: [
       { title: "مساحة عمل المدير | بوابة النقيب الذكية" },
-      { name: "description", content: "معاينة واجهة العميل مباشرة داخل لوحة التحكم دون مغادرة مساحة العمل." },
+      {
+        name: "description",
+        content: "معاينة واجهة العميل مباشرة داخل لوحة التحكم دون مغادرة مساحة العمل.",
+      },
       { property: "og:title", content: "مساحة عمل المدير | بوابة النقيب الذكية" },
       { property: "og:description", content: "معاينة واجهة العميل مباشرة داخل لوحة التحكم." },
     ],
@@ -78,7 +81,9 @@ function ManagerWorkspace() {
             key={v.key}
             onClick={() => setPath(v.key)}
             className={`h-9 px-3 rounded-full text-xs font-bold border transition ${
-              path === v.key ? "bg-primary text-primary-foreground border-primary" : "bg-card hover:bg-muted"
+              path === v.key
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card hover:bg-muted"
             }`}
           >
             {v.label}

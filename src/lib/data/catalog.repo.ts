@@ -2,7 +2,15 @@
  * مستودع المنتجات والتصنيفات والأسعار — Data Access Layer (المرحلة الرابعة).
  * كل عمليات CRUD الخاصة بالكتالوج تمر من هنا بدل الاستعلام المباشر من الصفحات.
  */
-import { db, unwrap, unwrapList, unwrapMaybe, paginate, type PageRequest, type PageResult } from "./core";
+import {
+  db,
+  unwrap,
+  unwrapList,
+  unwrapMaybe,
+  paginate,
+  type PageRequest,
+  type PageResult,
+} from "./core";
 
 export interface ProductRow {
   id: string;
@@ -22,7 +30,9 @@ const OP = "products";
 export const productsRepo = {
   /** قائمة كاملة (تُستخدم في شاشات الإدارة الحالية — سلوك متوافق مع ما قبله). */
   async list(opts: { activeOnly?: boolean; select?: string } = {}): Promise<ProductRow[]> {
-    let q = db().from("products").select(opts.select ?? "*");
+    let q = db()
+      .from("products")
+      .select(opts.select ?? "*");
     if (opts.activeOnly) q = q.eq("is_active", true);
     return unwrapList((await q.order("name")) as any, `${OP}.list`) as ProductRow[];
   },
@@ -59,18 +69,34 @@ export const productsRepo = {
 
   async create(payload: Record<string, unknown>): Promise<ProductRow> {
     return unwrap(
-      (await db().from("products").insert(payload as any).select().single()) as any,
+      (await db()
+        .from("products")
+        .insert(payload as any)
+        .select()
+        .single()) as any,
       `${OP}.create`,
     ) as ProductRow;
   },
 
   async update(id: string, patch: Record<string, unknown>): Promise<void> {
-    unwrap((await db().from("products").update(patch as any).eq("id", id)) as any, `${OP}.update`);
+    unwrap(
+      (await db()
+        .from("products")
+        .update(patch as any)
+        .eq("id", id)) as any,
+      `${OP}.update`,
+    );
   },
 
   async updateMany(ids: string[], patch: Record<string, unknown>): Promise<void> {
     if (!ids.length) return;
-    unwrap((await db().from("products").update(patch as any).in("id", ids)) as any, `${OP}.updateMany`);
+    unwrap(
+      (await db()
+        .from("products")
+        .update(patch as any)
+        .in("id", ids)) as any,
+      `${OP}.updateMany`,
+    );
   },
 
   async remove(id: string): Promise<void> {
@@ -88,22 +114,38 @@ export const productsRepo = {
 
   /** بحث نصي عربي عبر RPC الذرية الموجودة (لا تغيير في السلوك). */
   async search(q: string): Promise<ProductRow[]> {
-    return unwrapList((await db().rpc("search_products", { _q: q })) as any, `${OP}.search`) as ProductRow[];
+    return unwrapList(
+      (await db().rpc("search_products", { _q: q })) as any,
+      `${OP}.search`,
+    ) as ProductRow[];
   },
 };
 
 export const categoriesRepo = {
   async list(): Promise<any[]> {
-    return unwrapList((await db().from("categories").select("*").order("sort_order")) as any, "categories.list");
+    return unwrapList(
+      (await db().from("categories").select("*").order("sort_order")) as any,
+      "categories.list",
+    );
   },
   async create(payload: Record<string, unknown>): Promise<any> {
     return unwrap(
-      (await db().from("categories").insert(payload as any).select().single()) as any,
+      (await db()
+        .from("categories")
+        .insert(payload as any)
+        .select()
+        .single()) as any,
       "categories.create",
     );
   },
   async update(id: string, patch: Record<string, unknown>): Promise<void> {
-    unwrap((await db().from("categories").update(patch as any).eq("id", id)) as any, "categories.update");
+    unwrap(
+      (await db()
+        .from("categories")
+        .update(patch as any)
+        .eq("id", id)) as any,
+      "categories.update",
+    );
   },
   async remove(id: string): Promise<void> {
     unwrap((await db().from("categories").delete().eq("id", id)) as any, "categories.remove");
@@ -111,7 +153,10 @@ export const categoriesRepo = {
   /** فك ارتباط المنتجات قبل حذف تصنيف (سلوك الصفحة الحالي). */
   async detachProducts(categoryId: string): Promise<void> {
     unwrap(
-      (await db().from("products").update({ category_id: null }).eq("category_id", categoryId)) as any,
+      (await db()
+        .from("products")
+        .update({ category_id: null })
+        .eq("category_id", categoryId)) as any,
       "categories.detachProducts",
     );
   },
@@ -127,7 +172,9 @@ export const pricesRepo = {
   async upsert(rows: Array<{ product_id: string; tier: string; price: number }>): Promise<void> {
     if (!rows.length) return;
     unwrap(
-      (await db().from("product_prices").upsert(rows as any, { onConflict: "product_id,tier" })) as any,
+      (await db()
+        .from("product_prices")
+        .upsert(rows as any, { onConflict: "product_id,tier" })) as any,
       "prices.upsert",
     );
   },
