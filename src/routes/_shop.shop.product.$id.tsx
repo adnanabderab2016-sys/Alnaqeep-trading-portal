@@ -32,6 +32,7 @@ function ProductDetail() {
         .eq("id", id)
         .eq("is_active", true)
         .eq("stock_known", true)
+        .eq("is_customer_visible", true)
         .gte("stock", 1)
         .is("deleted_at", null)
         .maybeSingle();
