@@ -761,8 +761,7 @@ export function buildAutoTemplate(
       builtIn: false,
       columns: template.columns.map((column) => ({
         ...column,
-        required: requiredFields.has(column.field) ||
-          (!!column.required && used.has(column.field)),
+        required: requiredFields.has(column.field) || (!!column.required && used.has(column.field)),
       })),
     };
   }
