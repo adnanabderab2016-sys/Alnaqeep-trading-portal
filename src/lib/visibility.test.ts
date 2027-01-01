@@ -23,6 +23,18 @@ describe("customer product visibility", () => {
     ]);
   });
 
+  it("always hides unpublished products even when the optional whitelist is disabled", () => {
+    expect(
+      filterVisible(
+        [
+          { id: "published", stock: 7, stock_known: true, is_customer_visible: true },
+          { id: "unpublished", stock: 70, stock_known: true, is_customer_visible: false },
+        ],
+        { use_min_stock: false, min_stock: 0, use_whitelist: false },
+      ).map((product) => product.id),
+    ).toEqual(["published"]);
+  });
+
   it("continues to respect the explicit customer whitelist", () => {
     const settings: VisibilitySettings = {
       use_min_stock: false,
