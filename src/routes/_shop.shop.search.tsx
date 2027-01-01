@@ -45,6 +45,8 @@ function SearchPage() {
           "id,name,image_url,stock,stock_known,unit,is_featured,category_id,barcode,sku,is_customer_visible,product_prices(price)",
         )
         .eq("is_active", true)
+        .eq("stock_known", true)
+        .gte("stock", 1)
         .is("deleted_at", null);
       if (catId) {
         const { data: subs } = await supabase
