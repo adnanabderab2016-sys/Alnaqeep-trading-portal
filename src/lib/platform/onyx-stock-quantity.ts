@@ -130,7 +130,7 @@ export function selectStockRowsForCatalogUnit(
 
   const fractionalRows = selectedRows.filter((row) => !Number.isInteger(row.stock)).length;
   const orderableProducts = selectedRows.filter(
-    (row) => Math.floor(row.stock + 0.000001) >= 1,
+    (row) => Math.floor(row.stock) >= 1,
   ).length;
 
   return {
