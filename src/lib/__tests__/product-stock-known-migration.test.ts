@@ -6,6 +6,10 @@ const stockMigration = readFileSync(
   new URL("20261230011200_add_product_stock_known.sql", migrationRoot),
   "utf8",
 );
+const fractionalStockMigration = readFileSync(
+  new URL("20270101040000_preserve_fractional_product_stock.sql", migrationRoot),
+  "utf8",
+);
 const orderMigration = readFileSync(
   new URL("20261230011300_require_known_stock_for_orders.sql", migrationRoot),
   "utf8",
@@ -25,6 +29,16 @@ const basePriceOrderMigration = readFileSync(
 const stockTemplate = readFileSync(new URL("../platform/templates.ts", import.meta.url), "utf8");
 
 describe("known-stock database safeguards", () => {
+  it("stores fractional stock and baseline quantities without lossy rounding", () => {
+    expect(fractionalStockMigration).toMatch(
+      /ALTER COLUMN stock TYPE numeric\(14,3\)/i,
+    );
+    expect(fractionalStockMigration).toMatch(
+      /ALTER COLUMN stock_baseline TYPE numeric\(14,3\)/i,
+    );
+    expect(fractionalStockMigration).not.toMatch(/UPDATE\s+public\.products/i);
+  });
+
   it("adds a default-false stock_known marker without assuming old balances are verified", () => {
     expect(stockMigration).toMatch(
       /ADD COLUMN IF NOT EXISTS stock_known boolean NOT NULL DEFAULT false/i,

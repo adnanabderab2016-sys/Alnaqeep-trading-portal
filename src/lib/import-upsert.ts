@@ -88,7 +88,8 @@ const DATE_SENTINEL = "1970-01-01";
  * فيرفضها Postgres وتفشل الدفعة بالكامل. نقرّبها هنا قبل الكتابة.
  */
 const INT_COLUMNS: Record<string, string[]> = {
-  products: ["stock", "low_stock_threshold", "stock_baseline"],
+  // Product stock and baseline support fractional inventory; only thresholds remain integral.
+  products: ["low_stock_threshold"],
 };
 
 // ---------- Validation schemas (Zod) — invalid rows are logged, not saved ----
