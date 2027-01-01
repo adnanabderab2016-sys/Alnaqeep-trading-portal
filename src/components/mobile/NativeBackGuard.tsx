@@ -12,8 +12,12 @@ export default function NativeBackGuard() {
 
   useEffect(() => {
     let remove: (() => void) | undefined;
-    void installBackGuard(() => setOpen(true)).then((r) => { remove = r; });
-    return () => { remove?.(); };
+    void installBackGuard(() => setOpen(true)).then((r) => {
+      remove = r;
+    });
+    return () => {
+      remove?.();
+    };
   }, []);
 
   const state: ConfirmExitState = {

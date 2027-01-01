@@ -4,7 +4,9 @@ export function isLegacyPwaCache(name: string): boolean {
   return name.startsWith(LEGACY_PWA_CACHE_PREFIX);
 }
 
-export async function removeLegacyPwaCaches(cacheStorage: Pick<CacheStorage, "keys" | "delete">): Promise<boolean> {
+export async function removeLegacyPwaCaches(
+  cacheStorage: Pick<CacheStorage, "keys" | "delete">,
+): Promise<boolean> {
   const names = await cacheStorage.keys();
   const legacy = names.filter(isLegacyPwaCache);
   await Promise.allSettled(legacy.map((name) => cacheStorage.delete(name)));

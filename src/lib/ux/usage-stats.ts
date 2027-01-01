@@ -49,10 +49,14 @@ export function usageScore(map: UsageMap, key: string): number {
 }
 
 /** ترتيب عناصر حسب الاستخدام مع الحفاظ على الترتيب الأصلي عند التساوي. */
-export function sortByUsage<T>(items: readonly T[], keyOf: (item: T) => string, map: UsageMap = readUsage()): T[] {
+export function sortByUsage<T>(
+  items: readonly T[],
+  keyOf: (item: T) => string,
+  map: UsageMap = readUsage(),
+): T[] {
   return items
     .map((item, index) => ({ item, index, score: usageScore(map, keyOf(item)) }))
-    .sort((a, b) => (b.score - a.score) || (a.index - b.index))
+    .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((x) => x.item);
 }
 

@@ -19,12 +19,15 @@ function CategoryPage() {
 
   const { data: category } = useQuery({
     queryKey: ["category", id],
-    queryFn: async () => (await supabase.from("categories").select("*").eq("id", id).maybeSingle()).data,
+    queryFn: async () =>
+      (await supabase.from("categories").select("*").eq("id", id).maybeSingle()).data,
   });
 
   const { data: subs } = useQuery({
     queryKey: ["subcategories", id],
-    queryFn: async () => (await supabase.from("categories").select("*").eq("parent_id", id).order("sort_order")).data ?? [],
+    queryFn: async () =>
+      (await supabase.from("categories").select("*").eq("parent_id", id).order("sort_order"))
+        .data ?? [],
   });
 
   const hasSubs = (subs?.length ?? 0) > 0;
@@ -35,7 +38,9 @@ function CategoryPage() {
     queryFn: async () => {
       const { data } = await supabase
         .from("products")
-        .select("id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+        .select(
+          "id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+        )
         .eq("is_active", true)
         .is("deleted_at", null)
         .eq("category_id", id)
@@ -48,7 +53,10 @@ function CategoryPage() {
   return (
     <div className="space-y-4 animate-float-up">
       <div className="flex items-center justify-between gap-2">
-        <button onClick={() => nav({ to: "/shop" })} className="text-sm text-primary flex items-center gap-1 hover:underline">
+        <button
+          onClick={() => nav({ to: "/shop" })}
+          className="text-sm text-primary flex items-center gap-1 hover:underline"
+        >
           <ArrowRight className="w-4 h-4" /> رجوع
         </button>
         <h2 className="text-lg font-extrabold truncate">{category?.name || "التصنيف"}</h2>
@@ -78,9 +86,17 @@ function CategoryPage() {
 }
 
 function SubcategoryAccordion({
-  sub, isOpen, onToggle, search, setSearch,
+  sub,
+  isOpen,
+  onToggle,
+  search,
+  setSearch,
 }: {
-  sub: any; isOpen: boolean; onToggle: () => void; search: string; setSearch: (v: string) => void;
+  sub: any;
+  isOpen: boolean;
+  onToggle: () => void;
+  search: string;
+  setSearch: (v: string) => void;
 }) {
   const visibility = useVisibility();
   const { data: products, isLoading } = useQuery({
@@ -90,7 +106,9 @@ function SubcategoryAccordion({
     queryFn: async () => {
       const { data } = await supabase
         .from("products")
-        .select("id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)")
+        .select(
+          "id,name,sku,barcode,image_url,stock,unit,is_featured,category_id,is_customer_visible,product_prices(price)",
+        )
         .eq("is_active", true)
         .is("deleted_at", null)
         .eq("category_id", sub.id)
@@ -104,10 +122,11 @@ function SubcategoryAccordion({
     const list = products ?? [];
     const term = search.trim().toLowerCase();
     if (!term) return list;
-    return list.filter((p: any) =>
-      (p.name || "").toLowerCase().includes(term) ||
-      (p.sku || "").toLowerCase().includes(term) ||
-      (p.barcode || "").toLowerCase().includes(term)
+    return list.filter(
+      (p: any) =>
+        (p.name || "").toLowerCase().includes(term) ||
+        (p.sku || "").toLowerCase().includes(term) ||
+        (p.barcode || "").toLowerCase().includes(term),
     );
   }, [products, search]);
 
@@ -121,7 +140,12 @@ function SubcategoryAccordion({
       >
         <div className="w-11 h-11 rounded-xl bg-emerald-50 ring-1 ring-emerald-200 flex items-center justify-center overflow-hidden shrink-0">
           {sub.image_url ? (
-            <img src={sub.image_url} alt={sub.name} loading="lazy" className="w-full h-full object-cover" />
+            <img
+              src={sub.image_url}
+              alt={sub.name}
+              loading="lazy"
+              className="w-full h-full object-cover"
+            />
           ) : (
             <Tag className="w-5 h-5 text-emerald-700" />
           )}
@@ -129,7 +153,9 @@ function SubcategoryAccordion({
         <div className="flex-1 min-w-0 text-right">
           <div className="font-bold text-sm leading-tight line-clamp-1">{sub.name}</div>
         </div>
-        <ChevronDown className={`w-4 h-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`} />
+        <ChevronDown
+          className={`w-4 h-4 text-muted-foreground transition-transform ${isOpen ? "rotate-180" : ""}`}
+        />
       </button>
 
       {isOpen && (

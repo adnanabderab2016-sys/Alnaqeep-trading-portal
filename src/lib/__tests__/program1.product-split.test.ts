@@ -35,7 +35,9 @@ describe("Program 1 — سجل المنتجات", () => {
       const pages = PAGES.filter((p) => isScopeActive(pageProduct(p), mode));
       expect(pages.length).toBeGreaterThan(5);
       // لا تظهر صفحات المنتج الآخر
-      expect(pages.some((p) => pageProduct(p) === (mode === "orders" ? "assistant" : "orders"))).toBe(false);
+      expect(
+        pages.some((p) => pageProduct(p) === (mode === "orders" ? "assistant" : "orders")),
+      ).toBe(false);
     }
   });
 

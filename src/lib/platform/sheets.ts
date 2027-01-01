@@ -16,7 +16,11 @@
  */
 import { sanitizeRecords, sanitizeRows as sanitizeAoa } from "@/lib/csv-safe";
 import { inspectFile, type SecurityVerdict } from "./security";
-import { resolveSystemConfig, DEFAULT_SYSTEM_CONFIG, type SystemConfig } from "@/lib/config/system-config";
+import {
+  resolveSystemConfig,
+  DEFAULT_SYSTEM_CONFIG,
+  type SystemConfig,
+} from "@/lib/config/system-config";
 
 export type SheetRecord = Record<string, unknown>;
 
@@ -50,14 +54,20 @@ export async function loadSheetEngine(): Promise<typeof import("xlsx")> {
  * فحص أمني إلزامي لأي ملف وارد.
  * @throws SheetSecurityError عند رفض الملف.
  */
-export function assertFileAllowed(file: File, config: SystemConfig = DEFAULT_SYSTEM_CONFIG): SecurityVerdict {
+export function assertFileAllowed(
+  file: File,
+  config: SystemConfig = DEFAULT_SYSTEM_CONFIG,
+): SecurityVerdict {
   const verdict = inspectFile(file, config.import.security);
   if (!verdict.ok) throw new SheetSecurityError(verdict);
   return verdict;
 }
 
 /** الفحص الأمني باستخدام إعدادات النظام المحفوظة (غير متزامن). */
-export async function assertFileAllowedAsync(file: File, rawConfig?: unknown): Promise<SecurityVerdict> {
+export async function assertFileAllowedAsync(
+  file: File,
+  rawConfig?: unknown,
+): Promise<SecurityVerdict> {
   return assertFileAllowed(file, resolveSystemConfig(rawConfig));
 }
 
@@ -99,7 +109,10 @@ export async function readSheetNames(file: File, config?: SystemConfig): Promise
 }
 
 /** كتابة ملف Excel من ورقة واحدة أو أكثر — كل الخلايا مُعقَّمة. */
-export async function writeSheetFile(sheets: readonly SheetSpec[], fileName: string): Promise<void> {
+export async function writeSheetFile(
+  sheets: readonly SheetSpec[],
+  fileName: string,
+): Promise<void> {
   const XLSX = await loadSheetEngine();
   const wb = XLSX.utils.book_new();
   for (const spec of sheets) {

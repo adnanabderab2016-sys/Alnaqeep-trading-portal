@@ -11,7 +11,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { runExport, type ExportColumn, type ExportFormat, type ExportMeta } from "@/lib/export/export.service";
+import {
+  runExport,
+  type ExportColumn,
+  type ExportFormat,
+  type ExportMeta,
+} from "@/lib/export/export.service";
 import { usePermissions } from "@/hooks/use-permissions";
 import type { PermissionKey } from "@/lib/registry/permissions";
 import { userMessage } from "@/lib/errors/app-error";
@@ -71,7 +76,8 @@ export function ExportMenu<T extends Record<string, unknown>>({
           disabled={busy}
           className={`h-10 px-3 rounded-lg bg-primary text-primary-foreground font-semibold text-sm flex items-center gap-1 disabled:opacity-60 ${className}`}
         >
-          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />} {label}
+          {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Download className="w-4 h-4" />}{" "}
+          {label}
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-44">

@@ -59,7 +59,11 @@ const DEFAULTS = {
 };
 
 /** حساب مدة الصلاحية مع Jitter. */
-export function jitteredTtl(ttlMs: number, jitterRatio = DEFAULTS.jitterRatio, random: () => number = Math.random): number {
+export function jitteredTtl(
+  ttlMs: number,
+  jitterRatio = DEFAULTS.jitterRatio,
+  random: () => number = Math.random,
+): number {
   const spread = ttlMs * Math.max(0, jitterRatio);
   return Math.max(1, Math.round(ttlMs - spread / 2 + random() * spread));
 }
@@ -68,7 +72,11 @@ export function jitteredTtl(ttlMs: number, jitterRatio = DEFAULTS.jitterRatio, r
  * قراءة عبر الكاش مع توحيد الطلبات المتوازية.
  * لا يُستدعى `loader` إلا مرة واحدة للمفتاح الواحد في اللحظة نفسها.
  */
-export async function cached<T>(key: string, loader: () => Promise<T>, options: CacheOptions = {}): Promise<T> {
+export async function cached<T>(
+  key: string,
+  loader: () => Promise<T>,
+  options: CacheOptions = {},
+): Promise<T> {
   const now = options.now ?? Date.now;
   const random = options.random ?? Math.random;
   const isEmpty = options.isEmpty ?? DEFAULTS.isEmpty;

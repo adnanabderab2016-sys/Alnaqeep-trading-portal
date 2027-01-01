@@ -10,7 +10,10 @@ import { clearLocal, loadLocal, saveLocal } from "./storage";
  * @param key مفتاح فريد للشاشة/النموذج
  * @param initial القيمة الابتدائية
  */
-export function useDraft<T>(key: string, initial: T): [T, (v: T | ((p: T) => T)) => void, () => void] {
+export function useDraft<T>(
+  key: string,
+  initial: T,
+): [T, (v: T | ((p: T) => T)) => void, () => void] {
   const [value, setValue] = useState<T>(initial);
   const hydrated = useRef(false);
 

@@ -105,9 +105,17 @@ export interface PageResult<T> {
   hasMore: boolean;
 }
 
-export function normalizePage(req: PageRequest = {}): { page: number; pageSize: number; from: number; to: number } {
+export function normalizePage(req: PageRequest = {}): {
+  page: number;
+  pageSize: number;
+  from: number;
+  to: number;
+} {
   const page = Math.max(1, Math.floor(req.page ?? 1));
-  const pageSize = Math.min(MAX_PAGE_SIZE, Math.max(1, Math.floor(req.pageSize ?? DEFAULT_PAGE_SIZE)));
+  const pageSize = Math.min(
+    MAX_PAGE_SIZE,
+    Math.max(1, Math.floor(req.pageSize ?? DEFAULT_PAGE_SIZE)),
+  );
   const from = (page - 1) * pageSize;
   return { page, pageSize, from, to: from + pageSize - 1 };
 }
@@ -139,7 +147,10 @@ export function toPageResult<T>(
 export async function paginate<T>(
   operation: string,
   req: PageRequest,
-  build: (from: number, to: number) => PromiseLike<{ data: T[] | null; count: number | null; error: any }>,
+  build: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; count: number | null; error: any }>,
 ): Promise<PageResult<T>> {
   const { page, pageSize, from, to } = normalizePage(req);
   const res = await build(from, to);

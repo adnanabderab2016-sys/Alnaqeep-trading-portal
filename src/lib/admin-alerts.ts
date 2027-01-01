@@ -21,7 +21,11 @@ export function setDesktopEnabled(v: boolean) {
 export async function requestNotificationPermission(): Promise<NotificationPermission> {
   if (typeof Notification === "undefined") return "denied";
   if (Notification.permission === "default") {
-    try { return await Notification.requestPermission(); } catch { return "denied"; }
+    try {
+      return await Notification.requestPermission();
+    } catch {
+      return "denied";
+    }
   }
   return Notification.permission;
 }

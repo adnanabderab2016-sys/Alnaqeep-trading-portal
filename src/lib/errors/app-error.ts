@@ -76,7 +76,7 @@ const MESSAGES: Record<Exclude<AppErrorKind, "validation" | "unknown">, string> 
 };
 
 function recordOf(error: unknown): Record<string, unknown> {
-  return error && typeof error === "object" ? error as Record<string, unknown> : {};
+  return error && typeof error === "object" ? (error as Record<string, unknown>) : {};
 }
 
 function textValue(value: unknown): string {
@@ -116,17 +116,15 @@ export function classifyAppError(
     textValue(record.error_description),
     textValue(record.details),
     typeof error === "string" ? error : "",
-  ].filter(Boolean).join(" ").toLowerCase();
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
   const referenceId = context.referenceId || newSupportReferenceId();
   const online =
-    context.online ??
-    (typeof navigator === "undefined" ? true : navigator.onLine !== false);
+    context.online ?? (typeof navigator === "undefined" ? true : navigator.onLine !== false);
 
-  const result = (
-    kind: AppErrorKind,
-    message: string,
-    retryable: boolean,
-  ): ClassifiedAppError => ({
+  const result = (kind: AppErrorKind, message: string, retryable: boolean): ClassifiedAppError => ({
     kind,
     message,
     referenceId,
@@ -261,11 +259,7 @@ export function classifyAppError(
     );
   }
 
-  return result(
-    "unknown",
-    `تعذّر إكمال العملية — مرجع الدعم: ${referenceId}`,
-    false,
-  );
+  return result("unknown", `تعذّر إكمال العملية — مرجع الدعم: ${referenceId}`, false);
 }
 
 export function shouldRetryQuery(failureCount: number, error: unknown): boolean {

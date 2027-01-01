@@ -32,7 +32,11 @@ export function PermissionGuard({ permission, children, redirectTo }: Props) {
   }, [loading, permLoading, user, allowed, redirectTo, nav]);
 
   if (loading || permLoading || !user) {
-    return <div className="min-h-screen flex items-center justify-center text-muted-foreground">جارٍ التحقق...</div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center text-muted-foreground">
+        جارٍ التحقق...
+      </div>
+    );
   }
 
   if (!allowed) {

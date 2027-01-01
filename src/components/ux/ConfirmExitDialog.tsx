@@ -21,7 +21,9 @@ export function ConfirmExitDialog({ state }: { state: ConfirmExitState }) {
           </div>
           <div className="min-w-0">
             <h2 className="font-extrabold text-base">{state.title}</h2>
-            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">{state.description}</p>
+            <p className="text-sm text-muted-foreground mt-1 leading-relaxed">
+              {state.description}
+            </p>
           </div>
         </div>
 
@@ -31,7 +33,9 @@ export function ConfirmExitDialog({ state }: { state: ConfirmExitState }) {
               <AlertTriangle className="w-4 h-4" /> لديك بيانات غير محفوظة
             </div>
             <ul className="mt-1.5 space-y-0.5 list-disc pr-5 text-[13px]">
-              {state.reasons.map((r) => <li key={r}>{r}</li>)}
+              {state.reasons.map((r) => (
+                <li key={r}>{r}</li>
+              ))}
             </ul>
           </div>
         )}

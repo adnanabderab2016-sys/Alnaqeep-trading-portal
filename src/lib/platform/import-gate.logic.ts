@@ -50,10 +50,21 @@ export function decideImportGate(input: GateDecisionInput): ImportGateResult {
       );
     }
     if (input.action === "ignore") {
-      return { dqs, duplicate, duplicateAction: "ignore", proceed: false, version, reason: "duplicate_ignored" };
+      return {
+        dqs,
+        duplicate,
+        duplicateAction: "ignore",
+        proceed: false,
+        version,
+        reason: "duplicate_ignored",
+      };
     }
     return {
-      dqs, duplicate, duplicateAction: input.action, proceed: true, version,
+      dqs,
+      duplicate,
+      duplicateAction: input.action,
+      proceed: true,
+      version,
       reason: `duplicate_${input.action}`,
     };
   }

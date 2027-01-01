@@ -9,8 +9,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { FileSpreadsheet, GitCompareArrows, Loader2, Trash2, Upload } from "lucide-react";
 import {
-  applyOnyxReconcile, createOnyxDataset, deleteOnyxDataset, getOnyxDatasetRows,
-  listOnyxDatasets, listOnyxReconcileRuns, previewOnyxReconcile,
+  applyOnyxReconcile,
+  createOnyxDataset,
+  deleteOnyxDataset,
+  getOnyxDatasetRows,
+  listOnyxDatasets,
+  listOnyxReconcileRuns,
+  previewOnyxReconcile,
   type OnyxReconcileSummary,
 } from "@/lib/onyx-sandbox.functions";
 import { parseOnyxFile, type OnyxKindChoice } from "@/lib/onyx/parse-file";
@@ -70,13 +75,23 @@ export function OnyxSandbox() {
           name: file.name.replace(/\.[^.]+$/, ""),
           file_name: file.name,
           kind: kind === "auto" ? "mixed" : kind,
-          notes: parsed.sheets.map((s) => `${s.name}: ${s.rows} (${KIND_LABEL[s.kind]})`).join(" | ").slice(0, 500),
+          notes: parsed.sheets
+            .map((s) => `${s.name}: ${s.rows} (${KIND_LABEL[s.kind]})`)
+            .join(" | ")
+            .slice(0, 500),
           rows: parsed.rows.slice(0, 20000).map((r) => ({
             kind: r.kind,
-            sku: r.sku ?? null, name: r.name ?? null, category: r.category ?? null,
-            warehouse: r.warehouse ?? null, customer: r.customer ?? null, supplier: r.supplier ?? null,
-            quantity: r.quantity ?? null, price: r.price ?? null, cost: r.cost ?? null,
-            amount: r.amount ?? null, doc_date: r.doc_date ?? null,
+            sku: r.sku ?? null,
+            name: r.name ?? null,
+            category: r.category ?? null,
+            warehouse: r.warehouse ?? null,
+            customer: r.customer ?? null,
+            supplier: r.supplier ?? null,
+            quantity: r.quantity ?? null,
+            price: r.price ?? null,
+            cost: r.cost ?? null,
+            amount: r.amount ?? null,
+            doc_date: r.doc_date ?? null,
           })),
         },
       });
@@ -115,10 +130,12 @@ export function OnyxSandbox() {
   return (
     <div className="space-y-4" dir="rtl">
       <div className="rounded-2xl border bg-card p-4 space-y-3">
-        <h3 className="font-bold flex items-center gap-2"><FileSpreadsheet className="w-4 h-4" /> بيئة أونكس المعزولة</h3>
+        <h3 className="font-bold flex items-center gap-2">
+          <FileSpreadsheet className="w-4 h-4" /> بيئة أونكس المعزولة
+        </h3>
         <p className="text-sm text-muted-foreground">
-          ارفع ملف أونكس برو (Excel / CSV). يُخزَّن الملف في مساحة تحليلية مستقلة تمامًا،
-          ويُحلَّل داخلها فقط. لا يُكتب أي رقم في المخزون أو الأسعار الحية إلا عبر «تطبيق المطابقة» يدويًا.
+          ارفع ملف أونكس برو (Excel / CSV). يُخزَّن الملف في مساحة تحليلية مستقلة تمامًا، ويُحلَّل
+          داخلها فقط. لا يُكتب أي رقم في المخزون أو الأسعار الحية إلا عبر «تطبيق المطابقة» يدويًا.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <select
@@ -126,7 +143,11 @@ export function OnyxSandbox() {
             value={kind}
             onChange={(e) => setKind(e.target.value as OnyxKindChoice)}
           >
-            {Object.entries(KIND_LABEL).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+            {Object.entries(KIND_LABEL).map(([k, l]) => (
+              <option key={k} value={k}>
+                {l}
+              </option>
+            ))}
           </select>
           <button
             type="button"
@@ -142,7 +163,10 @@ export function OnyxSandbox() {
             type="file"
             accept=".xlsx,.xls,.csv"
             className="hidden"
-            onChange={(e) => { const f = e.target.files?.[0]; if (f) void onFile(f); }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) void onFile(f);
+            }}
           />
         </div>
       </div>
@@ -150,14 +174,23 @@ export function OnyxSandbox() {
       {/* الملفات المستوردة */}
       <div className="rounded-2xl border bg-card p-4 space-y-2">
         <h4 className="font-bold text-sm">الملفات المحلَّلة</h4>
-        {!datasets.data?.length && <div className="text-sm text-muted-foreground">لا توجد ملفات بعد</div>}
+        {!datasets.data?.length && (
+          <div className="text-sm text-muted-foreground">لا توجد ملفات بعد</div>
+        )}
         <div className="space-y-2">
           {datasets.data?.map((d) => (
             <div
               key={d.id}
               className={`flex items-center justify-between gap-2 rounded-xl border p-2 ${activeId === d.id ? "border-primary bg-primary/5" : ""}`}
             >
-              <button type="button" className="text-right flex-1" onClick={() => { setActiveId(d.id); setPreview(null); }}>
+              <button
+                type="button"
+                className="text-right flex-1"
+                onClick={() => {
+                  setActiveId(d.id);
+                  setPreview(null);
+                }}
+              >
                 <div className="font-medium text-sm">{d.name}</div>
                 <div className="text-xs text-muted-foreground">
                   {d.row_count} صف · {new Date(d.created_at as string).toLocaleString("ar-YE")}
@@ -180,15 +213,20 @@ export function OnyxSandbox() {
         </div>
       </div>
 
-      {rows.isLoading && <div className="text-sm text-muted-foreground">جارٍ تحميل بيانات الملف…</div>}
+      {rows.isLoading && (
+        <div className="text-sm text-muted-foreground">جارٍ تحميل بيانات الملف…</div>
+      )}
       {analysis && <OnyxAnalysisDashboard a={analysis} datasetName={activeName} />}
 
       {/* المطابقة */}
       {activeId && (
         <div className="rounded-2xl border bg-card p-4 space-y-3">
-          <h4 className="font-bold flex items-center gap-2"><GitCompareArrows className="w-4 h-4" /> مطابقة المخزون مع البيانات الحية</h4>
+          <h4 className="font-bold flex items-center gap-2">
+            <GitCompareArrows className="w-4 h-4" /> مطابقة المخزون مع البيانات الحية
+          </h4>
           <p className="text-sm text-muted-foreground">
-            المطابقة عملية منفصلة: «عرض الفروقات» قراءة فقط، و«تطبيق المطابقة» يحفظ نسخة استرجاع قبل أي تعديل.
+            المطابقة عملية منفصلة: «عرض الفروقات» قراءة فقط، و«تطبيق المطابقة» يحفظ نسخة استرجاع قبل
+            أي تعديل.
           </p>
           <div className="flex gap-2 flex-wrap">
             <button
@@ -212,20 +250,30 @@ export function OnyxSandbox() {
           {preview && (
             <div className="space-y-2">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm">
-                <div className="rounded-xl border p-2">مطابق: <b>{preview.matched ?? 0}</b></div>
-                <div className="rounded-xl border p-2">مختلف: <b>{preview.modified ?? 0}</b></div>
-                <div className="rounded-xl border p-2">غير موجود: <b>{preview.new_records ?? 0}</b></div>
-                <div className="rounded-xl border p-2">مكرر/ملتبس: <b>{preview.ambiguous ?? 0}</b></div>
+                <div className="rounded-xl border p-2">
+                  مطابق: <b>{preview.matched ?? 0}</b>
+                </div>
+                <div className="rounded-xl border p-2">
+                  مختلف: <b>{preview.modified ?? 0}</b>
+                </div>
+                <div className="rounded-xl border p-2">
+                  غير موجود: <b>{preview.new_records ?? 0}</b>
+                </div>
+                <div className="rounded-xl border p-2">
+                  مكرر/ملتبس: <b>{preview.ambiguous ?? 0}</b>
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-sm">
-                  <thead><tr className="text-muted-foreground border-b">
-                    <th className="text-right py-1 px-2">رقم الصنف</th>
-                    <th className="text-right py-1 px-2">الاسم</th>
-                    <th className="text-right py-1 px-2">الحي</th>
-                    <th className="text-right py-1 px-2">الملف</th>
-                    <th className="text-right py-1 px-2">الفرق</th>
-                  </tr></thead>
+                  <thead>
+                    <tr className="text-muted-foreground border-b">
+                      <th className="text-right py-1 px-2">رقم الصنف</th>
+                      <th className="text-right py-1 px-2">الاسم</th>
+                      <th className="text-right py-1 px-2">الحي</th>
+                      <th className="text-right py-1 px-2">الملف</th>
+                      <th className="text-right py-1 px-2">الفرق</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     {(preview.diff_items ?? []).slice(0, 50).map((it, i) => (
                       <tr key={i} className="border-b last:border-0">
@@ -233,7 +281,11 @@ export function OnyxSandbox() {
                         <td className="py-1 px-2">{it.name}</td>
                         <td className="py-1 px-2">{it.live_qty}</td>
                         <td className="py-1 px-2">{it.file_qty}</td>
-                        <td className={`py-1 px-2 font-bold ${it.diff < 0 ? "text-destructive" : "text-emerald-600"}`}>{it.diff}</td>
+                        <td
+                          className={`py-1 px-2 font-bold ${it.diff < 0 ? "text-destructive" : "text-emerald-600"}`}
+                        >
+                          {it.diff}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -247,12 +299,16 @@ export function OnyxSandbox() {
       {/* سجل عمليات المطابقة */}
       <div className="rounded-2xl border bg-card p-4">
         <h4 className="font-bold text-sm mb-2">سجل عمليات المطابقة</h4>
-        {!runs.data?.length && <div className="text-sm text-muted-foreground">لا توجد عمليات بعد</div>}
+        {!runs.data?.length && (
+          <div className="text-sm text-muted-foreground">لا توجد عمليات بعد</div>
+        )}
         <div className="space-y-1 text-sm">
           {runs.data?.map((r) => (
             <div key={r.id} className="flex justify-between border-b last:border-0 py-1">
               <span>{r.mode === "apply" ? "تطبيق" : "معاينة"}</span>
-              <span className="text-muted-foreground">{new Date(r.created_at as string).toLocaleString("ar-YE")}</span>
+              <span className="text-muted-foreground">
+                {new Date(r.created_at as string).toLocaleString("ar-YE")}
+              </span>
             </div>
           ))}
         </div>

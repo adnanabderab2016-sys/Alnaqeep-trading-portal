@@ -12,9 +12,19 @@ describe("الإعداد المركزي لحماية الشاشة", () => {
 
   it("كل الشاشات الحساسة محمية", () => {
     for (const r of [
-      "/admin", "/admin/ai", "/admin/pricing", "/admin/catalog", "/admin/orders",
-      "/admin/customers", "/admin/reports", "/admin/users", "/admin/audit",
-      "/admin/settings", "/shop", "/shop/cart", "/shop/order/12",
+      "/admin",
+      "/admin/ai",
+      "/admin/pricing",
+      "/admin/catalog",
+      "/admin/orders",
+      "/admin/customers",
+      "/admin/reports",
+      "/admin/users",
+      "/admin/audit",
+      "/admin/settings",
+      "/shop",
+      "/shop/cart",
+      "/shop/order/12",
     ]) {
       expect(isProtectedRoute(r)).toBe(true);
     }

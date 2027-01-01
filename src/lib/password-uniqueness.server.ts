@@ -12,9 +12,7 @@ const LEGACY_FINGERPRINT_PEPPER = "alamri-password-pepper";
 
 function getCurrentFingerprintPepper(): string {
   const pepper =
-    process.env["PASSWORD_FINGERPRINT_PEPPER"] ??
-    process.env["SUPABASE_SERVICE_ROLE_KEY"] ??
-    "";
+    process.env["PASSWORD_FINGERPRINT_PEPPER"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"] ?? "";
   if (pepper.length < 32) {
     throw new Error("PASSWORD_FINGERPRINT_NOT_CONFIGURED");
   }
@@ -23,9 +21,7 @@ function getCurrentFingerprintPepper(): string {
 
 async function hmacFingerprint(password: string, pepper: string): Promise<string> {
   const { createHmac } = await import("node:crypto");
-  return createHmac("sha256", pepper)
-    .update(password.normalize("NFKC"))
-    .digest("hex");
+  return createHmac("sha256", pepper).update(password.normalize("NFKC")).digest("hex");
 }
 
 /** بصمة جديدة بالمفتاح الخادمي الحالي، للاستخدام في الكتابة. */
@@ -37,9 +33,10 @@ export async function passwordFingerprint(password: string): Promise<string> {
 async function passwordFingerprintsForLookup(password: string): Promise<string[]> {
   const currentPepper = getCurrentFingerprintPepper();
   const current = await hmacFingerprint(password, currentPepper);
-  const legacy = currentPepper === LEGACY_FINGERPRINT_PEPPER
-    ? current
-    : await hmacFingerprint(password, LEGACY_FINGERPRINT_PEPPER);
+  const legacy =
+    currentPepper === LEGACY_FINGERPRINT_PEPPER
+      ? current
+      : await hmacFingerprint(password, LEGACY_FINGERPRINT_PEPPER);
   return [...new Set([current, legacy])];
 }
 
@@ -69,10 +66,7 @@ export async function claimPassword(
   // uq(password_fingerprint) closes the read-then-write race between users.
   const { error: writeError } = await supabaseAdmin
     .from("password_fingerprints")
-    .upsert(
-      { fingerprint: currentFingerprint, subject },
-      { onConflict: "subject" },
-    );
+    .upsert({ fingerprint: currentFingerprint, subject }, { onConflict: "subject" });
 
   if (writeError?.code === "23505") {
     throw new Error(`${PASSWORD_REUSED_CODE}: ${message}`);

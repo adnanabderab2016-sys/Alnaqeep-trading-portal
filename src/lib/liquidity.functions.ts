@@ -17,7 +17,6 @@ type Decision = {
   reasoning: string;
 };
 
-
 async function assertAdmin(ctx: any) {
   await requirePermission(ctx, "ai.view", "liquidity");
 }
@@ -82,7 +81,6 @@ export const generateDailyLiquidityDecisions = createServerFn({ method: "POST" }
       `البيانات (JSON): ${JSON.stringify(compact)}`,
     ].join("\n");
 
-
     const res = await fetch(aiChatCompletionsUrl(), {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
@@ -102,7 +100,11 @@ export const generateDailyLiquidityDecisions = createServerFn({ method: "POST" }
     const j = await res.json();
     const raw = j.choices?.[0]?.message?.content ?? "{}";
     let parsed: { decisions?: Decision[] } = {};
-    try { parsed = JSON.parse(raw); } catch { parsed = {}; }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      parsed = {};
+    }
     const decisions = (parsed.decisions ?? []).slice(0, 5);
 
     // Store in ai_tasks (isolated audit trail)

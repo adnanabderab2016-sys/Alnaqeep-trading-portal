@@ -8,9 +8,24 @@ import { productsRepo, categoriesRepo, describeError } from "@/lib/data";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
-  Plus, Trash2, X, Upload, Image as ImageIcon, AlertTriangle,
-  Download, Save, Search, RefreshCw, Filter, CheckSquare, Square,
-  Package, DollarSign, Tags, Megaphone, Pencil,
+  Plus,
+  Trash2,
+  X,
+  Upload,
+  Image as ImageIcon,
+  AlertTriangle,
+  Download,
+  Save,
+  Search,
+  RefreshCw,
+  Filter,
+  CheckSquare,
+  Square,
+  Package,
+  DollarSign,
+  Tags,
+  Megaphone,
+  Pencil,
 } from "lucide-react";
 import { readSheetMatrix, writeSheetFile } from "@/lib/platform/sheets";
 import { ALL_TIERS, TIER_LABEL } from "@/lib/tiers";
@@ -19,7 +34,11 @@ import { logAudit } from "@/lib/audit";
 import Countdown from "@/components/Countdown";
 import { optimizeImage } from "@/lib/image-optimize";
 import { runImportJob } from "@/lib/import-upsert";
-import { assertImportJobFullyWritten, resolveEffectiveTierPrices, verifyProductPricesPersisted } from "@/lib/platform/product-prices";
+import {
+  assertImportJobFullyWritten,
+  resolveEffectiveTierPrices,
+  verifyProductPricesPersisted,
+} from "@/lib/platform/product-prices";
 /* ============================ PRICING & STOCK TAB ============================ */
 
 type PriceRow = {
@@ -63,19 +82,21 @@ export function PricingTab() {
 
   useEffect(() => {
     if (!data) return;
-    setRows(data.map((p: any) => {
-      const effective = resolveEffectiveTierPrices(p.product_prices ?? []);
-      return {
-        id: p.id,
-        name: p.name,
-        sku: p.sku,
-        barcode: p.barcode,
-        category: p.categories?.name ?? "-",
-        stock: Number(p.stock) || 0,
-        prices: effective.prices,
-        explicitPrices: effective.explicitPrices,
-      };
-    }));
+    setRows(
+      data.map((p: any) => {
+        const effective = resolveEffectiveTierPrices(p.product_prices ?? []);
+        return {
+          id: p.id,
+          name: p.name,
+          sku: p.sku,
+          barcode: p.barcode,
+          category: p.categories?.name ?? "-",
+          stock: Number(p.stock) || 0,
+          prices: effective.prices,
+          explicitPrices: effective.explicitPrices,
+        };
+      }),
+    );
     setDirty(new Set());
     setDirtyPrices(new Set());
     setDirtyStocks(new Set());
@@ -84,28 +105,40 @@ export function PricingTab() {
   const filtered = useMemo(() => {
     const s = q.trim().toLowerCase();
     if (!s) return rows;
-    return rows.filter((r) => r.name.toLowerCase().includes(s) || (r.sku ?? "").toLowerCase().includes(s) || (r.barcode ?? "").includes(s) || r.category.toLowerCase().includes(s));
+    return rows.filter(
+      (r) =>
+        r.name.toLowerCase().includes(s) ||
+        (r.sku ?? "").toLowerCase().includes(s) ||
+        (r.barcode ?? "").includes(s) ||
+        r.category.toLowerCase().includes(s),
+    );
   }, [rows, q]);
 
   const setPrice = (id: string, tier: Tier, val: number) => {
-    setRows((previous) => previous.map((row) => {
-      if (row.id !== id) return row;
-      const prices = { ...row.prices, [tier]: val };
-      if (tier === "wholesale_wholesale") {
-        if (!row.explicitPrices.wholesale) prices.wholesale = val;
-        if (!row.explicitPrices.retail) prices.retail = val;
-      }
-      return {
-        ...row,
-        prices,
-        explicitPrices: { ...row.explicitPrices, [tier]: true },
-      };
-    }));
+    setRows((previous) =>
+      previous.map((row) => {
+        if (row.id !== id) return row;
+        const prices = { ...row.prices, [tier]: val };
+        if (tier === "wholesale_wholesale") {
+          if (!row.explicitPrices.wholesale) prices.wholesale = val;
+          if (!row.explicitPrices.retail) prices.retail = val;
+        }
+        return {
+          ...row,
+          prices,
+          explicitPrices: { ...row.explicitPrices, [tier]: true },
+        };
+      }),
+    );
     setDirty((previous) => new Set(previous).add(id));
     setDirtyPrices((previous) => new Set(previous).add(id + "::" + tier));
   };
   const setStock = (id: string, val: number) => {
-    setRows((prev) => prev.map((row) => row.id === id ? { ...row, stock: Math.max(0, Number.isFinite(val) ? val : 0) } : row));
+    setRows((prev) =>
+      prev.map((row) =>
+        row.id === id ? { ...row, stock: Math.max(0, Number.isFinite(val) ? val : 0) } : row,
+      ),
+    );
     setDirty((prev) => new Set(prev).add(id));
     setDirtyStocks((prev) => new Set(prev).add(id));
   };
@@ -114,12 +147,15 @@ export function PricingTab() {
     if (!dirty.size) return toast.info("لا توجد تغييرات");
     const changed = rows.filter((row) => dirty.has(row.id));
     const pricePayload = changed.flatMap((row) =>
-      ALL_TIERS
-        .filter((tier) => dirtyPrices.has(row.id + "::" + tier))
-        .map((tier) => ({ product_id: row.id, tier, price: Number(row.prices[tier]) || 0 })),
+      ALL_TIERS.filter((tier) => dirtyPrices.has(row.id + "::" + tier)).map((tier) => ({
+        product_id: row.id,
+        tier,
+        price: Number(row.prices[tier]) || 0,
+      })),
     );
     const invalidPrice = pricePayload.find((row) => !Number.isFinite(row.price) || row.price <= 0);
-    if (invalidPrice) return toast.error("كل سعر مستقل تعدّله يجب أن يكون رقمًا أكبر من صفر؛ لم تُحفظ أي تغييرات.");
+    if (invalidPrice)
+      return toast.error("كل سعر مستقل تعدّله يجب أن يكون رقمًا أكبر من صفر؛ لم تُحفظ أي تغييرات.");
 
     const stockRows = changed.filter((row) => dirtyStocks.has(row.id));
     setBusy(true);
@@ -155,25 +191,45 @@ export function PricingTab() {
     setDirtyPrices(new Set());
     setDirtyStocks(new Set());
     toast.success(
-      "تم حفظ " + pricePayload.length + " سعر مستقل و" + stockRows.length + " تحديث مخزون. المستويات غير المعدّلة تظل مرتبطة بالسعر الأساسي.",
+      "تم حفظ " +
+        pricePayload.length +
+        " سعر مستقل و" +
+        stockRows.length +
+        " تحديث مخزون. المستويات غير المعدّلة تظل مرتبطة بالسعر الأساسي.",
     );
     await qc.invalidateQueries();
   };
 
   const exportExcel = async () => {
-    const aoa: any[][] = [["ID", "الاسم", "رقم الصنف", "الباركود", "التصنيف", "المخزون", TIER_LABEL.wholesale_wholesale, TIER_LABEL.wholesale, TIER_LABEL.retail]];
-    for (const r of rows) aoa.push([
-      r.id,
-      r.name,
-      r.sku ?? "",
-      r.barcode ?? "",
-      r.category,
-      r.stock,
-      r.prices.wholesale_wholesale,
-      r.explicitPrices.wholesale ? r.prices.wholesale : "",
-      r.explicitPrices.retail ? r.prices.retail : "",
-    ]);
-    await writeSheetFile([{ name: "التسعيرة", aoa }], `pricing-${new Date().toISOString().slice(0, 10)}.xlsx`);
+    const aoa: any[][] = [
+      [
+        "ID",
+        "الاسم",
+        "رقم الصنف",
+        "الباركود",
+        "التصنيف",
+        "المخزون",
+        TIER_LABEL.wholesale_wholesale,
+        TIER_LABEL.wholesale,
+        TIER_LABEL.retail,
+      ],
+    ];
+    for (const r of rows)
+      aoa.push([
+        r.id,
+        r.name,
+        r.sku ?? "",
+        r.barcode ?? "",
+        r.category,
+        r.stock,
+        r.prices.wholesale_wholesale,
+        r.explicitPrices.wholesale ? r.prices.wholesale : "",
+        r.explicitPrices.retail ? r.prices.retail : "",
+      ]);
+    await writeSheetFile(
+      [{ name: "التسعيرة", aoa }],
+      `pricing-${new Date().toISOString().slice(0, 10)}.xlsx`,
+    );
   };
 
   const importExcel = async (file: File) => {
@@ -183,7 +239,9 @@ export function PricingTab() {
       const header: string[] = (matrix[0] ?? []).map((value: any) => String(value).trim());
       const dataRows = matrix.slice(1);
       const byId = new Map(rows.map((row) => [row.id, row]));
-      const bySku = new Map(rows.filter((row) => row.sku).map((row) => [row.sku!.toLowerCase(), row]));
+      const bySku = new Map(
+        rows.filter((row) => row.sku).map((row) => [row.sku!.toLowerCase(), row]),
+      );
       const byName = new Map(rows.map((row) => [row.name.trim().toLowerCase(), row]));
       const idx = {
         id: header.findIndex((value) => /^id|معرّف|معرف/i.test(value)),
@@ -195,7 +253,9 @@ export function PricingTab() {
             value === TIER_LABEL.wholesale_wholesale ||
             /wholesale_wholesale|السعر الأساسي|^السعر$|^price$/i.test(value),
         ),
-        w: header.findIndex((value) => value === TIER_LABEL.wholesale || /^wholesale$/i.test(value)),
+        w: header.findIndex(
+          (value) => value === TIER_LABEL.wholesale || /^wholesale$/i.test(value),
+        ),
         r: header.findIndex((value) => value === TIER_LABEL.retail || /retail/i.test(value)),
       };
       if (idx.ww < 0) {
@@ -232,7 +292,13 @@ export function PricingTab() {
           if (raw === undefined || raw === null || raw === "") continue;
           const price = Number(raw);
           if (!Number.isFinite(price) || price <= 0) {
-            throw new Error("قيمة " + label + " غير صالحة في الصف " + (rowIndex + 2) + "؛ يجب أن تكون أكبر من صفر.");
+            throw new Error(
+              "قيمة " +
+                label +
+                " غير صالحة في الصف " +
+                (rowIndex + 2) +
+                "؛ يجب أن تكون أكبر من صفر.",
+            );
           }
           importedPrices[tier] = price;
         }
@@ -243,7 +309,11 @@ export function PricingTab() {
           importedPrices.wholesale_wholesale === undefined &&
           target.prices.wholesale_wholesale <= 0
         ) {
-          throw new Error("يجب تحديد السعر الأساسي قبل اعتماد أسعار الجملة أو التجزئة (الصف " + (rowIndex + 2) + ").");
+          throw new Error(
+            "يجب تحديد السعر الأساسي قبل اعتماد أسعار الجملة أو التجزئة (الصف " +
+              (rowIndex + 2) +
+              ").",
+          );
         }
 
         let importedStock: number | undefined;
@@ -252,7 +322,9 @@ export function PricingTab() {
           if (rawStock !== undefined && rawStock !== null && rawStock !== "") {
             const stock = Number(rawStock);
             if (!Number.isFinite(stock) || stock < 0) {
-              throw new Error("قيمة المخزون غير صالحة في الصف " + (rowIndex + 2) + "؛ لم تُحوَّل إلى صفر.");
+              throw new Error(
+                "قيمة المخزون غير صالحة في الصف " + (rowIndex + 2) + "؛ لم تُحوَّل إلى صفر.",
+              );
             }
             importedStock = stock;
           }
@@ -313,7 +385,9 @@ export function PricingTab() {
       setDirty(new Set());
       setDirtyPrices(new Set());
       setDirtyStocks(new Set());
-      toast.success("تم استيراد " + matched + " منتج — الأسعار غير المحددة تظل افتراضية من السعر الأساسي.");
+      toast.success(
+        "تم استيراد " + matched + " منتج — الأسعار غير المحددة تظل افتراضية من السعر الأساسي.",
+      );
       await qc.invalidateQueries();
     } catch (error: any) {
       toast.error(error?.message ?? String(error));
@@ -326,15 +400,41 @@ export function PricingTab() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2 items-center justify-between">
-        <p className="text-xs text-muted-foreground">السعر الأساسي هو الافتراضي للجملة والتجزئة؛ عدّل مستوى مستقلًا عند الحاجة فقط. حفظ المخزون لا يكتب أسعارًا. عند وصول الكمية أقل من {LOW_THRESHOLD} يظهر تنبيه "مشارف على النفاذ".</p>
+        <p className="text-xs text-muted-foreground">
+          السعر الأساسي هو الافتراضي للجملة والتجزئة؛ عدّل مستوى مستقلًا عند الحاجة فقط. حفظ المخزون
+          لا يكتب أسعارًا. عند وصول الكمية أقل من {LOW_THRESHOLD} يظهر تنبيه "مشارف على النفاذ".
+        </p>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => refetch()} className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث</button>
-          <button onClick={() => void exportExcel()} className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"><Download className="w-4 h-4" /> تصدير</button>
+          <button
+            onClick={() => refetch()}
+            className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"
+          >
+            <RefreshCw className={`w-4 h-4 ${isFetching ? "animate-spin" : ""}`} /> تحديث
+          </button>
+          <button
+            onClick={() => void exportExcel()}
+            className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted"
+          >
+            <Download className="w-4 h-4" /> تصدير
+          </button>
           <label className="h-9 px-3 rounded-lg border font-semibold text-sm flex items-center gap-1 hover:bg-muted cursor-pointer">
             <Upload className="w-4 h-4" /> استيراد
-            <input ref={fileRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void importExcel(f); }} />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".xlsx,.xls"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void importExcel(f);
+              }}
+            />
           </label>
-          <button disabled={busy || !dirty.size} onClick={saveAll} className="h-9 px-3 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50">
+          <button
+            disabled={busy || !dirty.size}
+            onClick={saveAll}
+            className="h-9 px-3 rounded-lg bg-primary text-primary-foreground font-bold text-sm flex items-center gap-1 disabled:opacity-50"
+          >
             <Save className="w-4 h-4" /> حفظ {dirty.size ? `(${dirty.size})` : ""}
           </button>
         </div>
@@ -342,7 +442,12 @@ export function PricingTab() {
 
       <div className="relative">
         <Search className="w-4 h-4 absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="بحث بالاسم / SKU / الباركود / التصنيف..." className="w-full h-10 rounded-lg border bg-background pr-9 pl-3" />
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="بحث بالاسم / SKU / الباركود / التصنيف..."
+          className="w-full h-10 rounded-lg border bg-background pr-9 pl-3"
+        />
       </div>
 
       <div className="bg-card border rounded-xl overflow-hidden">
@@ -366,8 +471,22 @@ export function PricingTab() {
                   <tr key={r.id} className={dirty.has(r.id) ? "bg-gold/10" : ""}>
                     <td className="p-2 font-semibold">{r.name}</td>
                     <td className="p-2 hidden md:table-cell text-muted-foreground">{r.category}</td>
-                    <td className="p-1.5"><input type="number" min={0} step={1} value={r.stock} onFocus={(e) => e.target.select()} onChange={(e) => setStock(r.id, Number(e.target.value))} className="w-20 h-9 rounded border bg-background px-2 text-center" /></td>
-                    <td className="p-2 text-center"><span className={`text-[11px] font-bold px-2 py-1 rounded-full ${st.cls}`}>{st.label}</span></td>
+                    <td className="p-1.5">
+                      <input
+                        type="number"
+                        min={0}
+                        step={1}
+                        value={r.stock}
+                        onFocus={(e) => e.target.select()}
+                        onChange={(e) => setStock(r.id, Number(e.target.value))}
+                        className="w-20 h-9 rounded border bg-background px-2 text-center"
+                      />
+                    </td>
+                    <td className="p-2 text-center">
+                      <span className={`text-[11px] font-bold px-2 py-1 rounded-full ${st.cls}`}>
+                        {st.label}
+                      </span>
+                    </td>
                     {ALL_TIERS.map((t) => (
                       <td key={t} className="p-1.5">
                         <div className="space-y-1">
@@ -380,16 +499,26 @@ export function PricingTab() {
                             onChange={(e) => setPrice(r.id, t, Number(e.target.value))}
                             className="w-24 h-9 rounded border bg-background px-2 text-center"
                           />
-                          {t !== "wholesale_wholesale" && !r.explicitPrices[t] && r.prices[t] > 0 && (
-                            <span className="block text-[10px] text-muted-foreground text-center">من الأساسي</span>
-                          )}
+                          {t !== "wholesale_wholesale" &&
+                            !r.explicitPrices[t] &&
+                            r.prices[t] > 0 && (
+                              <span className="block text-[10px] text-muted-foreground text-center">
+                                من الأساسي
+                              </span>
+                            )}
                         </div>
                       </td>
                     ))}
                   </tr>
                 );
               })}
-              {!filtered.length && !isLoading && <tr><td colSpan={7} className="p-6 text-center text-muted-foreground">لا توجد منتجات</td></tr>}
+              {!filtered.length && !isLoading && (
+                <tr>
+                  <td colSpan={7} className="p-6 text-center text-muted-foreground">
+                    لا توجد منتجات
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -397,4 +526,3 @@ export function PricingTab() {
     </div>
   );
 }
-

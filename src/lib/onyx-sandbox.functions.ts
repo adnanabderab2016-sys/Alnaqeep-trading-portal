@@ -105,7 +105,10 @@ export const createOnyxDataset = createServerFn({ method: "POST" })
       if (rowsErr) throw new Error(rowsErr.message);
     }
 
-    await supabase.from("onyx_datasets").update({ analyzed_at: new Date().toISOString() }).eq("id", ds.id);
+    await supabase
+      .from("onyx_datasets")
+      .update({ analyzed_at: new Date().toISOString() })
+      .eq("id", ds.id);
     return { dataset_id: ds.id as string, rows: data.rows.length };
   });
 
@@ -129,7 +132,9 @@ export const getOnyxDatasetRows = createServerFn({ method: "POST" })
     await requirePermission(context as never, "onyx.manage", "onyx-dataset-read");
     const { data: rows, error } = await context.supabase
       .from("onyx_dataset_rows")
-      .select("kind, sku, name, category, warehouse, customer, supplier, quantity, price, cost, amount, doc_date")
+      .select(
+        "kind, sku, name, category, warehouse, customer, supplier, quantity, price, cost, amount, doc_date",
+      )
       .eq("dataset_id", data.dataset_id)
       .limit(20000);
     if (error) throw new Error(error.message);
@@ -141,7 +146,10 @@ export const deleteOnyxDataset = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ dataset_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requirePermission(context as never, "onyx.manage", "onyx-dataset-delete");
-    const { error } = await context.supabase.from("onyx_datasets").delete().eq("id", data.dataset_id);
+    const { error } = await context.supabase
+      .from("onyx_datasets")
+      .delete()
+      .eq("id", data.dataset_id);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
@@ -152,7 +160,12 @@ export const previewOnyxReconcile = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ dataset_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requirePermission(context as never, "onyx.manage", "onyx-reconcile-preview");
-    const { data: res, error } = await (context.supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("onyx_reconcile_preview", { _dataset_id: data.dataset_id });
+    const { data: res, error } = await (
+      context.supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    )("onyx_reconcile_preview", { _dataset_id: data.dataset_id });
     if (error) throw new Error(error.message);
     await context.supabase.from("onyx_reconcile_runs").insert({
       dataset_id: data.dataset_id,
@@ -169,7 +182,12 @@ export const applyOnyxReconcile = createServerFn({ method: "POST" })
   .inputValidator((input: unknown) => z.object({ dataset_id: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     await requirePermission(context as never, "onyx.manage", "onyx-reconcile-apply");
-    const { data: res, error } = await (context.supabase.rpc as unknown as (fn: string, args: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>)("onyx_reconcile_apply", { _dataset_id: data.dataset_id });
+    const { data: res, error } = await (
+      context.supabase.rpc as unknown as (
+        fn: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    )("onyx_reconcile_apply", { _dataset_id: data.dataset_id });
     if (error) throw new Error(error.message);
     return JSON.parse(JSON.stringify(res ?? {})) as OnyxReconcileSummary;
   });

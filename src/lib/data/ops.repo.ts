@@ -2,10 +2,20 @@
  * مستودع التشغيل والمراقبة: سجل التدقيق، سجل الأخطاء، سجلات الاستيراد، الإعدادات.
  * Data Access Layer — المرحلة الرابعة.
  */
-import { db, unwrap, unwrapList, unwrapMaybe, paginate, type PageRequest, type PageResult } from "./core";
+import {
+  db,
+  unwrap,
+  unwrapList,
+  unwrapMaybe,
+  paginate,
+  type PageRequest,
+  type PageResult,
+} from "./core";
 
 export const auditRepo = {
-  async listPaged(req: PageRequest & { entity?: string; actorId?: string } = {}): Promise<PageResult<any>> {
+  async listPaged(
+    req: PageRequest & { entity?: string; actorId?: string } = {},
+  ): Promise<PageResult<any>> {
     return paginate<any>("audit.listPaged", req, (from, to) => {
       let q = db().from("audit_logs").select("*", { count: "exact" });
       if (req.entity) q = q.eq("entity", req.entity);
@@ -14,7 +24,12 @@ export const auditRepo = {
     });
   },
   /** الكتابة تتم حصريًا عبر RPC الخادمية (لا إدراج مباشر من العميل). */
-  async log(action: string, entity: string, entityId?: string, meta?: Record<string, unknown>): Promise<void> {
+  async log(
+    action: string,
+    entity: string,
+    entityId?: string,
+    meta?: Record<string, unknown>,
+  ): Promise<void> {
     unwrap(
       (await db().rpc("log_audit_event" as any, {
         _action: action,
@@ -28,7 +43,9 @@ export const auditRepo = {
 };
 
 export const errorsRepo = {
-  async listPaged(req: PageRequest & { level?: string; resolved?: boolean } = {}): Promise<PageResult<any>> {
+  async listPaged(
+    req: PageRequest & { level?: string; resolved?: boolean } = {},
+  ): Promise<PageResult<any>> {
     return paginate<any>("errors.listPaged", req, (from, to) => {
       let q = db().from("error_logs").select("*", { count: "exact" });
       if (req.level) q = q.eq("level", req.level);
@@ -37,7 +54,10 @@ export const errorsRepo = {
     });
   },
   async setResolved(id: string, resolved: boolean): Promise<void> {
-    unwrap((await db().from("error_logs").update({ resolved }).eq("id", id)) as any, "errors.setResolved");
+    unwrap(
+      (await db().from("error_logs").update({ resolved }).eq("id", id)) as any,
+      "errors.setResolved",
+    );
   },
 };
 
@@ -51,7 +71,12 @@ export const importRepo = {
   },
   async jobRows(jobId: string, limit = 200): Promise<any[]> {
     return unwrapList(
-      (await db().from("import_job_rows").select("*").eq("job_id", jobId).order("row_index").limit(limit)) as any,
+      (await db()
+        .from("import_job_rows")
+        .select("*")
+        .eq("job_id", jobId)
+        .order("row_index")
+        .limit(limit)) as any,
       "import.jobRows",
     );
   },
@@ -65,7 +90,13 @@ export const settingsRepo = {
     );
   },
   async update(patch: Record<string, unknown>): Promise<void> {
-    unwrap((await db().from("admin_settings").update(patch as any).eq("id", 1)) as any, "settings.update");
+    unwrap(
+      (await db()
+        .from("admin_settings")
+        .update(patch as any)
+        .eq("id", 1)) as any,
+      "settings.update",
+    );
   },
 };
 
@@ -82,7 +113,10 @@ export const settingsPrivateRepo = {
   },
   async update(patch: Record<string, unknown>): Promise<void> {
     unwrap(
-      (await db().from("admin_settings_private").update(patch as any).eq("id", 1)) as any,
+      (await db()
+        .from("admin_settings_private")
+        .update(patch as any)
+        .eq("id", 1)) as any,
       "settingsPrivate.update",
     );
   },

@@ -28,7 +28,17 @@ export const KIND_LABEL: Record<OnyxReportKind, string> = {
 
 // Arabic/English header aliases per logical field.
 const ALIASES: Record<string, string[]> = {
-  sku: ["رقم الصنف", "كود الصنف", "رمز الصنف", "الكود", "code", "item code", "sku", "itemno", "item no"],
+  sku: [
+    "رقم الصنف",
+    "كود الصنف",
+    "رمز الصنف",
+    "الكود",
+    "code",
+    "item code",
+    "sku",
+    "itemno",
+    "item no",
+  ],
   name: ["اسم الصنف", "الصنف", "البيان", "الاسم", "name", "item name", "description"],
   unit: ["الوحدة", "وحدة", "unit"],
   category: ["التصنيف", "المجموعة", "الفئة", "category", "group"],
@@ -38,7 +48,17 @@ const ALIASES: Record<string, string[]> = {
   balance: ["الرصيد", "المتوفر", "balance", "on hand", "stock"],
   warehouse: ["المخزن", "المستودع", "warehouse", "store"],
   date: ["التاريخ", "تاريخ", "date"],
-  revenue: ["الصافي", "الإجمالي", "إجمالي المبيعات", "قيمة المبيعات", "المبلغ", "revenue", "total", "net", "amount"],
+  revenue: [
+    "الصافي",
+    "الإجمالي",
+    "إجمالي المبيعات",
+    "قيمة المبيعات",
+    "المبلغ",
+    "revenue",
+    "total",
+    "net",
+    "amount",
+  ],
   total: ["الإجمالي", "إجمالي المشتريات", "قيمة المشتريات", "المبلغ", "total", "amount"],
   qty_in: ["الوارد", "وارد", "الداخل", "in", "qty in", "received"],
   qty_out: ["المنصرف", "منصرف", "الصادر", "المصروف", "out", "qty out", "issued"],
@@ -50,7 +70,15 @@ const ALIASES: Record<string, string[]> = {
   invoice_ref: ["رقم الفاتورة", "الفاتورة", "invoice", "invoice no", "invoice number"],
   due_date: ["تاريخ الاستحقاق", "الاستحقاق", "due", "due date", "استحقاق"],
   amount: ["المبلغ", "القيمة", "amount", "value"],
-  cashier_code: ["كود الصراف", "رقم الصراف", "كود الوسيط", "رقم الوسيط", "cashier", "broker", "cashier code"],
+  cashier_code: [
+    "كود الصراف",
+    "رقم الصراف",
+    "كود الوسيط",
+    "رقم الوسيط",
+    "cashier",
+    "broker",
+    "cashier code",
+  ],
   cashier_name: ["اسم الصراف", "الصراف", "اسم الوسيط", "الوسيط", "cashier name", "broker name"],
   cashier_type: ["نوع الحساب", "نوع الصراف", "نوع الوسيط", "type"],
   sent: ["المرسل", "المرسلة", "مرسل", "sent", "outgoing"],
@@ -122,7 +150,9 @@ function detectHeaderRow(aoa: any[][]): { headerIdx: number; map: Record<number,
 function toNum(v: any): number | null {
   if (v === null || v === undefined || v === "") return null;
   if (typeof v === "number") return v;
-  const s = String(v).replace(/[,،\s]/g, "").replace(/[^\d.\-]/g, "");
+  const s = String(v)
+    .replace(/[,،\s]/g, "")
+    .replace(/[^\d.\-]/g, "");
   const n = Number(s);
   return isFinite(n) ? n : null;
 }
@@ -231,8 +261,12 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
 
   if (missing.length) {
     return {
-      kind, headerRow: headerIdx, detectedColumns,
-      totalRows: 0, validRows: [], targetTable: onyxTarget(kind),
+      kind,
+      headerRow: headerIdx,
+      detectedColumns,
+      totalRows: 0,
+      validRows: [],
+      targetTable: onyxTarget(kind),
       errors: [{ row: 0, reason: `أعمدة مطلوبة غير موجودة: ${missing.join(", ")}` }],
     };
   }
@@ -249,10 +283,14 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
     const excelRow = headerIdx + 2 + i;
 
     // Primary key varies by kind
-    const primaryField = kind === "supplier_obligations" ? "supplier_code"
-      : kind === "customer_receivables" ? "customer_code"
-      : kind === "cashiers_movement" ? "cashier_code"
-      : "sku";
+    const primaryField =
+      kind === "supplier_obligations"
+        ? "supplier_code"
+        : kind === "customer_receivables"
+          ? "customer_code"
+          : kind === "cashiers_movement"
+            ? "cashier_code"
+            : "sku";
     const primaryVal = String(getField(row, primaryField) ?? "").trim();
     if (!primaryVal) {
       errors.push({ row: excelRow, reason: `${primaryField} فارغ` });
@@ -324,7 +362,9 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
           supplier_name: getField(row, "supplier_name") ?? getField(row, "name") ?? null,
           invoice_ref: getField(row, "invoice_ref") ?? getField(row, "reference") ?? null,
           due_date: toDate(getField(row, "due_date") ?? getField(row, "date")),
-          amount: toNum(getField(row, "amount") ?? getField(row, "total") ?? getField(row, "balance")) ?? 0,
+          amount:
+            toNum(getField(row, "amount") ?? getField(row, "total") ?? getField(row, "balance")) ??
+            0,
           snapshot_date: new Date().toISOString().slice(0, 10),
         };
       } else if (kind === "customer_receivables") {
@@ -333,7 +373,9 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
           customer_name: getField(row, "name") ?? null,
           invoice_ref: getField(row, "invoice_ref") ?? getField(row, "reference") ?? null,
           due_date: toDate(getField(row, "due_date") ?? getField(row, "date")),
-          amount: toNum(getField(row, "amount") ?? getField(row, "total") ?? getField(row, "balance")) ?? 0,
+          amount:
+            toNum(getField(row, "amount") ?? getField(row, "total") ?? getField(row, "balance")) ??
+            0,
           snapshot_date: new Date().toISOString().slice(0, 10),
         };
       } else if (kind === "cashiers_movement") {
@@ -342,12 +384,20 @@ export async function parseOnyxFile(file: File, kind: OnyxReportKind): Promise<P
         mapped = {
           cashier_code: primaryVal,
           cashier_name: getField(row, "cashier_name") ?? getField(row, "name") ?? null,
-          cashier_type: (String(getField(row, "cashier_type") ?? "").toLowerCase().includes("وسيط") || String(getField(row, "cashier_type") ?? "").toLowerCase().includes("broker")) ? "broker" : "cashier",
+          cashier_type:
+            String(getField(row, "cashier_type") ?? "")
+              .toLowerCase()
+              .includes("وسيط") ||
+            String(getField(row, "cashier_type") ?? "")
+              .toLowerCase()
+              .includes("broker")
+              ? "broker"
+              : "cashier",
           movement_date: toDate(getField(row, "date")),
           sent,
           received,
           pending: toNum(getField(row, "pending")) ?? 0,
-          balance: toNum(getField(row, "balance")) ?? (received - sent),
+          balance: toNum(getField(row, "balance")) ?? received - sent,
           variance: toNum(getField(row, "variance")) ?? 0,
           reference: getField(row, "reference") ?? null,
           snapshot_date: new Date().toISOString().slice(0, 10),

@@ -74,7 +74,6 @@ export function buildDeterministicMetrics(ctx: {
     ...(ctx.portfolio ?? {}),
   };
 
-
   const points = Number(ctx.historicalPoints ?? 0);
   const gate = forecastGate(points);
 

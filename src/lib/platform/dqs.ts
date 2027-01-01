@@ -22,19 +22,34 @@ export const DQS_THRESHOLDS = { approve: 90, warn: 75, hold: 50 } as const;
 export function evaluateDqs(score: number): DqsVerdict {
   const s = Math.max(0, Math.min(100, Math.round(Number(score) || 0)));
   if (s >= DQS_THRESHOLDS.approve)
-    return { score: s, decision: "approve", allowed: true, requiresHumanReview: false, message: `جودة البيانات ${s}% — اعتماد.` };
+    return {
+      score: s,
+      decision: "approve",
+      allowed: true,
+      requiresHumanReview: false,
+      message: `جودة البيانات ${s}% — اعتماد.`,
+    };
   if (s >= DQS_THRESHOLDS.warn)
     return {
-      score: s, decision: "approve_with_warnings", allowed: true, requiresHumanReview: false,
+      score: s,
+      decision: "approve_with_warnings",
+      allowed: true,
+      requiresHumanReview: false,
       message: `جودة البيانات ${s}% — اعتماد مع تحذيرات، راجع ملاحظات الجودة.`,
     };
   if (s >= DQS_THRESHOLDS.hold)
     return {
-      score: s, decision: "hold", allowed: false, requiresHumanReview: true,
+      score: s,
+      decision: "hold",
+      allowed: false,
+      requiresHumanReview: true,
       message: `جودة البيانات ${s}% — موقوف لمراجعة بشرية، يلزم اعتماد صريح من مسؤول قبل التنفيذ.`,
     };
   return {
-    score: s, decision: "reject", allowed: false, requiresHumanReview: false,
+    score: s,
+    decision: "reject",
+    allowed: false,
+    requiresHumanReview: false,
     message: `جودة البيانات ${s}% — مرفوض، لا يمكن معالجة هذا الملف.`,
   };
 }

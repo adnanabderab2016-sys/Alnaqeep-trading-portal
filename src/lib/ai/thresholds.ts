@@ -53,7 +53,10 @@ export function reorderPriority(days: number | null): "critical" | "high" | "nor
 export type FreshnessState = "fresh" | "stale" | "expired" | "missing";
 
 /** حالة حداثة بيانات اللقطة اعتمادًا على تاريخ آخر مزامنة. */
-export function freshnessOf(lastSyncIso: string | null | undefined, now = new Date()): FreshnessState {
+export function freshnessOf(
+  lastSyncIso: string | null | undefined,
+  now = new Date(),
+): FreshnessState {
   if (!lastSyncIso) return "missing";
   const hours = (now.getTime() - new Date(lastSyncIso).getTime()) / 3_600_000;
   if (hours <= AI_THRESHOLDS.SNAPSHOT_STALE_HOURS) return "fresh";

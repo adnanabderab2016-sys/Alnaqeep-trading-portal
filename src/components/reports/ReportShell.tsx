@@ -79,7 +79,9 @@ export function ReportShell({
             <dt className="sr-only">آخر تحديث</dt>
             <dd>
               آخر تحديث:{" "}
-              <span className="text-foreground">{lastUpdated ? formatDateTime(lastUpdated) : "—"}</span>
+              <span className="text-foreground">
+                {lastUpdated ? formatDateTime(lastUpdated) : "—"}
+              </span>
             </dd>
           </div>
           <div className="flex items-center gap-1.5">
@@ -91,7 +93,9 @@ export function ReportShell({
           </div>
         </dl>
 
-        {filters && <div className="flex flex-wrap items-center gap-2 pt-1 border-t">{filters}</div>}
+        {filters && (
+          <div className="flex flex-wrap items-center gap-2 pt-1 border-t">{filters}</div>
+        )}
         {dataQuality && <DataQualityWarning message={dataQuality} />}
       </header>
 

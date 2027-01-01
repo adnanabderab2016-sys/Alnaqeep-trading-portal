@@ -11,11 +11,14 @@ export type DeviceCheck = "ok" | "bound" | "blocked" | "no_session" | "error";
 export async function verifyDevice(): Promise<DeviceCheck> {
   try {
     const deviceId = await getDeviceId();
-    const { data, error } = await supabase.rpc("register_device" as any, {
-      _device_id: deviceId,
-      _device_label: getDeviceLabel(),
-      _user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 400) : null,
-    } as any);
+    const { data, error } = await supabase.rpc(
+      "register_device" as any,
+      {
+        _device_id: deviceId,
+        _device_label: getDeviceLabel(),
+        _user_agent: typeof navigator !== "undefined" ? navigator.userAgent.slice(0, 400) : null,
+      } as any,
+    );
     if (error) return "error";
     return (data as DeviceCheck) ?? "error";
   } catch {

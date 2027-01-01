@@ -69,10 +69,7 @@ export default function InstallPrompt() {
 
   const finish = async () => {
     // تحميل الموارد الأساسية في الخلفية قبل إظهار رسالة النجاح.
-    await Promise.race([
-      precacheCoreAssets(),
-      new Promise((r) => setTimeout(r, 6000)),
-    ]);
+    await Promise.race([precacheCoreAssets(), new Promise((r) => setTimeout(r, 6000))]);
     await new Promise((r) => setTimeout(r, 800));
     setPhase("done");
   };
@@ -148,7 +145,13 @@ export default function InstallPrompt() {
               onClick={install}
               className="mt-5 w-full h-12 rounded-xl bg-primary text-primary-foreground font-extrabold text-sm flex items-center justify-center gap-2"
             >
-              {iosOnly ? "فهمت" : (<><Download className="w-4 h-4" /> تثبيت التطبيق</>)}
+              {iosOnly ? (
+                "فهمت"
+              ) : (
+                <>
+                  <Download className="w-4 h-4" /> تثبيت التطبيق
+                </>
+              )}
             </button>
             {iosOnly ? (
               <button

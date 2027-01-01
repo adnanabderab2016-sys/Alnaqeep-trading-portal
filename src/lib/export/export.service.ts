@@ -13,7 +13,15 @@
  */
 import { loadSheetEngine, safeAoaSheet, safeJsonSheet } from "@/lib/platform/sheets";
 import { buildCsv, downloadCsv, sanitizeCell } from "@/lib/csv-safe";
-import { formatAmount, formatDate, formatDateTime, formatInt, formatNumber, formatPercent, fileStamp } from "@/lib/format";
+import {
+  formatAmount,
+  formatDate,
+  formatDateTime,
+  formatInt,
+  formatNumber,
+  formatPercent,
+  fileStamp,
+} from "@/lib/format";
 
 /** الحد الأقصى للصفوف المسموح بتصديرها من المتصفح مباشرة. */
 export const MAX_CLIENT_ROWS = 20_000;
@@ -137,7 +145,11 @@ export function exportCsv<T extends Record<string, unknown>>(
   const csv =
     buildCsv(["#", "قيمة"], head) +
     "\n\n" +
-    buildCsv(columns.map((c) => c.header), body, { bom: false });
+    buildCsv(
+      columns.map((c) => c.header),
+      body,
+      { bom: false },
+    );
   downloadCsv(safeFileName(meta, "csv"), csv);
 }
 
@@ -152,15 +164,25 @@ export async function exportExcel<T extends Record<string, unknown>>(
   const wb = XLSX.utils.book_new();
   const aoa: unknown[][] = [columns.map((c) => c.header), ...buildMatrix(rows, columns)];
   const ws = safeAoaSheet(XLSX, aoa);
-  (ws as unknown as { "!cols"?: unknown[] })["!cols"] = columns.map((c) => ({ wch: c.width ?? 18 }));
+  (ws as unknown as { "!cols"?: unknown[] })["!cols"] = columns.map((c) => ({
+    wch: c.width ?? 18,
+  }));
   XLSX.utils.book_append_sheet(wb, ws, "البيانات");
-  XLSX.utils.book_append_sheet(wb, safeAoaSheet(XLSX, metaLines(meta, rows.length)), "معلومات التقرير");
+  XLSX.utils.book_append_sheet(
+    wb,
+    safeAoaSheet(XLSX, metaLines(meta, rows.length)),
+    "معلومات التقرير",
+  );
   XLSX.writeFile(wb, safeFileName(meta, "xlsx"));
 }
 
 /** تصدير عدة أوراق Excel في ملف واحد (للتقارير المركّبة). */
 export async function exportExcelSheets(
-  sheets: Array<{ name: string; rows: readonly Record<string, unknown>[]; columns: readonly ExportColumn<never>[] }>,
+  sheets: Array<{
+    name: string;
+    rows: readonly Record<string, unknown>[];
+    columns: readonly ExportColumn<never>[];
+  }>,
   meta: ExportMeta,
 ): Promise<void> {
   const total = sheets.reduce((s, x) => s + x.rows.length, 0);
@@ -183,7 +205,10 @@ export function buildPrintableHtml<T extends Record<string, unknown>>(
   meta: ExportMeta,
 ): string {
   const esc = (v: unknown) =>
-    String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+    String(v ?? "").replace(
+      /[&<>"]/g,
+      (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!,
+    );
   const head = metaLines(meta, rows.length)
     .map(([k, v]) => `<div><span>${esc(k)}:</span> <b>${esc(v)}</b></div>`)
     .join("");
@@ -218,7 +243,11 @@ export function exportPrint<T extends Record<string, unknown>>(
   assertExportable(rows, meta);
   if (typeof window === "undefined") return;
   const w = window.open("", "_blank", "width=1024,height=768");
-  if (!w) throw new ExportError("popup_blocked", "المتصفح منع فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة.");
+  if (!w)
+    throw new ExportError(
+      "popup_blocked",
+      "المتصفح منع فتح نافذة الطباعة. اسمح بالنوافذ المنبثقة.",
+    );
   w.document.write(buildPrintableHtml(rows, columns, meta));
   w.document.close();
   w.focus();
@@ -237,11 +266,14 @@ export async function exportPdf<T extends Record<string, unknown>>(
       import("jspdf"),
       import("jspdf-autotable"),
     ]);
-    const autoTable = (autoTableMod as unknown as { default: (doc: unknown, o: unknown) => void }).default;
+    const autoTable = (autoTableMod as unknown as { default: (doc: unknown, o: unknown) => void })
+      .default;
     const doc = new JsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
     autoTable(doc, {
       head: [columns.map((c) => c.header)],
-      body: buildMatrix(rows, columns, { forDisplay: true }).map((r) => r.map((c) => String(c ?? ""))),
+      body: buildMatrix(rows, columns, { forDisplay: true }).map((r) =>
+        r.map((c) => String(c ?? "")),
+      ),
       styles: { fontSize: 7, halign: "right" },
       headStyles: { fillColor: [31, 76, 58] },
       margin: { top: 64, right: 24, left: 24 },
@@ -250,7 +282,9 @@ export async function exportPdf<T extends Record<string, unknown>>(
         doc.text(meta.title, 24, 30);
         doc.setFontSize(8);
         doc.text(
-          metaLines(meta, rows.length).map(([k, v]) => `${k}: ${v}`).join("   |   "),
+          metaLines(meta, rows.length)
+            .map(([k, v]) => `${k}: ${v}`)
+            .join("   |   "),
           24,
           46,
         );

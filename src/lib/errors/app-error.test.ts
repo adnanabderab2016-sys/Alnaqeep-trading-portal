@@ -23,10 +23,10 @@ describe("classifyAppError", () => {
   });
 
   it("يميّز انقطاع الإنترنت مع ضمان رسالة الاستمرار", () => {
-    const result = classifyAppError(
-      new TypeError("Failed to fetch"),
-      { online: false, referenceId: "AMR-OFFLINE-1" },
-    );
+    const result = classifyAppError(new TypeError("Failed to fetch"), {
+      online: false,
+      referenceId: "AMR-OFFLINE-1",
+    });
     expect(result.kind).toBe("offline");
     expect(result.message).toBe("لا يوجد اتصال بالإنترنت — تم حفظ عملك وسيُستأنف تلقائيًا");
     expect(result.retryable).toBe(true);
@@ -43,10 +43,7 @@ describe("classifyAppError", () => {
   });
 
   it("يميّز وضع الصيانة", () => {
-    const result = classifyAppError(
-      { code: "maintenance" },
-      { referenceId: "AMR-MAINT-1" },
-    );
+    const result = classifyAppError({ code: "maintenance" }, { referenceId: "AMR-MAINT-1" });
     expect(result.kind).toBe("maintenance");
     expect(result.message).toBe("النظام تحت الصيانة مؤقتًا");
   });

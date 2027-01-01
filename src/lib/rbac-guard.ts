@@ -12,7 +12,9 @@
 import type { PermissionKey } from "@/lib/registry/permissions";
 
 interface AuthedContext {
-  supabase: { rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }> };
+  supabase: {
+    rpc: (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: unknown }>;
+  };
   userId: string;
 }
 

@@ -66,7 +66,12 @@ export function subscribeShared(
     for (const b of bindings) {
       (channel as unknown as { on: (...a: unknown[]) => unknown }).on(
         "postgres_changes",
-        { event: b.event ?? "*", schema: b.schema ?? "public", table: b.table, ...(b.filter ? { filter: b.filter } : {}) },
+        {
+          event: b.event ?? "*",
+          schema: b.schema ?? "public",
+          table: b.table,
+          ...(b.filter ? { filter: b.filter } : {}),
+        },
         (payload: unknown) => {
           for (const h of handlers) h(payload);
         },

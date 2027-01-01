@@ -100,12 +100,16 @@ export const putUploadChunk = createServerFn({ method: "POST" })
     const digest = await sha256Hex(bytes);
     if (digest !== data.sha256) throw new Error("CHUNK_CHECKSUM_MISMATCH: بصمة الجزء غير مطابقة.");
 
-    const { error } = await supabase
-      .from("import_upload_chunks")
-      .upsert(
-        { session_id: data.sessionId, chunk_index: data.index, byte_size: bytes.length, sha256: digest, data: data.data },
-        { onConflict: "session_id,chunk_index" },
-      );
+    const { error } = await supabase.from("import_upload_chunks").upsert(
+      {
+        session_id: data.sessionId,
+        chunk_index: data.index,
+        byte_size: bytes.length,
+        sha256: digest,
+        data: data.data,
+      },
+      { onConflict: "session_id,chunk_index" },
+    );
     if (error) throw new Error(error.message);
 
     const { count } = await supabase

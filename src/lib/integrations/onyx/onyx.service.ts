@@ -102,17 +102,30 @@ export function reconcileStock(
     const key = String(o.sku ?? "").trim();
     if (!key) continue;
     const rawQuantity = o.quantity;
-    onyxMap.set(key, rawQuantity == null || !Number.isFinite(Number(rawQuantity)) ? null : Number(rawQuantity));
+    onyxMap.set(
+      key,
+      rawQuantity == null || !Number.isFinite(Number(rawQuantity)) ? null : Number(rawQuantity),
+    );
   }
 
   const rows: ReconcileRow[] = [];
-  let matched = 0, different = 0, missingPortal = 0, missingOnyx = 0, unknownOnyx = 0;
+  let matched = 0,
+    different = 0,
+    missingPortal = 0,
+    missingOnyx = 0,
+    unknownOnyx = 0;
 
   for (const [sku, qty] of onyxMap) {
     const portalQty = portalMap.has(sku) ? portalMap.get(sku)! : null;
     if (qty === null) {
       unknownOnyx++;
-      rows.push({ sku, onyx_qty: null, portal_qty: portalQty, diff: null, status: "unknown_in_onyx" });
+      rows.push({
+        sku,
+        onyx_qty: null,
+        portal_qty: portalQty,
+        diff: null,
+        status: "unknown_in_onyx",
+      });
     } else if (portalQty == null) {
       missingPortal++;
       rows.push({ sku, onyx_qty: qty, portal_qty: null, diff: null, status: "missing_in_portal" });
@@ -120,7 +133,13 @@ export function reconcileStock(
       matched++;
     } else {
       different++;
-      rows.push({ sku, onyx_qty: qty, portal_qty: portalQty, diff: qty - portalQty, status: "different" });
+      rows.push({
+        sku,
+        onyx_qty: qty,
+        portal_qty: portalQty,
+        diff: qty - portalQty,
+        status: "different",
+      });
     }
   }
   for (const [sku, portalQty] of portalMap) {

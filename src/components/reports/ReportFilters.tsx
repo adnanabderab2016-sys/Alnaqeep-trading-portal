@@ -28,7 +28,13 @@ export function rangeLabel(key: RangeKey): string {
   return RANGE_OPTIONS.find((o) => o.key === key)?.label ?? "كل الفترات";
 }
 
-export function RangeFilter({ value, onChange }: { value: RangeKey; onChange: (v: RangeKey) => void }) {
+export function RangeFilter({
+  value,
+  onChange,
+}: {
+  value: RangeKey;
+  onChange: (v: RangeKey) => void;
+}) {
   return (
     <select
       value={value}

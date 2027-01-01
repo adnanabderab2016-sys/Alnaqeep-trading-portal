@@ -4,9 +4,7 @@ export const APP_RELEASE = {
   versionName: "2.2.1",
   versionCode: 4,
   downloadPath: "/api/public/download/android",
-  notes: [
-    "لم يُنشر APK موقّع بعد؛ التوزيع المتاح حاليًا هو نسخة الويب القابلة للتثبيت (PWA).",
-  ],
+  notes: ["لم يُنشر APK موقّع بعد؛ التوزيع المتاح حاليًا هو نسخة الويب القابلة للتثبيت (PWA)."],
 } as const;
 
 /**
