@@ -140,7 +140,6 @@ function ProductDetail() {
               />
               <button
                 type="button"
-                disabled={!canOrder}
                 onClick={() => setQty(Math.min(maxQuantity, qty + 1))}
                 disabled={!canOrder || qty >= maxQuantity}
                 className="p-2 hover:bg-muted disabled:opacity-50"
