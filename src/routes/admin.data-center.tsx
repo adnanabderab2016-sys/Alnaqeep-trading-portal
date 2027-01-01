@@ -624,6 +624,7 @@ function ImportTab() {
               setCategoryPlan(null);
               setHumanApproved(false);
               setPriceDryRunSummary(null);
+              setStockDryRunSummary(null);
             }}
             className="mt-1 w-full h-10 rounded-lg border bg-background px-2 text-sm"
           >
