@@ -40,7 +40,9 @@ console.log(
       warnings,
       totalFindings: errors + warnings,
       byRule: Object.fromEntries(
-        Object.entries(byRule).sort((left, right) => right[1] - left[1]),
+        Object.entries(byRule).sort(
+          (left, right) => right[1] - left[1],
+        ),
       ),
       status: errors + warnings === 0 ? "CLEAN" : "LEGACY_DEBT_REMAINS",
     },
