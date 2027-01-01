@@ -91,8 +91,15 @@ jobs:
 
           mapfile -d '' -t residual_files < "$RUNNER_TEMP/prettier-residual-files.nul"
           if [ "${#residual_files[@]}" -gt 0 ]; then
-            # Apply only ESLint's layout fixes on the remaining Prettier findings.
+            # Apply only ESLint's layout fixes; existing semantic lint errors are reported later.
+            set +e
             bunx eslint --fix --fix-type layout -- "${residual_files[@]}"
+            fix_status=$?
+            set -e
+            if [ "$fix_status" -gt 1 ]; then
+              echo "ESLint layout fixer failed internally (exit $fix_status)." >&2
+              exit "$fix_status"
+            fi
           fi
 
       - name: Verify configuration and recovery contracts
