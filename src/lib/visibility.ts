@@ -54,8 +54,9 @@ export function filterVisible<
     if (product.stock_known !== true || !Number.isFinite(stock) || Math.floor(stock + 0.000001) < 1) {
       return false;
     }
+    // Public catalog visibility is mandatory, not an optional administrator whitelist.
+    if (product.is_customer_visible !== true) return false;
     if (v.use_min_stock && stock < v.min_stock) return false;
-    if (v.use_whitelist && product.is_customer_visible !== true) return false;
     return true;
   });
 }
