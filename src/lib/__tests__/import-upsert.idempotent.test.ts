@@ -16,10 +16,15 @@ import {
  * Minimal in-memory Supabase-shaped fake that records every RPC + write so the
  * test can assert idempotency independently of the real database.
  */
-function makeFakeClient(organizationId = "test-org", sharedTables?: Map<string, Map<string, any>>) {
+type FakeRow = Record<string, unknown>;
+
+function makeFakeClient(
+  organizationId = "test-org",
+  sharedTables?: Map<string, Map<string, FakeRow>>,
+) {
   const state = {
     // Simulated tables keyed by their unique key.
-    tables: sharedTables ?? new Map<string, Map<string, any>>(),
+    tables: sharedTables ?? new Map<string, Map<string, FakeRow>>(),
     jobs: [] as any[],
     jobRows: [] as any[],
     rpcCalls: [] as Array<{ fn: string; args: any }>,
@@ -71,7 +76,7 @@ function makeFakeClient(organizationId = "test-org", sharedTables?: Map<string, 
       if (fn === "import_upsert_chunk") {
         const { _table, _rows, _on_conflict } = args;
         const keys = String(_on_conflict).split(",");
-        const tbl = state.tables.get(_table) ?? new Map<string, any>();
+        const tbl = state.tables.get(_table) ?? new Map<string, FakeRow>();
         let inserted = 0;
         let updated = 0;
         const rows = (_rows as any[]).map((row) =>
@@ -168,7 +173,7 @@ describe("Unified Import Engine — idempotent re-import (products / prices / st
   }
 
   it("categories: identical names remain separate per tenant and idempotent within a tenant", async () => {
-    const sharedTables = new Map<string, Map<string, any>>();
+    const sharedTables = new Map<string, Map<string, FakeRow>>();
     const tenantA = makeFakeClient("org-a", sharedTables);
     const tenantB = makeFakeClient("org-b", sharedTables);
     const rows = [{ name: "اسم تصنيف مشترك" }];
