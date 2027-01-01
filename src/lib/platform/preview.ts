@@ -10,7 +10,7 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 import { IMPORT_KEYS } from "@/lib/import-upsert";
-import { officialLabel } from "./fields";
+import { coerceValue, officialLabel } from "./fields";
 import { compositeKey, normalizeMatchKey } from "./match-key";
 import type { SandboxResult } from "./sandbox";
 
@@ -175,6 +175,9 @@ export async function buildImportPreview(sandbox: SandboxResult): Promise<Import
       for (const [f, v] of Object.entries(r)) {
         if (isEmpty(v) || keyCols.includes(f)) continue;
         const tier = PRICE_FIELDS[f];
+        // Zero is an explicit "unpriced" marker and is excluded from the pricing RPC.
+        // Do not preview it as a database change; the source value remains visible in the row.
+        if (tier && coerceValue(f, v) === 0) continue;
         const oldValue = tier ? prices[tier] : f === "category" ? undefined : prev[f];
         if (tier && oldValue === undefined) {
           changes.push({ field: f, label: officialLabel(f), oldValue: null, newValue: v });
