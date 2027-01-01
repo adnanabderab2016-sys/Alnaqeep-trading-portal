@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildProductPriceImportPlan,
   selectPriceRowsForCatalogUnit,
+  partitionProductPriceChanges,
 } from "./product-prices";
 
 describe("unit-aware price import", () => {
@@ -95,6 +96,79 @@ describe("unit-aware price import", () => {
         [],
       ),
     ).toThrow("أرقام الأصناف غير الموجودة في الكتالوج");
+  });
+
+  it("does not rewrite a price that was already saved at the requested value", () => {
+    const partition = partitionProductPriceChanges(
+      [{ product_id: "product-1", tier: "wholesale_wholesale", price: 5100 }],
+      [{
+        product_id: "product-1",
+        tier: "wholesale_wholesale",
+        price: "5100.00",
+        is_locked: false,
+      }],
+    );
+
+    expect(partition.changedRows).toEqual([]);
+    expect(partition.unchangedRows).toHaveLength(1);
+  });
+
+  it("uses the saved old price as an optimistic concurrency baseline", () => {
+    const partition = partitionProductPriceChanges(
+      [{ product_id: "product-2", tier: "wholesale_wholesale", price: 5150 }],
+      [{
+        product_id: "product-2",
+        tier: "wholesale_wholesale",
+        price: "5100.00",
+        is_locked: false,
+      }],
+    );
+
+    expect(partition.unchangedRows).toEqual([]);
+    expect(partition.changedRows).toEqual([
+      {
+        product_id: "product-2",
+        tier: "wholesale_wholesale",
+        price: 5150,
+        old_price: 5100,
+      },
+    ]);
+  });
+
+  it("uses zero as the baseline when a price tier does not exist yet", () => {
+    const partition = partitionProductPriceChanges(
+      [{ product_id: "product-3", tier: "wholesale_wholesale", price: 200 }],
+      [],
+    );
+
+    expect(partition.changedRows[0]).toMatchObject({ price: 200, old_price: 0 });
+  });
+
+  it("rejects a changed locked price but accepts an identical locked price", () => {
+    const expected = [{ product_id: "product-4", tier: "retail", price: 300 }];
+    expect(() =>
+      partitionProductPriceChanges(
+        expected,
+        [{
+          product_id: "product-4",
+          tier: "retail",
+          price: 250,
+          is_locked: true,
+        }],
+      ),
+    ).toThrow("مقفل ولا يطابق السعر المطلوب");
+
+    expect(
+      partitionProductPriceChanges(
+        expected,
+        [{
+          product_id: "product-4",
+          tier: "retail",
+          price: 300,
+          is_locked: true,
+        }],
+      ).unchangedRows,
+    ).toHaveLength(1);
   });
 
   it("preserves original workbook row numbers when a selected SKU repeats", () => {
