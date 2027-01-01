@@ -594,7 +594,7 @@ BEGIN
   _summary:=public.onyx_reconcile_preview(_dataset_id);
 
   WITH src AS (
-    SELECT NULLIF(TRIM(r.sku),'') sku,SUM(COALESCE(r.quantity,0)) qty
+    SELECT NULLIF(TRIM(r.sku),'') sku,SUM(r.quantity) qty
     FROM public.onyx_dataset_rows r
     WHERE r.dataset_id=_dataset_id AND r.organization_id=_org AND r.kind IN('stock','products')
     GROUP BY 1
