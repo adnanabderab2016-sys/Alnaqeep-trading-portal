@@ -45,12 +45,8 @@ describe("known-stock database safeguards", () => {
   });
 
   it("stores fractional stock and baseline quantities without lossy rounding", () => {
-    expect(fractionalStockMigration).toMatch(
-      /ALTER COLUMN stock TYPE numeric\(14,3\)/i,
-    );
-    expect(fractionalStockMigration).toMatch(
-      /ALTER COLUMN stock_baseline TYPE numeric\(14,3\)/i,
-    );
+    expect(fractionalStockMigration).toMatch(/ALTER COLUMN stock TYPE numeric\(14,3\)/i);
+    expect(fractionalStockMigration).toMatch(/ALTER COLUMN stock_baseline TYPE numeric\(14,3\)/i);
     expect(fractionalStockMigration).not.toMatch(/UPDATE\s+public\.products/i);
   });
 
