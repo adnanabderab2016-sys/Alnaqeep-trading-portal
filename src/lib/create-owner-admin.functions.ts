@@ -118,6 +118,7 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
       }
 
       // ملف المالك ودوره إلزاميان؛ أي فشل يمنع إغلاق التهيئة كنجاح.
+      // eslint-disable-next-line no-restricted-syntax -- idempotent single-owner profile write; bulk catalog writes still use the import engine.
       const { error: profileError } = await supabaseAdmin.from("profiles").upsert(
         {
           id: userId,
@@ -133,6 +134,7 @@ export const createOwnerAdmin = createServerFn({ method: "POST" })
 
       const { error: roleError } = await supabaseAdmin
         .from("user_roles")
+        // eslint-disable-next-line no-restricted-syntax -- one role row for the single owner bootstrap transaction.
         .upsert({ user_id: userId, role: "admin" }, { onConflict: "user_id,role" });
       if (roleError) throw new Error("owner_role_write_failed");
 
