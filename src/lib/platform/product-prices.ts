@@ -528,6 +528,9 @@ export async function createProductPriceImportBatchId(
       product_id: String(row.product_id),
       tier: row.tier,
       price: Number((Number(row.price) + Number.EPSILON).toFixed(2)),
+      ...(typeof row.old_price === "number"
+        ? { old_price: Number((Number(row.old_price) + Number.EPSILON).toFixed(2)) }
+        : {}),
     }))
     .sort((a, b) => a.product_id.localeCompare(b.product_id) || a.tier.localeCompare(b.tier));
   const identity = JSON.stringify({
