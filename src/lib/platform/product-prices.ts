@@ -82,7 +82,100 @@ export function findZeroPriceImportCells(
   return cells;
 }
 
-export type ExistingProductIdentity = { id: string; sku: string | null };
+export type ExistingProductIdentity = {
+  id: string;
+  sku: string | null;
+  unit?: string | null;
+};
+
+export type CatalogUnitPriceSelection = {
+  rows: Record<string, unknown>[];
+  productIdsBySku: Map<string, string>;
+  skippedRows: Array<{
+    sku: string;
+    row: number;
+    sourceUnit: string;
+    catalogUnit: string;
+  }>;
+};
+
+/**
+ * For a unit-aware price workbook, keep only the row whose sale unit is the
+ * unit already registered on the existing product. Other package rows are
+ * reported and ignored; prices are never converted or inferred.
+ */
+export function selectPriceRowsForCatalogUnit(
+  rows: readonly Record<string, unknown>[],
+  products: readonly ExistingProductIdentity[],
+): CatalogUnitPriceSelection {
+  const requestedSkus = [
+    ...new Set(rows.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
+  ];
+  const { productIdsBySku, missingSkus } = matchPriceImportSkusToExistingProducts(
+    requestedSkus,
+    products,
+  );
+  if (missingSkus.length) {
+    throw new Error(
+      `أرقام الأصناف غير الموجودة في الكتالوج (${missingSkus.length}): ${missingSkus
+        .slice(0, 20)
+        .join("، ")}؛ لم تُعتمد أي أسعار.`,
+    );
+  }
+
+  // Legacy price files without a unit column remain supported. They still
+  // require an unambiguous SKU and conflicting repeated prices are rejected
+  // later by buildProductPriceImportPlan.
+  const unitColumnMapped = rows.some((row) =>
+    Object.prototype.hasOwnProperty.call(row, "unit"),
+  );
+  if (!unitColumnMapped) {
+    return { rows: [...rows], productIdsBySku, skippedRows: [] };
+  }
+
+  const productsById = new Map(products.map((product) => [product.id, product]));
+  const selectedRows: Record<string, unknown>[] = [];
+  const skippedRows: CatalogUnitPriceSelection["skippedRows"] = [];
+  const matchedSkus = new Set<string>();
+
+  rows.forEach((row, index) => {
+    const sku = String(row.sku ?? "").trim();
+    const productId = productIdsBySku.get(sku);
+    const product = productId ? productsById.get(productId) : undefined;
+    const sourceUnit = String(row.unit ?? "").trim();
+    const catalogUnit = String(product?.unit ?? "").trim();
+    const sourceUnitKey = normalizeKey(sourceUnit);
+    const catalogUnitKey = normalizeKey(catalogUnit);
+    const rowNumberValue = Number(row.__sourceRowNumber);
+    const rowNumber = Number.isSafeInteger(rowNumberValue) && rowNumberValue > 0
+      ? rowNumberValue
+      : index + 2;
+
+    if (!product || !catalogUnitKey || !sourceUnitKey) {
+      throw new Error(
+        `تعذر مطابقة وحدة الصنف ${sku || "بدون رقم"} في صف الملف ${rowNumber} مع وحدة الكتالوج؛ أوقفنا الدفعة دون حفظ.`,
+      );
+    }
+
+    if (sourceUnitKey === catalogUnitKey) {
+      selectedRows.push(row);
+      matchedSkus.add(sku);
+      return;
+    }
+
+    skippedRows.push({ sku, row: rowNumber, sourceUnit, catalogUnit });
+  });
+
+  const missingUnitMatches = requestedSkus.filter((sku) => !matchedSkus.has(sku));
+  if (missingUnitMatches.length) {
+    const examples = missingUnitMatches.slice(0, 8).join("، ");
+    throw new Error(
+      `لا يوجد صف في الملف يطابق وحدة الصنف المسجلة لعدد ${missingUnitMatches.length} أصناف (${examples}). لم تُعتمد أي أسعار؛ راجع وحدات هذه الأصناف قبل المحاولة.`,
+    );
+  }
+
+  return { rows: selectedRows, productIdsBySku, skippedRows };
+}
 
 /** Match every requested SKU to one active existing product; unresolved or ambiguous identities fail closed. */
 export function matchPriceImportSkusToExistingProducts(
@@ -183,7 +276,9 @@ export function buildProductPriceImportPlan(
         continue;
       }
 
-      const sourceRow = rowIndex + 2;
+      const sourceRowValue = Number(row.__sourceRowNumber);
+      const sourceRow =
+        Number.isSafeInteger(sourceRowValue) && sourceRowValue > 0 ? sourceRowValue : rowIndex + 2;
       const sku = String(row.sku ?? "").trim();
       if (!sku) {
         throw new Error(
