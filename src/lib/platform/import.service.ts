@@ -66,6 +66,7 @@ import {
   matchPriceImportSkusToExistingProducts,
   resolveProductPriceInputs,
   verifyProductPricesPersisted,
+  selectPriceRowsForCatalogUnit,
 } from "./product-prices";
 
 // توسعة القاموس المحفوظة محليًا تُحمَّل قبل أي مطابقة أعمدة.
@@ -227,6 +228,33 @@ export function buildMappingPlan(
   };
 }
 
+/**
+ * Prefer the existing-product price-only workflow for mixed-unit price files.
+ * The normal catalog import must continue to reject such files because it
+ * would otherwise collapse distinct sale units into one product row.
+ */
+export function preferPriceOnlyTemplateForMultiUnitFile(
+  parsed: ParsedFile,
+  templates: readonly TemplateDef[],
+  learned?: Readonly<Record<string, string>>,
+): TemplateDef | null {
+  const candidate = templates.find(
+    (template) =>
+      template.key === "products.prices" &&
+      template.status === "active" &&
+      template.kind === "import",
+  );
+  if (!candidate) return null;
+
+  const plan = buildMappingPlan(candidate, parsed.headers, learned);
+  const mappedFields = new Set(Object.values(plan.map));
+  const hasSalePrice = [...mappedFields].some((field) => field.startsWith("price_"));
+  if (!mappedFields.has("sku") || !mappedFields.has("unit") || !hasSalePrice) return null;
+
+  const sourceRows = parsed.rows.map((row) => applyTemplate(candidate, row, plan.map));
+  return findConflictingProductUnits(sourceRows).length > 0 ? candidate : null;
+}
+
 /** قائمة القوالب الفعّالة (مدمجة + مخزّنة). */
 export async function loadTemplates(): Promise<TemplateDef[]> {
   return templatesRepo.effective();
@@ -246,9 +274,13 @@ export interface ValidateOptions {
 /** التحقق الكامل في المنطقة المؤقتة — لا كتابة على الإطلاق. */
 export function validateImport(opts: ValidateOptions): SandboxResult {
   const { parsed, templates, config, templateKey, policyOverride } = opts;
+  const preferredPriceTemplate = templateKey
+    ? null
+    : preferPriceOnlyTemplateForMultiUnitFile(parsed, templates, opts.learned);
   const chosen = templateKey
     ? templates.find((t) => t.key === templateKey)
-    : (detectTemplate(templates, parsed.headers, opts.learned)?.template ??
+    : (preferredPriceTemplate ??
+      detectTemplate(templates, parsed.headers, opts.learned)?.template ??
       // القوالب اختيارية: عند عدم وجود مطابقة يُبنى قالب تلقائي من الأعمدة.
       buildAutoTemplate(templates, parsed.headers, opts.learned) ??
       undefined);
@@ -282,6 +314,7 @@ export function validateImport(opts: ValidateOptions): SandboxResult {
   // policy collapses records with different package units into one product.
   if (
     effectiveTemplate.targetTable === "products" &&
+    !isPriceOnlyTemplate(effectiveTemplate) &&
     Object.values(sandbox.headerMap).includes("unit")
   ) {
     const sourceRows = parsed.rows.map((row) =>
@@ -345,6 +378,8 @@ export interface ApplyResult {
   pricingRowsWritten?: number;
   /** خلايا السعر الصفري المستبعدة دون تغيير الأسعار المخزنة. */
   pricingRowsSkipped?: number;
+  /** Alternative package-unit rows ignored after matching the catalog's saved unit. */
+  pricingUnitRowsSkipped?: number;
   pricingBatchIds?: string[];
   pricingBatchesReplayed?: number;
 }
@@ -374,6 +409,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
   if (
     !dryRun &&
     sandbox.template.targetTable === "products" &&
+    !isPriceOnlyTemplate(sandbox.template) &&
     Object.values(sandbox.headerMap).includes("unit")
   ) {
     const sourceRows = parsed.rows.map((row) =>
@@ -464,14 +500,16 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       // collapse repeated SKUs. Identical SKU/tier prices dedupe safely; any
       // conflicting amount is rejected before a catalog or price write.
       if (isPriceOnlyTemplate(sandbox.template)) {
-        priceInputRows = parsed.rows.map((row) =>
-          applyTemplate(sandbox.template, row, sandbox.headerMap),
-        );
+        priceInputRows = parsed.rows.map((row, index) => ({
+          ...applyTemplate(sandbox.template, row, sandbox.headerMap),
+          __sourceRowNumber: index + 2,
+        }));
+      } else {
+        const pricePlan = buildProductPriceImportPlan(priceInputRows);
+        productPriceInputs = pricePlan.inputs;
+        zeroPriceCells = pricePlan.zeroPriceCells;
+        zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
       }
-      const pricePlan = buildProductPriceImportPlan(priceInputRows);
-      productPriceInputs = pricePlan.inputs;
-      zeroPriceCells = pricePlan.zeroPriceCells;
-      zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
     } catch (error) {
       throw new ImportPlatformError(
         "invalid_product_price",
@@ -550,19 +588,21 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       );
     }
 
-    const skuValues = [...new Set(productPriceInputs.map((row) => row.sku))];
-    const existingProducts: { id: string; sku: string | null }[] = [];
+    const skuValues = [
+      ...new Set(priceInputRows.map((row) => String(row.sku ?? "").trim()).filter(Boolean)),
+    ];
+    const existingProducts: { id: string; sku: string | null; unit: string | null }[] = [];
     for (let offset = 0; offset < 100000; offset += 1000) {
       const { data: productsPage, error: productLookupError } = await supabase
         .from("products")
-        .select("id,sku")
+        .select("id,sku,unit")
         .is("deleted_at", null)
         .order("sku")
         .range(offset, offset + 999);
       if (productLookupError) {
         throw new ImportPlatformError(
           "price_only_catalog_lookup_failed",
-          "تعذر قراءة فهرس الأصناف للتحقق من أرقام الملف؛ لم تُكتب أي أسعار.",
+          "تعذر قراءة فهرس الأصناف للتحقق من أرقام الملف ووحداتها؛ لم تُكتب أي أسعار.",
         );
       }
       existingProducts.push(...(productsPage ?? []));
@@ -575,17 +615,57 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       }
     }
 
-    const { productIdsBySku, missingSkus } = matchPriceImportSkusToExistingProducts(
-      skuValues,
-      existingProducts,
-    );
-    if (missingSkus.length) {
+    let unitSelection: ReturnType<typeof selectPriceRowsForCatalogUnit>;
+    try {
+      unitSelection = selectPriceRowsForCatalogUnit(priceInputRows, existingProducts);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "تعذر مطابقة وحدات الأصناف.";
+      const code = message.startsWith("أرقام الأصناف غير الموجودة")
+        ? "price_only_unknown_skus"
+        : "product_price_lookup_incomplete";
+      throw new ImportPlatformError(code, message);
+    }
+
+    // Keep only source rows whose sale unit matches products.unit. Alternate
+    // package-unit rows are logged as skipped; no conversion is inferred.
+    priceInputRows = unitSelection.rows;
+    const unitVariantRowsSkipped = unitSelection.skippedRows.length;
+    try {
+      const pricePlan = buildProductPriceImportPlan(priceInputRows);
+      productPriceInputs = pricePlan.inputs;
+      zeroPriceCells = pricePlan.zeroPriceCells;
+      zeroPriceOnlyRows = priceInputRows.filter(hasOnlyZeroSalePrice).length;
+    } catch (error) {
       throw new ImportPlatformError(
-        "price_only_unknown_skus",
-        `أرقام الأصناف التالية غير موجودة في الكتالوج (${missingSkus.length}): ${missingSkus.slice(0, 20).join("، ")}. لم يتم اعتماد أي سعر؛ هذا القالب يحدّث الأصناف الموجودة فقط.`,
+        "invalid_product_price",
+        error instanceof Error ? error.message : "قيمة سعر غير صالحة؛ لم يتم اعتماد الاستيراد.",
       );
     }
 
+    if (!productPriceInputs.length) {
+      throw new ImportPlatformError(
+        "price_only_empty",
+        "لم يتم العثور على سعر بيع موجب للوحدات المطابقة في الكتالوج. قيم الصفر تُستبعد ولا تُحفظ كسعر.",
+      );
+    }
+    if (sandbox.rejected.length > 0) {
+      throw new ImportPlatformError(
+        "price_only_rows_rejected",
+        `ملف الأسعار يحتوي على ${sandbox.rejected.length} صفوف مرفوضة؛ صحّح الصفوف المرفوضة قبل الاعتماد.`,
+      );
+    }
+
+    const missingPriceRows = priceInputRows.filter(
+      (row) => !hasExplicitSalePrice(row) && !hasOnlyZeroSalePrice(row),
+    );
+    if (missingPriceRows.length) {
+      throw new ImportPlatformError(
+        "price_only_missing_prices",
+        `يوجد ${missingPriceRows.length} صفوف لوحدات الكتالوج بلا قيمة سعر. أكمل السعر أو أدخل صفراً صريحاً لتمييز الصنف بلا سعر.`,
+      );
+    }
+
+    const productIdsBySku = unitSelection.productIdsBySku;
     let priceRows: ReturnType<typeof resolveProductPriceInputs>;
     try {
       priceRows = resolveProductPriceInputs(productPriceInputs, productIdsBySku);
@@ -619,6 +699,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         publishedProducts: 0,
         pricingRowsWritten: 0,
         pricingRowsSkipped: zeroPriceCells.length,
+        pricingUnitRowsSkipped: unitVariantRowsSkipped,
         pricingBatchIds: [],
         pricingBatchesReplayed: 0,
       };
@@ -638,6 +719,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
       explicit_price_rows: priceRows.length,
       zero_price_cells_skipped: zeroPriceCells.length,
       zero_price_only_rows: zeroPriceOnlyRows,
+      alternative_unit_rows_skipped: unitVariantRowsSkipped,
       products_matched: distinctProducts.size,
       pricing_mode: "existing_products_only",
     };
@@ -655,7 +737,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         strict: true,
         chunk_size: priceRows.length,
         rows_read: parsed.rows.length,
-        rows_skipped: sandbox.rejected.length + zeroPriceOnlyRows,
+        rows_skipped: sandbox.rejected.length + zeroPriceOnlyRows + unitVariantRowsSkipped,
         rows_duplicated: sandbox.duplicates,
         started_at: new Date().toISOString(),
         meta: jobMeta as any,
@@ -712,6 +794,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         price_rows_verified: batchResult.applied,
         zero_price_cells_skipped: zeroPriceCells.length,
         zero_price_only_rows: zeroPriceOnlyRows,
+        alternative_unit_rows_skipped: unitVariantRowsSkipped,
         batch_id: batchId,
         batch_replayed: batchResult.replayed,
         no_catalog_or_stock_writes: true,
@@ -733,6 +816,7 @@ export async function applyImport(opts: ApplyOptions): Promise<ApplyResult> {
         publishedProducts: 0,
         pricingRowsWritten: batchResult.applied,
         pricingRowsSkipped: zeroPriceCells.length,
+        pricingUnitRowsSkipped: unitVariantRowsSkipped,
         pricingBatchIds: [batchId],
         pricingBatchesReplayed: batchResult.replayed ? 1 : 0,
       };
