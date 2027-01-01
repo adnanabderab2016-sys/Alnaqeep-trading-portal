@@ -348,6 +348,61 @@ export function buildProductPriceInputs(
 }
 
 /** Resolve each explicit SKU/tier price to the saved product id; never drop silently. */
+export type CurrentProductPriceState = {
+  product_id: string;
+  tier: string;
+  price: number | string;
+  is_locked?: boolean | null;
+};
+
+export type ProductPriceChangePartition = {
+  changedRows: ProductPriceRow[];
+  unchangedRows: ProductPriceRow[];
+};
+
+/**
+ * Avoid duplicate price-change entries when an import has already saved the
+ * same values. Locked prices are accepted only when the requested value is
+ * already present; a real change to a locked price fails closed.
+ */
+export function partitionProductPriceChanges(
+  expected: readonly ProductPriceRow[],
+  current: readonly CurrentProductPriceState[],
+): ProductPriceChangePartition {
+  const currentByKey = new Map(
+    current.map((row) => [
+      `${row.product_id}::${row.tier}`,
+      { price: Number(row.price), isLocked: row.is_locked === true },
+    ]),
+  );
+  const changedRows: ProductPriceRow[] = [];
+  const unchangedRows: ProductPriceRow[] = [];
+
+  for (const row of expected) {
+    const saved = currentByKey.get(`${row.product_id}::${row.tier}`);
+    const savedPrice = saved?.price;
+    const isSame =
+      saved !== undefined &&
+      Number.isFinite(savedPrice) &&
+      Math.abs(savedPrice - Number(row.price)) <= 0.000001;
+
+    if (isSame) {
+      unchangedRows.push(row);
+      continue;
+    }
+
+    if (saved?.isLocked) {
+      throw new Error(
+        `سعر الصنف ${row.product_id} في مستوى ${row.tier} مقفل ولا يطابق السعر المطلوب؛ لم تُعتمد أي أسعار.`,
+      );
+    }
+
+    changedRows.push(row);
+  }
+
+  return { changedRows, unchangedRows };
+}
+
 export function resolveProductPriceInputs(
   inputs: readonly ProductPriceInput[],
   productIdsBySku: ReadonlyMap<string, string>,
